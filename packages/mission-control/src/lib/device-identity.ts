@@ -1,14 +1,19 @@
 /**
  * Ed25519 device identity for OpenClaw gateway protocol v3 challenge-response.
  *
- * Generates a persistent Ed25519 key pair on first use, stores it in localStorage,
- * and signs server nonces during the WebSocket connect handshake.
+ * Generates a persistent Ed25519 key pair on first use and signs server nonces
+ * during the WebSocket connect handshake. The private key is a non-extractable
+ * CryptoKey kept in IndexedDB, so page scripts (including injected ones) can
+ * sign with it but can never read or exfiltrate the key material.
  *
- * Falls back gracefully when Ed25519 is unavailable (older browsers) —
- * the handshake proceeds without device identity (auth-token-only mode).
+ * Older versions stored the private key as base64 in localStorage; it is
+ * migrated on first load (same key, so the device stays paired) and removed.
+ *
+ * Falls back gracefully when Ed25519 is unavailable (older browsers): the
+ * handshake proceeds without device identity (auth-token-only mode).
  */
 
-// localStorage keys
+// Legacy localStorage keys (migrated, then removed)
 const STORAGE_DEVICE_ID = "mc-device-id";
 const STORAGE_PUBKEY = "mc-device-pubkey";
 const STORAGE_PRIVKEY = "mc-device-privkey";
@@ -18,6 +23,13 @@ export interface DeviceIdentity {
 	deviceId: string;
 	publicKeyBase64: string;
 	privateKey: CryptoKey;
+}
+
+/** Where the identity is persisted. IndexedDB in browsers; injectable for tests. */
+export interface IdentityStore {
+	load(): Promise<DeviceIdentity | null>;
+	save(identity: DeviceIdentity): Promise<void>;
+	clear(): Promise<void>;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -50,62 +62,133 @@ async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
 		.join("");
 }
 
-// ── Key management ───────────────────────────────────────────────
+// ── IndexedDB store ──────────────────────────────────────────────
 
-async function importPrivateKey(pkcs8Bytes: Uint8Array): Promise<CryptoKey> {
-	return crypto.subtle.importKey("pkcs8", pkcs8Bytes as unknown as BufferSource, "Ed25519", false, [
-		"sign",
-	]);
+const DB_NAME = "mission-control";
+const DB_STORE = "device-identity";
+const DB_KEY = "current";
+
+function openDb(): Promise<IDBDatabase> {
+	return new Promise((resolve, reject) => {
+		const req = indexedDB.open(DB_NAME, 1);
+		req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
 }
 
-async function createNewIdentity(): Promise<DeviceIdentity> {
-	const keyPair = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
+function idbRequest<T>(
+	mode: IDBTransactionMode,
+	run: (store: IDBObjectStore) => IDBRequest,
+): Promise<T> {
+	return openDb().then(
+		(db) =>
+			new Promise<T>((resolve, reject) => {
+				const tx = db.transaction(DB_STORE, mode);
+				const req = run(tx.objectStore(DB_STORE));
+				tx.oncomplete = () => {
+					db.close();
+					resolve(req.result as T);
+				};
+				tx.onerror = () => reject(tx.error);
+			}),
+	);
+}
 
-	const pubRaw = await crypto.subtle.exportKey("raw", keyPair.publicKey);
-	const privPkcs8 = await crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
+/** CryptoKey objects are structured-cloneable, so IndexedDB stores them without exporting. */
+export const indexedDbIdentityStore: IdentityStore = {
+	load: () =>
+		idbRequest<DeviceIdentity | undefined>("readonly", (s) => s.get(DB_KEY)).then((v) => v ?? null),
+	save: (identity) => idbRequest<void>("readwrite", (s) => s.put(identity, DB_KEY)),
+	clear: () => idbRequest<void>("readwrite", (s) => s.delete(DB_KEY)),
+};
 
-	// OpenClaw expects device.id = sha256(rawPublicKey) in lowercase hex.
-	const deviceId = await sha256Hex(pubRaw);
-	const publicKeyBase64 = toBase64Url(pubRaw);
-	const privateKeyBase64 = toBase64Url(privPkcs8);
-
-	localStorage.setItem(STORAGE_DEVICE_ID, deviceId);
-	localStorage.setItem(STORAGE_PUBKEY, publicKeyBase64);
-	localStorage.setItem(STORAGE_PRIVKEY, privateKeyBase64);
-
+/** Used when IndexedDB is unavailable: the key lives for this page only. */
+function memoryStore(): IdentityStore {
+	let current: DeviceIdentity | null = null;
 	return {
-		deviceId,
-		publicKeyBase64,
+		load: async () => current,
+		save: async (identity) => {
+			current = identity;
+		},
+		clear: async () => {
+			current = null;
+		},
+	};
+}
+
+function defaultStore(): IdentityStore {
+	return typeof indexedDB === "undefined" ? memoryStore() : indexedDbIdentityStore;
+}
+
+// ── Key management ───────────────────────────────────────────────
+
+async function createNewIdentity(): Promise<DeviceIdentity> {
+	// extractable=false: the private key can sign but can never be exported.
+	const keyPair = (await crypto.subtle.generateKey("Ed25519", false, [
+		"sign",
+		"verify",
+	])) as CryptoKeyPair;
+	// Public keys are always exportable.
+	const pubRaw = await crypto.subtle.exportKey("raw", keyPair.publicKey);
+	// OpenClaw expects device.id = sha256(rawPublicKey) in lowercase hex.
+	return {
+		deviceId: await sha256Hex(pubRaw),
+		publicKeyBase64: toBase64Url(pubRaw),
 		privateKey: keyPair.privateKey,
 	};
+}
+
+/** Import a legacy localStorage identity as a non-extractable key, then remove the raw key. */
+async function migrateLegacyIdentity(): Promise<DeviceIdentity | null> {
+	if (typeof localStorage === "undefined") return null;
+	const storedId = localStorage.getItem(STORAGE_DEVICE_ID);
+	const storedPub = localStorage.getItem(STORAGE_PUBKEY);
+	const storedPriv = localStorage.getItem(STORAGE_PRIVKEY);
+	if (!storedId || !storedPub || !storedPriv) return null;
+	try {
+		const privateKey = await crypto.subtle.importKey(
+			"pkcs8",
+			fromBase64Url(storedPriv) as unknown as BufferSource,
+			"Ed25519",
+			false,
+			["sign"],
+		);
+		return { deviceId: storedId, publicKeyBase64: storedPub, privateKey };
+	} catch {
+		console.warn("[DeviceIdentity] Legacy key unreadable, generating a new identity");
+		return null;
+	} finally {
+		localStorage.removeItem(STORAGE_PRIVKEY);
+		localStorage.removeItem(STORAGE_PUBKEY);
+		localStorage.removeItem(STORAGE_DEVICE_ID);
+	}
 }
 
 // ── Public API ───────────────────────────────────────────────────
 
 /**
- * Returns existing device identity from localStorage or generates a new one.
- * Throws if Ed25519 is not supported by the browser.
+ * Returns the stored device identity, migrating a legacy one if present, or
+ * generates a new one. Throws if Ed25519 is not supported by the browser.
  */
-export async function getOrCreateDeviceIdentity(): Promise<DeviceIdentity> {
-	const storedId = localStorage.getItem(STORAGE_DEVICE_ID);
-	const storedPub = localStorage.getItem(STORAGE_PUBKEY);
-	const storedPriv = localStorage.getItem(STORAGE_PRIVKEY);
-
-	if (storedId && storedPub && storedPriv) {
-		try {
-			const privateKey = await importPrivateKey(fromBase64Url(storedPriv));
-			return {
-				deviceId: storedId,
-				publicKeyBase64: storedPub,
-				privateKey,
-			};
-		} catch {
-			// Stored key corrupted — regenerate
-			console.warn("[DeviceIdentity] Keys corrupted, regenerating...");
-		}
+export async function getOrCreateDeviceIdentity(
+	store: IdentityStore = defaultStore(),
+): Promise<DeviceIdentity> {
+	let stored: DeviceIdentity | null = null;
+	try {
+		stored = await store.load();
+	} catch {
+		console.warn("[DeviceIdentity] Identity store unavailable");
 	}
+	if (stored) return stored;
 
-	return createNewIdentity();
+	const identity = (await migrateLegacyIdentity()) ?? (await createNewIdentity());
+	try {
+		await store.save(identity);
+	} catch {
+		console.warn("[DeviceIdentity] Could not persist identity; it will last for this session");
+	}
+	return identity;
 }
 
 /**
@@ -136,10 +219,11 @@ export function cacheDeviceToken(token: string): void {
 	localStorage.setItem(STORAGE_DEVICE_TOKEN, token);
 }
 
-/** Removes all device identity data from localStorage (for troubleshooting). */
-export function clearDeviceIdentity(): void {
+/** Removes all device identity data (for troubleshooting). */
+export async function clearDeviceIdentity(store: IdentityStore = defaultStore()): Promise<void> {
 	localStorage.removeItem(STORAGE_DEVICE_ID);
 	localStorage.removeItem(STORAGE_PUBKEY);
 	localStorage.removeItem(STORAGE_PRIVKEY);
 	localStorage.removeItem(STORAGE_DEVICE_TOKEN);
+	await store.clear();
 }

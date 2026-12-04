@@ -136,7 +136,7 @@ You can generate stacks for **Docker** (default) or **bare-metal**:
   - **Native install/run scripts** (e.g. `native/install-linux.sh`) for services that support native install on the chosen platform.
   - A **top-level installer** (`install.sh` or `install.ps1`) that installs and starts native services first, then runs `docker compose up` for the rest.
 
-Only services with a native recipe run on the host; others remain in Docker. Currently **Redis** supports a native Linux recipe (apt/dnf + systemd). More services (e.g. PostgreSQL, Caddy, Prometheus) may be added over time. Node/Python apps, La Suite Meet, Ollama, and similar stay Docker-only.
+Only services with a native recipe run on the host; others remain in Docker. Currently **Redis**, **PostgreSQL** (with the per-service databases) and **Qdrant** (pinned release binary) have native Linux recipes (apt/dnf + systemd). Native services listen on localhost and the Docker bridge address only, and containers reach them through `host.docker.internal`. The installer is idempotent; re-running it keeps existing data.
 
 ## Service Catalog
 

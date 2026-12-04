@@ -6,7 +6,8 @@
 import type { Platform } from "../types.js";
 
 const LINUX_SCRIPT_PREFIX_NATIVE = `
-# Native services (install/start on host first)
+# Native services: installed after Docker so they can bind to the docker0
+# address that containers reach through host.docker.internal.
 if [ -f "native/install-linux.sh" ]; then
   info "Installing and starting native services..."
   bash native/install-linux.sh
@@ -18,7 +19,7 @@ const LINUX_SCRIPT = `#!/usr/bin/env bash
 set -euo pipefail
 
 # OpenClaw bare-metal installer (Linux)
-# Optionally runs native services script, then Docker + Compose.
+# Ensures Docker + Compose, then native services, then starts the stack.
 # Idempotent: safe to re-run.
 
 SCRIPT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
@@ -33,7 +34,7 @@ info()  { echo -e "\${CYAN}ℹ  $*\${NC}"; }
 ok()    { echo -e "\${GREEN}✅ $*\${NC}"; }
 warn()  { echo -e "\${YELLOW}⚠️  $*\${NC}"; }
 err()   { echo -e "\${RED}❌ $*\${NC}" >&2; }
-__NATIVE_BLOCK__
+
 # Install Docker if missing
 if ! command -v docker &> /dev/null; then
   info "Installing Docker..."
@@ -67,7 +68,7 @@ if ! docker info &> /dev/null 2>&1; then
   err "Docker daemon not running. Start it (e.g. sudo systemctl start docker) and re-run this script."
   exit 1
 fi
-
+__NATIVE_BLOCK__
 # Use project start script if present, else docker compose up
 if [ -f "scripts/start.sh" ]; then
   info "Starting stack via scripts/start.sh..."

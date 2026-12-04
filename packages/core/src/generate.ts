@@ -141,6 +141,7 @@ export function generate(
 		deployment: input.deployment,
 		openclawVersion: input.openclawVersion,
 		bareMetalNativeHost: isBareMetal && nativeIds.size > 0,
+		nativeServiceIds: isBareMetal ? [...nativeIds] : undefined,
 		traefikLabels: traefikOutput?.serviceLabels,
 		openclawImage: input.openclawImage ?? "official",
 		hardened: input.hardened ?? true,

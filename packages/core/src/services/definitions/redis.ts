@@ -87,12 +87,16 @@ export const redisDefinition: ServiceDefinition = {
 			installSteps: [
 				"command -v redis-server >/dev/null 2>&1 || (command -v apt-get >/dev/null 2>&1 && sudo apt-get update -qq && sudo apt-get install -y -qq redis-server)",
 				"command -v redis-server >/dev/null 2>&1 || (command -v dnf >/dev/null 2>&1 && sudo dnf install -y redis)",
+				// Append overrides to the distro config (later directives win) instead of replacing it,
+				// which would drop the systemd supervision and data dir the packaged unit relies on.
+				'for REDIS_CONF in /etc/redis/redis.conf /etc/redis.conf; do [ -f "$REDIS_CONF" ] && break; done',
+				'sudo sed -i "/# >>> better-openclaw/,/# <<< better-openclaw/d" "$REDIS_CONF"',
+				'printf "# >>> better-openclaw\\nbind 127.0.0.1 %s\\nport 6379\\nrequirepass %s\\n# <<< better-openclaw\\n" "$DOCKER_HOST_IP" "$REDIS_PASSWORD" | sudo tee -a "$REDIS_CONF" >/dev/null',
+				"sudo systemctl enable redis-server 2>/dev/null || sudo systemctl enable redis",
 			],
-			startCommand: "sudo systemctl start redis-server 2>/dev/null || sudo systemctl start redis",
+			startCommand:
+				"sudo systemctl restart redis-server 2>/dev/null || sudo systemctl restart redis",
 			stopCommand: "sudo systemctl stop redis-server 2>/dev/null || sudo systemctl stop redis",
-			configPath: "/etc/redis/redis.conf",
-			configTemplate:
-				"# Generated for OpenClaw bare-metal\nport 6379\nrequirepass ${REDIS_PASSWORD}\nbind 127.0.0.1 ::1\n",
 			systemdUnit: "redis-server",
 		},
 	],

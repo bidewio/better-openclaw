@@ -41,6 +41,12 @@ function buildLinuxNativeScript(nativeServices: ResolvedService[]): string {
 		"",
 		"if [ -f .env ]; then set -a; source .env; set +a; fi",
 		"",
+		"# Containers reach host services through host.docker.internal, which maps to the",
+		"# docker0 address. Native services listen there and on localhost, not publicly.",
+		// `|| true` keeps `set -o pipefail` from aborting on hosts without iproute2 or docker0.
+		"DOCKER_HOST_IP=\"${DOCKER_HOST_IP:-$({ ip -4 -o addr show docker0 2>/dev/null || true; } | awk '{print $4}' | cut -d/ -f1)}\"",
+		'DOCKER_HOST_IP="${DOCKER_HOST_IP:-172.17.0.1}"',
+		"",
 	];
 
 	for (const { definition: def } of nativeServices) {

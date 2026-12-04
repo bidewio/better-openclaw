@@ -78,7 +78,7 @@ export const copawFramework: AgentFrameworkDefinition = {
 			networks: [this.networkName],
 			restart: "unless-stopped",
 			healthcheck: {
-				test: ["CMD", "curl", "-sf", "http://localhost:8088/", "||", "exit", "1"],
+				test: ["CMD-SHELL", "curl -sf http://localhost:8088/ || exit 1"],
 				interval: "30s",
 				timeout: "5s",
 				retries: 5,

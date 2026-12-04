@@ -73,7 +73,17 @@ export const DeployTargetSchema = z.enum(["local", "cloud-init", "nemoclaw", "vp
 
 export const VpsProviderSchema = z.enum(["hetzner", "digitalocean", "linode", "ssh"]);
 
-export const SandboxProviderSchema = z.enum(["e2b", "daytona", "modal"]);
+export const SandboxProviderSchema = z.enum([
+	"e2b",
+	"novita",
+	"daytona",
+	"modal",
+	"vercel",
+	"koyeb",
+	"beam",
+	"boat",
+	"agent37",
+]);
 
 export const AiProviderSchema = z.enum([
 	"openai",

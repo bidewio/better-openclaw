@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generate } from "../generate.js";
 import type { StackIR } from "../ir/types.js";
-import { generateSandboxTarget } from "./sandbox.js";
+import { generateSandboxTarget, getSandboxProviders } from "./sandbox/index.js";
 import { generateVpsTarget, pickSizeTier } from "./vps.js";
 
 const ir = (overrides: Partial<StackIR> = {}): StackIR => ({
@@ -63,20 +63,66 @@ describe("generateVpsTarget", () => {
 });
 
 describe("generateSandboxTarget", () => {
-	it("writes launchers that never embed secret values", () => {
-		const files = generateSandboxTarget(ir());
-		for (const p of ["e2b", "daytona", "modal"]) {
-			const py = files[`sandbox/${p}_launch.py`] ?? "";
-			expect(py).toContain('"ghcr.io/nousresearch/hermes-agent:1.2.0"');
-			expect(py).toContain('SECRET_KEYS = ["ANTHROPIC_API_KEY"]');
-			expect(py).toContain('"LOG_LEVEL": "info"');
-		}
-		expect(files["sandbox/e2b_launch.py"]).toContain("get_host(PORT)");
-		expect(files["sandbox/daytona_launch.py"]).toContain("get_preview_link(PORT)");
-		expect(files["sandbox/modal_launch.py"]).toContain("encrypted_ports=[PORT]");
+	it("registers nine providers covering image, VM and harness kinds", () => {
+		const providers = getSandboxProviders();
+		expect(providers.map((p) => p.id)).toEqual([
+			"e2b",
+			"novita",
+			"daytona",
+			"modal",
+			"vercel",
+			"koyeb",
+			"beam",
+			"boat",
+			"agent37",
+		]);
+		expect(new Set(providers.map((p) => p.kind))).toEqual(new Set(["image", "vm", "harness"]));
 	});
 
-	it("lists companion services that must run elsewhere", () => {
+	it("python launchers carry the image and env but never secret values", () => {
+		const files = generateSandboxTarget(ir());
+		for (const p of ["e2b", "novita", "daytona", "modal", "vercel", "koyeb", "beam"]) {
+			const py = files[`sandbox/${p}_launch.py`] ?? "";
+			expect(py, p).toContain('"ghcr.io/nousresearch/hermes-agent:1.2.0"');
+			expect(py, p).toContain('SECRET_KEYS = ["ANTHROPIC_API_KEY"]');
+			expect(py, p).toContain('"LOG_LEVEL": "info"');
+		}
+		expect(files["sandbox/e2b_launch.py"]).toContain("get_host(PORT)");
+		expect(files["sandbox/novita_launch.py"]).toContain('"E2B_DOMAIN", "sandbox.novita.ai"');
+		expect(files["sandbox/novita/e2b.Dockerfile"]).toBe(
+			"FROM ghcr.io/nousresearch/hermes-agent:1.2.0\n",
+		);
+		expect(files["sandbox/daytona_launch.py"]).toContain("get_preview_link(PORT)");
+		expect(files["sandbox/modal_launch.py"]).toContain("encrypted_ports=[PORT]");
+		expect(files["sandbox/vercel_launch.py"]).toContain("ports=[PORT]");
+		expect(files["sandbox/koyeb_launch.py"]).toContain("expose_port(PORT)");
+		expect(files["sandbox/beam_launch.py"]).toContain("Image(base_image=IMAGE)");
+	});
+
+	it("boat runs the whole stack with docker compose in a VM", () => {
+		const files = generateSandboxTarget(ir(), "boat");
+		const sh = files["sandbox/boat_launch.sh"] ?? "";
+		expect(sh).toContain("boat scp --recursive .");
+		expect(sh).toContain("docker compose up -d");
+		expect(sh).toContain('boat host "$ID" "$PORT" --public');
+		expect(sh).toContain('--type "$TYPE"');
+	});
+
+	it("agent37 uses the managed harness template when one exists", () => {
+		const hermes = generateSandboxTarget(ir(), "agent37")["sandbox/agent37_launch.sh"] ?? "";
+		expect(hermes).toContain("agent37-hermes");
+		expect(hermes).not.toContain("/v1/templates");
+
+		const custom =
+			generateSandboxTarget(
+				ir({ agent: { ...(ir().agent as NonNullable<StackIR["agent"]>), frameworkId: "nanobot" } }),
+				"agent37",
+			)["sandbox/agent37_launch.sh"] ?? "";
+		expect(custom).toContain('"$API/v1/templates"');
+		expect(custom).toContain("default_port: $p");
+	});
+
+	it("README lists companion services and the platforms not generated yet", () => {
 		const files = generateSandboxTarget(
 			ir({
 				services: [
@@ -99,6 +145,7 @@ describe("generateSandboxTarget", () => {
 		);
 		expect(Object.keys(files).sort()).toEqual(["sandbox/README.md", "sandbox/modal_launch.py"]);
 		expect(files["sandbox/README.md"]).toContain("PostgreSQL (`postgresql`)");
+		expect(files["sandbox/README.md"]).toContain("Tensorlake:");
 	});
 });
 

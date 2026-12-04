@@ -196,10 +196,13 @@ export {
 	getManifestSkillById,
 	getManifestSkillCount,
 } from "./skills/skill-manifest.js";
-export type { SandboxProvider } from "./targets/sandbox.js";
-export { generateSandboxTarget, SANDBOX_PROVIDERS } from "./targets/sandbox.js";
-export type { VpsProvider } from "./targets/vps.js";
-export { generateVpsTarget, pickSizeTier, VPS_PROVIDERS } from "./targets/vps.js";
+export type { SandboxKind, SandboxProviderDef } from "./targets/sandbox/index.js";
+export {
+	generateSandboxTarget,
+	getSandboxProviders,
+	UNSUPPORTED_SANDBOXES,
+} from "./targets/sandbox/index.js";
+export { generateVpsTarget, pickSizeTier } from "./targets/vps.js";
 // ─── Analytics ─────────────────────────────────────────────────────────────
 export type { AnalyticsPayload } from "./track-analytics.js";
 export { analyticsDisabled, buildAnalyticsPayload, trackAnalytics } from "./track-analytics.js";
@@ -247,6 +250,7 @@ export type {
 	ResolverOutput,
 	ResourceLimits,
 	RestartPolicy,
+	SandboxProvider,
 	ServiceCategory,
 	ServiceDefinition,
 	SkillBinding,
@@ -255,6 +259,7 @@ export type {
 	ValidateRequest,
 	ValidateResponse,
 	VolumeMapping,
+	VpsProvider,
 	Warning,
 } from "./types.js";
 export { SERVICE_CATEGORIES } from "./types.js";

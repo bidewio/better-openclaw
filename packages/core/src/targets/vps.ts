@@ -1,5 +1,7 @@
 import { agentPrimaryPort } from "../ir/build.js";
 import type { StackIR } from "../ir/types.js";
+import { VpsProviderSchema } from "../schema.js";
+import type { VpsProvider } from "../types.js";
 
 /**
  * VPS provisioning target.
@@ -9,8 +11,7 @@ import type { StackIR } from "../ir/types.js";
  * `ssh` covers any existing machine (any VPS, homelab or bare-metal box).
  */
 
-export const VPS_PROVIDERS = ["hetzner", "digitalocean", "linode", "ssh"] as const;
-export type VpsProvider = (typeof VPS_PROVIDERS)[number];
+const VPS_PROVIDERS = VpsProviderSchema.options;
 
 interface SizeTier {
 	minMemoryMB: number;

@@ -51,6 +51,11 @@ export { generateClaudeMd } from "./generators/claude-md.js";
 export { generateCloneScripts } from "./generators/clone-repos.js";
 export type { EnvVarGroup } from "./generators/env.js";
 export { generateEnvFiles, getStructuredEnvVars } from "./generators/env.js";
+export type { ExternalSkillSource } from "./generators/external-skills.js";
+export {
+	generateExternalSkillsInstaller,
+	getExternalSkillSources,
+} from "./generators/external-skills.js";
 export {
 	generateGrafanaConfig,
 	generateGrafanaDashboard,

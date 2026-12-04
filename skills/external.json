@@ -1,0 +1,120 @@
+{
+	"$comment": "Curated third-party skill packs, pinned to a commit. Generated stacks get workspace/skills/install-external.sh to install them on demand. Content stays upstream; check each license.",
+	"version": 1,
+	"sources": [
+		{
+			"id": "hyperframes",
+			"repo": "heygen-com/hyperframes",
+			"commit": "c7488dd7cf281a522c69727859ff70b2b7710964",
+			"license": "Apache-2.0",
+			"pack": "video",
+			"description": "HeyGen's open-source HTML-to-video framework: author compositions in HTML/CSS/JS, lint, preview and render to MP4.",
+			"skills": [
+				"skills/hyperframes",
+				"skills/hyperframes-cli",
+				"skills/hyperframes-registry",
+				"skills/media-use",
+				"skills/slideshow"
+			]
+		},
+		{
+			"id": "remotion",
+			"repo": "remotion-dev/skills",
+			"commit": "10b5cd071dbddba63e0cf14f651a0dea529eae53",
+			"license": "Remotion License (free for individuals and small teams; companies may need a license, see remotion.dev/license)",
+			"pack": "video",
+			"description": "Official Remotion skills: programmatic video in React, captions, rendering.",
+			"skills": [
+				"skills/remotion-best-practices",
+				"skills/remotion-create",
+				"skills/remotion-captions",
+				"skills/remotion-render"
+			]
+		},
+		{
+			"id": "marketingskills",
+			"repo": "coreyhaines31/marketingskills",
+			"commit": "68882ca594fc09dccb6385118df4b06ded66a26e",
+			"license": "MIT",
+			"pack": "marketing",
+			"description": "Corey Haines' marketing skills: SEO, AI search, copywriting, CRO, launches, ads, email, pricing, video.",
+			"skills": [
+				"skills/product-marketing",
+				"skills/seo-audit",
+				"skills/ai-seo",
+				"skills/schema",
+				"skills/programmatic-seo",
+				"skills/copywriting",
+				"skills/copy-editing",
+				"skills/content-strategy",
+				"skills/social",
+				"skills/emails",
+				"skills/cro",
+				"skills/launch",
+				"skills/ad-creative",
+				"skills/pricing",
+				"skills/competitors",
+				"skills/marketing-psychology",
+				"skills/analytics",
+				"skills/video"
+			]
+		},
+		{
+			"id": "last30days",
+			"repo": "mvanhorn/last30days-skill",
+			"commit": "f9dadcaf1797cf5ed38f2c1eb50841f37c2d46c7",
+			"license": "MIT",
+			"pack": "research",
+			"description": "Research any topic across Reddit, X, YouTube, Hacker News and the web from the last 30 days.",
+			"skills": ["skills/last30days"]
+		},
+		{
+			"id": "anthropic-documents",
+			"repo": "anthropics/skills",
+			"commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+			"license": "Apache-2.0",
+			"pack": "documents",
+			"description": "Anthropic's document and builder skills: Word, PDF, PowerPoint, Excel, MCP servers, web app testing, skill authoring.",
+			"skills": [
+				"skills/docx",
+				"skills/pdf",
+				"skills/pptx",
+				"skills/xlsx",
+				"skills/mcp-builder",
+				"skills/webapp-testing",
+				"skills/skill-creator"
+			]
+		},
+		{
+			"id": "superpowers",
+			"repo": "obra/superpowers",
+			"commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+			"license": "MIT",
+			"pack": "engineering",
+			"description": "Disciplined agentic engineering: brainstorm, plan, test-driven development, systematic debugging, verification.",
+			"skills": [
+				"skills/brainstorming",
+				"skills/writing-plans",
+				"skills/executing-plans",
+				"skills/test-driven-development",
+				"skills/systematic-debugging",
+				"skills/verification-before-completion"
+			]
+		},
+		{
+			"id": "addy-agent-skills",
+			"repo": "addyosmani/agent-skills",
+			"commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+			"license": "MIT",
+			"pack": "engineering",
+			"description": "Addy Osmani's production engineering workflows: specs, task breakdown, security, performance, shipping.",
+			"skills": [
+				"skills/spec-driven-development",
+				"skills/planning-and-task-breakdown",
+				"skills/security-and-hardening",
+				"skills/performance-optimization",
+				"skills/shipping-and-launch"
+			]
+		}
+	]
+}

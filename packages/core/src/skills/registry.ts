@@ -567,6 +567,32 @@ const skillPacks: SkillPack[] = [
 		icon: "📣",
 		tags: ["marketing", "blog", "email", "analytics", "content"],
 	},
+	{
+		id: "short-form-video",
+		name: "Short-Form Video Studio",
+		description:
+			"Turn long videos into captioned vertical clips, add voiceovers, and schedule them to social platforms",
+		requiredServices: ["ffmpeg", "whisper", "postiz"],
+		skills: ["video-repurpose", "whisper-transcribe", "ffmpeg-process", "postiz-schedule"],
+		icon: "🎞️",
+		tags: ["video", "shorts", "reels", "tiktok", "captions", "social"],
+	},
+	{
+		id: "growth-marketing",
+		name: "Growth Marketing",
+		description:
+			"Research competitors and trends, plan content, run email sequences, and report on what converts",
+		requiredServices: ["searxng", "browserless", "listmonk", "plausible"],
+		skills: [
+			"competitor-analysis",
+			"trend-research",
+			"deep-research",
+			"listmonk-email",
+			"plausible-analytics",
+		],
+		icon: "📈",
+		tags: ["marketing", "growth", "seo", "research", "email", "analytics"],
+	},
 ];
 
 const packMap = new Map<string, SkillPack>();

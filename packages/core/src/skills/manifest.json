@@ -1584,6 +1584,94 @@
         "searxng",
         "browserless"
       ]
+    },
+    {
+      "id": "video-repurpose",
+      "path": "video-repurpose/SKILL.md",
+      "emoji": "✂️",
+      "services": [
+        "ffmpeg",
+        "whisper"
+      ]
+    },
+    {
+      "id": "video-voiceover",
+      "path": "video-voiceover/SKILL.md",
+      "emoji": "🗣️",
+      "services": [
+        "ffmpeg"
+      ]
+    },
+    {
+      "id": "ai-video-generate",
+      "path": "ai-video-generate/SKILL.md",
+      "emoji": "🎞️",
+      "services": []
+    },
+    {
+      "id": "seo-audit",
+      "path": "seo-audit/SKILL.md",
+      "emoji": "🔍",
+      "services": []
+    },
+    {
+      "id": "ai-search-visibility",
+      "path": "ai-search-visibility/SKILL.md",
+      "emoji": "🤖",
+      "services": []
+    },
+    {
+      "id": "social-content",
+      "path": "social-content/SKILL.md",
+      "emoji": "📱",
+      "services": []
+    },
+    {
+      "id": "email-sequence",
+      "path": "email-sequence/SKILL.md",
+      "emoji": "📧",
+      "services": []
+    },
+    {
+      "id": "launch-plan",
+      "path": "launch-plan/SKILL.md",
+      "emoji": "🚀",
+      "services": []
+    },
+    {
+      "id": "ad-creative",
+      "path": "ad-creative/SKILL.md",
+      "emoji": "🎯",
+      "services": []
+    },
+    {
+      "id": "campaign-report",
+      "path": "campaign-report/SKILL.md",
+      "emoji": "📈",
+      "services": []
+    },
+    {
+      "id": "competitor-analysis",
+      "path": "competitor-analysis/SKILL.md",
+      "emoji": "🕵️",
+      "services": [
+        "searxng",
+        "browserless"
+      ]
+    },
+    {
+      "id": "trend-research",
+      "path": "trend-research/SKILL.md",
+      "emoji": "📡",
+      "services": [
+        "searxng"
+      ]
+    },
+    {
+      "id": "cro-review",
+      "path": "cro-review/SKILL.md",
+      "emoji": "🧪",
+      "services": []
     }
   ]
 }

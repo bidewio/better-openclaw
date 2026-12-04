@@ -184,7 +184,7 @@ Every service definition includes a pinned Docker image tag, ports, volumes, hea
 
 ## Skill Packs
 
-Skill packs bundle agent skills with their required infrastructure. 45 packs are
+Skill packs bundle agent skills with their required infrastructure. 47 packs are
 available; these are the most used:
 
 | Pack | Description | Services |
@@ -199,6 +199,33 @@ available; these are the most used:
 | **AI Playground** | Multi-model AI experimentation | Ollama, Open WebUI, Qdrant, LiteLLM |
 | **Coding Team** | AI coding agents with shared state | Claude Code, Codex, Redis, PostgreSQL |
 | **Knowledge Hub** | Wiki and document search | Outline, Qdrant, Meilisearch, PostgreSQL |
+| **Short-Form Video Studio** | Long video → captioned vertical clips, voiceovers, scheduling | FFmpeg, Whisper, Postiz |
+| **Growth Marketing** | Competitor and trend research, email sequences, reporting | SearXNG, Browserless, Listmonk, Plausible |
+
+### Agent skills
+
+Every generated stack installs the catalog skills (`skills/`) whose services it includes, so the
+agent knows how to use each service. Skills with no service dependency (SEO audit, AI search
+visibility, launch plans, ad creative, CRO review, skill audit, GitHub, and more) are in the catalog
+for manual use.
+
+Stacks also get `openclaw/workspace/skills/install-external.sh`, which installs curated upstream
+skill packs at pinned commits, with their licenses:
+
+| Pack | Sources |
+|---|---|
+| `video` | HeyGen HyperFrames (Apache-2.0), Remotion skills (Remotion License) |
+| `marketing` | coreyhaines31/marketingskills (MIT) |
+| `research` | last30days (MIT) |
+| `documents` | Anthropic skills: docx, pdf, pptx, xlsx, MCP builder, webapp testing (Apache-2.0) |
+| `engineering` | obra/superpowers, addyosmani/agent-skills (MIT) |
+
+```bash
+./openclaw/workspace/skills/install-external.sh list
+./openclaw/workspace/skills/install-external.sh video marketing
+```
+
+Edit `skills/` and run `pnpm skills:sync` to update the copy compiled into `@better-openclaw/core`.
 
 ## Presets
 

@@ -83,3 +83,50 @@ describe("catalog skills in generated stacks", () => {
 		);
 	});
 });
+
+describe("external skill packs", () => {
+	it("is in sync with skills/external.json", () => {
+		expect(readFileSync(join(__dirname, "external.json"), "utf8")).toBe(
+			readFileSync(join(repoRoot, "skills/external.json"), "utf8"),
+		);
+	});
+
+	it("pins every source to a full commit and names skills uniquely", async () => {
+		const { getExternalSkillSources } = await import("../generators/external-skills.js");
+		const sources = getExternalSkillSources();
+		expect(sources.length).toBeGreaterThan(0);
+		const names = sources.flatMap((s) => s.skills.map((p) => p.split("/").pop()));
+		expect(new Set(names).size).toBe(names.length);
+		for (const s of sources) {
+			expect(s.commit, s.id).toMatch(/^[0-9a-f]{40}$/);
+			expect(s.repo, s.id).toMatch(/^[\w.-]+\/[\w.-]+$/);
+			expect(s.license.length, s.id).toBeGreaterThan(0);
+			for (const p of s.skills) expect(p, s.id).toMatch(/^[\w./-]+$/);
+		}
+	});
+
+	it("ships a valid installer in every generated stack", async () => {
+		const { execFileSync } = await import("node:child_process");
+		const { mkdtempSync, writeFileSync } = await import("node:fs");
+		const { tmpdir } = await import("node:os");
+		const { files } = generate({
+			projectName: "ext",
+			services: ["redis"],
+			skillPacks: [],
+			proxy: "none",
+			gpu: false,
+			platform: "linux/amd64",
+			deployment: "local",
+			generateSecrets: true,
+			openclawVersion: "latest",
+		} as never);
+		const script = files["openclaw/workspace/skills/install-external.sh"] ?? "";
+		expect(script).toContain("coreyhaines31/marketingskills");
+		const path = join(mkdtempSync(join(tmpdir(), "boc-ext-")), "install-external.sh");
+		writeFileSync(path, script);
+		expect(() => execFileSync("bash", ["-n", path])).not.toThrow();
+		expect(execFileSync("bash", [path, "list"], { encoding: "utf8" })).toContain(
+			"heygen-com/hyperframes",
+		);
+	});
+});

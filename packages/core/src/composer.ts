@@ -514,6 +514,43 @@ interface ServiceInfo {
  * Generates multiple Docker Compose files, splitting services into profile-based
  * override files by category.
  */
+const NATIVE_HOST = "host.docker.internal";
+
+/** Replace a native service's hostname in an env value (bare value or URL host). */
+export function rewriteNativeHost(value: string, nativeIds: string[]): string {
+	let out = value;
+	for (const id of nativeIds) {
+		if (out === id) return NATIVE_HOST;
+		const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		// Host position only: after "//" or "@", followed by ":<port>", "/" or end. Never a URL scheme.
+		out = out.replace(new RegExp(`([/@])${escaped}(?=:\\d|/|$)`, "g"), `$1${NATIVE_HOST}`);
+	}
+	return out;
+}
+
+/** Let a container reach services that run natively on the host. */
+function pointAtNativeHost(entry: Record<string, unknown>, nativeIds: string[]): void {
+	const hosts = new Set((entry.extra_hosts as string[] | undefined) ?? []);
+	hosts.add(`${NATIVE_HOST}:host-gateway`);
+	entry.extra_hosts = [...hosts];
+	const env = entry.environment;
+	if (Array.isArray(env)) {
+		entry.environment = env.map((line) => {
+			const s = String(line);
+			const i = s.indexOf("=");
+			return i === -1 ? s : `${s.slice(0, i + 1)}${rewriteNativeHost(s.slice(i + 1), nativeIds)}`;
+		});
+	} else if (env && typeof env === "object") {
+		for (const [key, val] of Object.entries(env as Record<string, unknown>)) {
+			if (typeof val === "string") {
+				(env as Record<string, unknown>)[key] = rewriteNativeHost(val, nativeIds);
+			} else if (val instanceof Scalar && typeof val.value === "string") {
+				val.value = rewriteNativeHost(val.value, nativeIds);
+			}
+		}
+	}
+}
+
 export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptions): ComposeResult {
 	const isDirectInstall = options.openclawInstallMethod === "direct";
 	const allVolumes = new Set<string>();
@@ -628,6 +665,14 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		const pgSetup = buildPostgresSetup(resolved, framework.networkName);
 		if (pgSetup) {
 			baseServices["postgres-setup"] = pgSetup;
+		}
+	}
+
+	const nativeIds = options.nativeServiceIds ?? [];
+	if (nativeIds.length > 0) {
+		for (const entry of Object.values(baseServices)) pointAtNativeHost(entry, nativeIds);
+		for (const { services } of Object.values(profileFileMap)) {
+			for (const info of services) pointAtNativeHost(info.entry, nativeIds);
 		}
 	}
 

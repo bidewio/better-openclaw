@@ -283,3 +283,54 @@ describe("compose", () => {
 		expect(parsed.services).toHaveProperty("claude-code-companion");
 	});
 });
+
+describe("native services on bare metal", () => {
+	it("rewrites hostnames only in host position", async () => {
+		const { rewriteNativeHost } = await import("./composer.js");
+		const ids = ["redis", "postgresql"];
+		expect(rewriteNativeHost("postgresql", ids)).toBe("host.docker.internal");
+		expect(rewriteNativeHost("redis://:pw@redis:6379/0", ids)).toBe(
+			"redis://:pw@host.docker.internal:6379/0",
+		);
+		expect(rewriteNativeHost("postgresql://u:p@postgresql:5432/db", ids)).toBe(
+			"postgresql://u:p@host.docker.internal:5432/db",
+		);
+		expect(rewriteNativeHost("http://redis-commander:8081", ids)).toBe(
+			"http://redis-commander:8081",
+		);
+		expect(rewriteNativeHost("redis", ["postgresql"])).toBe("redis");
+	});
+
+	it("points Docker services at a native PostgreSQL", async () => {
+		const { generate } = await import("./generate.js");
+		const { parse } = await import("yaml");
+		const { files } = generate({
+			projectName: "bm",
+			services: ["n8n"],
+			skillPacks: [],
+			proxy: "none",
+			gpu: false,
+			platform: "linux/amd64",
+			deployment: "local",
+			deploymentType: "bare-metal",
+			generateSecrets: true,
+			openclawVersion: "latest",
+		} as never);
+		const all = Object.entries(files)
+			.filter(
+				([f]) => /^docker-compose(\.[a-z]+)?\.yml$/.test(f) && f !== "docker-compose.override.yml",
+			)
+			.flatMap(([, c]) =>
+				Object.entries(
+					(parse(c) as { services: Record<string, Record<string, unknown>> }).services,
+				),
+			);
+		const services = Object.fromEntries(all);
+		expect(services.postgresql).toBeUndefined();
+		expect(services["postgres-setup"]).toBeUndefined();
+		const n8n = services.n8n as { environment: Record<string, string>; extra_hosts: string[] };
+		expect(n8n.environment.DB_POSTGRESDB_HOST).toBe("host.docker.internal");
+		expect(n8n.extra_hosts).toContain("host.docker.internal:host-gateway");
+		expect(files["native/install-linux.sh"]).toContain("PostgreSQL");
+	});
+});

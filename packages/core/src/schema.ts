@@ -422,6 +422,11 @@ export const ComposeOptionsSchema = z.object({
 	openclawVersion: z.string().default("latest"),
 	/** When true, gateway gets extra_hosts so it can reach host-run (native) services. */
 	bareMetalNativeHost: z.boolean().optional(),
+	/**
+	 * Services running natively on the host (bare metal). Every container gets a
+	 * host.docker.internal mapping and env values naming these hosts are rewritten to it.
+	 */
+	nativeServiceIds: z.array(z.string()).optional(),
 	/** OpenClaw Docker image variant: official, coolify, or alpine. */
 	openclawImage: OpenclawImageVariantSchema.default("official"),
 	/** Whether to apply security hardening (cap_drop, no-new-privileges, etc.) */

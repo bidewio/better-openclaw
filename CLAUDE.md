@@ -116,7 +116,10 @@ pnpm check:deadcode   # knip
   Meilisearch). Use `capDropCompatible: false` on the definition rather than removing
   hardening globally.
 - Bare-metal mode is a *hybrid*: only services with a native recipe run on the host
-  (currently Redis on Linux); everything else stays in Docker. See
+  (currently Redis, PostgreSQL and Qdrant on Linux); everything else stays in Docker.
+  Native services bind to localhost and the docker0 address (`DOCKER_HOST_IP`), never
+  0.0.0.0; containers reach them via `host.docker.internal`, and the composer rewrites
+  env values naming a native host (`nativeServiceIds`). See
   `packages/core/src/bare-metal-partition.ts`.
 
 ## Skill routing

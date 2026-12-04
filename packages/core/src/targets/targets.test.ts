@@ -63,7 +63,7 @@ describe("generateVpsTarget", () => {
 });
 
 describe("generateSandboxTarget", () => {
-	it("registers nine providers covering image, VM and harness kinds", () => {
+	it("registers eleven providers covering image, VM and harness kinds", () => {
 		const providers = getSandboxProviders();
 		expect(providers.map((p) => p.id)).toEqual([
 			"e2b",
@@ -73,6 +73,8 @@ describe("generateSandboxTarget", () => {
 			"vercel",
 			"koyeb",
 			"beam",
+			"tensorlake",
+			"northflank",
 			"boat",
 			"agent37",
 		]);
@@ -81,7 +83,16 @@ describe("generateSandboxTarget", () => {
 
 	it("python launchers carry the image and env but never secret values", () => {
 		const files = generateSandboxTarget(ir());
-		for (const p of ["e2b", "novita", "daytona", "modal", "vercel", "koyeb", "beam"]) {
+		for (const p of [
+			"e2b",
+			"novita",
+			"daytona",
+			"modal",
+			"vercel",
+			"koyeb",
+			"beam",
+			"tensorlake",
+		]) {
 			const py = files[`sandbox/${p}_launch.py`] ?? "";
 			expect(py, p).toContain('"ghcr.io/nousresearch/hermes-agent:1.2.0"');
 			expect(py, p).toContain('SECRET_KEYS = ["ANTHROPIC_API_KEY"]');
@@ -97,6 +108,15 @@ describe("generateSandboxTarget", () => {
 		expect(files["sandbox/vercel_launch.py"]).toContain("ports=[PORT]");
 		expect(files["sandbox/koyeb_launch.py"]).toContain("expose_port(PORT)");
 		expect(files["sandbox/beam_launch.py"]).toContain("Image(base_image=IMAGE)");
+		expect(files["sandbox/tensorlake_launch.py"]).toContain(
+			"import_sandbox_image(IMAGE, registered_name=NAME)",
+		);
+		expect(files["sandbox/tensorlake_launch.py"]).toContain("sandbox.tensorlake.ai");
+		const nf = files["sandbox/northflank_launch.mjs"] ?? "";
+		expect(nf).toContain('"ghcr.io/nousresearch/hermes-agent:1.2.0"');
+		expect(nf).toContain('internalPort: PORT, public: true, protocol: "HTTP"');
+		expect(nf).toContain('["ANTHROPIC_API_KEY"]');
+		expect(nf).not.toMatch(/sk-|ANTHROPIC_API_KEY":/);
 	});
 
 	it("boat runs the whole stack with docker compose in a VM", () => {
@@ -145,7 +165,7 @@ describe("generateSandboxTarget", () => {
 		);
 		expect(Object.keys(files).sort()).toEqual(["sandbox/README.md", "sandbox/modal_launch.py"]);
 		expect(files["sandbox/README.md"]).toContain("PostgreSQL (`postgresql`)");
-		expect(files["sandbox/README.md"]).toContain("Tensorlake:");
+		expect(files["sandbox/README.md"]).toContain("Cloudflare Sandbox:");
 	});
 });
 

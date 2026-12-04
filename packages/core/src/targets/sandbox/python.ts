@@ -215,4 +215,40 @@ print(f"Agent URL: {sb.expose_port(PORT)}")
 	],
 };
 
-export const PYTHON_PROVIDERS = [e2b, novita, daytona, modal, vercel, koyeb, beam];
+export const tensorlake: SandboxProviderDef = {
+	id: "tensorlake",
+	name: "Tensorlake",
+	kind: "image",
+	files: (ir, agent) => ({
+		"sandbox/tensorlake_launch.py": `"""Launch ${agent.name} in a Tensorlake sandbox. Requires: pip install tensorlake, TENSORLAKE_API_KEY."""
+from tensorlake import import_sandbox_image
+from tensorlake.sandbox import Sandbox
+
+${pythonPreamble(ir, agent, { requireCommand: true })}
+# Tensorlake boots registered sandbox images, not raw registry references.
+if os.environ.get("SKIP_IMPORT") != "1":
+    import_sandbox_image(IMAGE, registered_name=NAME)
+
+sandbox = Sandbox.create(
+    name=NAME,
+    image=NAME,
+    cpus=2.0,
+    memory_mb=${agentMemoryMB(ir)},
+    timeout_secs=int(os.environ.get("SANDBOX_TIMEOUT", "0")),  # 0 = your plan's maximum
+    # Keep the container idle; the agent starts below with its env (create has no env field).
+    entrypoint=["sleep", "infinity"],
+)
+sandbox.run("sh", ["-c", f"nohup {AGENT_CMD} >/tmp/agent.log 2>&1 &"], env={**ENV, **SECRETS}, timeout=30)
+sandbox.update(exposed_ports=[PORT], allow_unauthenticated_access=True)
+print(f"Sandbox {NAME} running ${agent.name}")
+print(f"Agent URL: https://{PORT}-{NAME}.sandbox.tensorlake.ai")
+`,
+	}),
+	run: () => "pip install tensorlake && python sandbox/tensorlake_launch.py",
+	notes: [
+		"The image is imported once as a registered sandbox image; rerun with SKIP_IMPORT=1 to reuse it.",
+		"The agent port is exposed publicly; add auth in the agent or drop allow_unauthenticated_access.",
+	],
+};
+
+export const PYTHON_PROVIDERS = [e2b, novita, daytona, modal, vercel, koyeb, beam, tensorlake];

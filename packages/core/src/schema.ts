@@ -81,6 +81,8 @@ export const SandboxProviderSchema = z.enum([
 	"vercel",
 	"koyeb",
 	"beam",
+	"tensorlake",
+	"northflank",
 	"boat",
 	"agent37",
 ]);

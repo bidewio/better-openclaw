@@ -12,6 +12,7 @@ import { generateClaudeMd } from "./generators/claude-md.js";
 import { generateCloneScripts } from "./generators/clone-repos.js";
 import { generateCloudInit } from "./generators/cloud-init.js";
 import { generateEnvFiles } from "./generators/env.js";
+import { generateExternalSkillsInstaller } from "./generators/external-skills.js";
 import { generateGsdScripts } from "./generators/get-shit-done.js";
 import { generateGrafanaConfig, generateGrafanaDashboard } from "./generators/grafana.js";
 import { generateHealthCheck } from "./generators/health-check.js";
@@ -207,7 +208,10 @@ export function generate(
 	}
 
 	// Skills
-	const skillFiles = generateSkillFiles(resolved, { includeCatalog: true });
+	const skillFiles = {
+		...generateSkillFiles(resolved, { includeCatalog: true }),
+		...generateExternalSkillsInstaller(),
+	};
 	for (const [path, content] of Object.entries(skillFiles)) {
 		files[path] = content;
 	}

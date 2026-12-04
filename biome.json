@@ -37,7 +37,7 @@
 		}
 	},
 	"files": {
-		"includes": ["packages/**/*.ts", "packages/**/*.tsx"],
+		"includes": ["packages/**/*.ts", "packages/**/*.tsx", "!**/*.generated.ts"],
 		"experimentalScannerIgnores": ["**/node_modules", "**/dist", "**/.next"]
 	},
 	"overrides": [

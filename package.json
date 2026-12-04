@@ -41,7 +41,8 @@
     "check:secrets": "detect-secrets scan --baseline .secrets.baseline",
     "audit:prod": "pnpm audit --prod --audit-level=high",
     "precommit": "pre-commit run --all-files",
-    "preinstall": "npx only-allow pnpm"
+    "preinstall": "npx only-allow pnpm",
+    "skills:sync": "node scripts/build-skill-catalog.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.9",

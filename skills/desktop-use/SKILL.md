@@ -1,3 +1,11 @@
+---
+name: desktop-use
+description: "Control a full Linux desktop (screenshots, mouse, keyboard) through the stack's desktop-environment service."
+metadata:
+  openclaw:
+    emoji: "🖥️"
+---
+
 # Desktop Use Skill
 
 The **Desktop Environment** service provides a full Linux desktop (XFCE via KasmVNC) accessible at `http://{{DESKTOP_HOST}}:{{DESKTOP_VNC_PORT}}` from within the Docker network.

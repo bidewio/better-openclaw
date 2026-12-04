@@ -207,7 +207,7 @@ export function generate(
 	}
 
 	// Skills
-	const skillFiles = generateSkillFiles(resolved);
+	const skillFiles = generateSkillFiles(resolved, { includeCatalog: true });
 	for (const [path, content] of Object.entries(skillFiles)) {
 		files[path] = content;
 	}

@@ -1,62 +1,30 @@
-import { httpAction } from "./_generated/server";
-import { action, internalMutation } from "./_generated/server";
-import { api, internal } from "./_generated/api";
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import { action, httpAction, internalMutation, internalQuery } from "./_generated/server";
+import { checkBearer, jsonResponse } from "./lib/httpAuth";
+import { requireOwned } from "./lib/tenant";
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+/** Commands the bridge sidecar exposes; anything else is rejected before any request is made. */
+const BRIDGE_COMMAND = /^[a-z][a-z0-9-]{0,63}$/;
 
-/** Timing-safe bridge token check for HTTP actions. */
-function verifyBridgeToken(request: Request): boolean {
-	const expected = process.env.BRIDGE_TOKEN;
-	if (!expected) return true; // dev mode: no token configured → allow all
-
-	const authHeader = request.headers.get("Authorization") ?? "";
-	const provided = authHeader.startsWith("Bearer ")
-		? authHeader.slice(7)
-		: "";
-
-	if (provided.length !== expected.length) return false;
-
-	// Constant-time comparison (best-effort in JS runtime)
-	let mismatch = 0;
-	for (let i = 0; i < provided.length; i++) {
-		mismatch |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
-	}
-	return mismatch === 0;
+function errorMessage(err: unknown): string {
+	return err instanceof Error ? err.message : "Unknown error";
 }
 
-function unauthorizedResponse(): Response {
-	return new Response(JSON.stringify({ ok: false, error: "Unauthorized" }), {
-		status: 401,
-		headers: { "Content-Type": "application/json" },
-	});
-}
+// ─── Internal functions (called by the actions below) ───────────────────────
 
-// ─── Internal Mutations (no auth required, called by HTTP actions) ───────────
-
-/**
- * Bridge-specific task approval — patches status to "done" without
- * requiring a logged-in user or agentId (bridge is a system actor).
- */
+/** Bridge task approval: patches status to "done"; the bridge is a system actor. */
 export const bridgeApproveTask = internalMutation({
-	args: {
-		taskId: v.id("tasks"),
-	},
+	args: { taskId: v.id("tasks") },
 	handler: async (ctx, args) => {
 		const task = await ctx.db.get(args.taskId);
 		if (!task) throw new Error(`Task ${args.taskId} not found`);
-
-		await ctx.db.patch(args.taskId, {
-			status: "done",
-			updatedAt: Date.now(),
-		});
+		await ctx.db.patch(args.taskId, { status: "done", updatedAt: Date.now() });
 	},
 });
 
-/**
- * Bridge-specific task creation — creates a task without requiring
- * auth context. Uses the fleet instance's tenantId for isolation.
- */
+/** Bridge task creation, scoped to the fleet instance's tenant. */
 export const bridgeCreateTask = internalMutation({
 	args: {
 		instanceId: v.id("fleetInstances"),
@@ -66,8 +34,7 @@ export const bridgeCreateTask = internalMutation({
 	handler: async (ctx, args) => {
 		const instance = await ctx.db.get(args.instanceId);
 		if (!instance) throw new Error(`Fleet instance ${args.instanceId} not found`);
-
-		const taskId = await ctx.db.insert("tasks", {
+		return await ctx.db.insert("tasks", {
 			title: args.title,
 			description: args.description,
 			status: "inbox",
@@ -76,17 +43,24 @@ export const bridgeCreateTask = internalMutation({
 			tenantId: instance.tenantId,
 			updatedAt: Date.now(),
 		});
-		return taskId;
 	},
 });
 
-// ─── Command Relay (MC UI → Convex action → fetch bridge) ───────────────────
+/** Fleet instance lookup for the signed-in member (actions have no db access). */
+export const getOwnedInstance = internalQuery({
+	args: { id: v.id("fleetInstances") },
+	handler: async (ctx, args): Promise<Doc<"fleetInstances">> => {
+		const { doc } = await requireOwned(ctx, args.id, "Fleet instance");
+		return doc;
+	},
+});
+
+// ─── Command relay (MC UI → Convex action → bridge sidecar) ─────────────────
 
 /**
- * Bridge command relay — allows Mission Control to send commands
- * to the Bridge sidecar running alongside the deployed stack.
- *
- * Flow: MC UI → Convex action → fetch(bridge endpoint) → Docker command
+ * Send a command to the bridge sidecar of one of the caller's fleet instances.
+ * Requires a signed-in member who owns the instance; the command name is
+ * validated so it cannot rewrite the bridge URL path.
  */
 export const execBridgeCommand = action({
 	args: {
@@ -94,18 +68,20 @@ export const execBridgeCommand = action({
 		command: v.string(),
 		payload: v.optional(v.string()),
 	},
-	handler: async (ctx, args) => {
-		const instance = await ctx.runQuery(api.fleet.getFleetInstance, {
+	handler: async (ctx, args): Promise<unknown> => {
+		if (!BRIDGE_COMMAND.test(args.command)) {
+			throw new Error(`Invalid bridge command: ${args.command}`);
+		}
+		const instance: Doc<"fleetInstances"> = await ctx.runQuery(internal.bridge.getOwnedInstance, {
 			id: args.instanceId,
 		});
-
-		if (!instance?.host) {
+		if (!instance.host) {
 			throw new Error("Fleet instance has no bridge host configured");
 		}
+		if (args.payload !== undefined) JSON.parse(args.payload); // reject non-JSON early
 
 		const bridgeUrl = instance.host.replace(/\/$/, "");
-
-		const resp = await fetch(`${bridgeUrl}/commands/${args.command}`, {
+		const resp: Response = await fetch(`${bridgeUrl}/commands/${args.command}`, {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
@@ -113,114 +89,68 @@ export const execBridgeCommand = action({
 			},
 			body: args.payload ?? "{}",
 		});
-
 		if (!resp.ok) {
-			const error = await resp.text();
-			throw new Error(`Bridge command failed: ${resp.status} ${error}`);
+			throw new Error(`Bridge command failed: ${resp.status} ${await resp.text()}`);
 		}
-
-		return await resp.json();
+		return (await resp.json()) as unknown;
 	},
 });
 
-// ─── HTTP Actions (called by bridge sidecar) ────────────────────────────────
+// ─── HTTP actions (called by the bridge sidecar with BRIDGE_TOKEN) ──────────
 
-/**
- * HTTP action for bridge heartbeat.
- * Called by the bridge sidecar every 30s to report stack status.
- */
+/** Bridge heartbeat: the sidecar reports stack status every 30s. */
 export const heartbeat = httpAction(async (ctx, request) => {
-	if (!verifyBridgeToken(request)) return unauthorizedResponse();
-
+	const auth = checkBearer(request, "BRIDGE_TOKEN");
+	if (!auth.ok) return auth.response;
 	try {
 		const body = await request.json();
-
-		await ctx.runMutation(api.fleet.updateInstanceStatus, {
+		if (typeof body.instanceId !== "string" || typeof body.status !== "string") {
+			return jsonResponse({ ok: false, error: "instanceId and status are required" }, 400);
+		}
+		await ctx.runMutation(internal.fleet.updateInstanceStatus, {
 			id: body.instanceId,
 			status: body.status,
 			serviceStatuses: body.serviceStatuses,
 			configHash: body.configHash,
 		});
-
-		return new Response(JSON.stringify({ ok: true }), {
-			status: 200,
-			headers: { "Content-Type": "application/json" },
-		});
+		return jsonResponse({ ok: true });
 	} catch (err) {
-		const message = err instanceof Error ? err.message : "Unknown error";
-		return new Response(JSON.stringify({ ok: false, error: message }), {
-			status: 400,
-			headers: { "Content-Type": "application/json" },
-		});
+		return jsonResponse({ ok: false, error: errorMessage(err) }, 400);
 	}
 });
 
-/**
- * HTTP action for task approval relay.
- * Uses internalMutation to bypass auth (bridge is a system actor).
- */
+/** Task approval relay. */
 export const taskApprove = httpAction(async (ctx, request) => {
-	if (!verifyBridgeToken(request)) return unauthorizedResponse();
-
+	const auth = checkBearer(request, "BRIDGE_TOKEN");
+	if (!auth.ok) return auth.response;
 	try {
 		const body = await request.json();
-
-		if (!body.taskId) {
-			return new Response(
-				JSON.stringify({ ok: false, error: "taskId is required" }),
-				{ status: 400, headers: { "Content-Type": "application/json" } },
-			);
+		if (typeof body.taskId !== "string") {
+			return jsonResponse({ ok: false, error: "taskId is required" }, 400);
 		}
-
-		await ctx.runMutation(internal.bridge.bridgeApproveTask, {
-			taskId: body.taskId,
-		});
-
-		return new Response(JSON.stringify({ ok: true }), {
-			status: 200,
-			headers: { "Content-Type": "application/json" },
-		});
+		await ctx.runMutation(internal.bridge.bridgeApproveTask, { taskId: body.taskId });
+		return jsonResponse({ ok: true });
 	} catch (err) {
-		const message = err instanceof Error ? err.message : "Unknown error";
-		return new Response(JSON.stringify({ ok: false, error: message }), {
-			status: 400,
-			headers: { "Content-Type": "application/json" },
-		});
+		return jsonResponse({ ok: false, error: errorMessage(err) }, 400);
 	}
 });
 
-/**
- * HTTP action for task dispatch relay.
- * Creates a new task linked to the fleet instance's tenant.
- */
+/** Task dispatch relay: creates a task linked to the fleet instance's tenant. */
 export const taskDispatch = httpAction(async (ctx, request) => {
-	if (!verifyBridgeToken(request)) return unauthorizedResponse();
-
+	const auth = checkBearer(request, "BRIDGE_TOKEN");
+	if (!auth.ok) return auth.response;
 	try {
 		const body = await request.json();
-
-		if (!body.title || !body.instanceId) {
-			return new Response(
-				JSON.stringify({ ok: false, error: "title and instanceId are required" }),
-				{ status: 400, headers: { "Content-Type": "application/json" } },
-			);
+		if (typeof body.title !== "string" || typeof body.instanceId !== "string") {
+			return jsonResponse({ ok: false, error: "title and instanceId are required" }, 400);
 		}
-
 		const taskId = await ctx.runMutation(internal.bridge.bridgeCreateTask, {
 			instanceId: body.instanceId,
 			title: body.title,
-			description: body.description ?? "",
+			description: typeof body.description === "string" ? body.description : "",
 		});
-
-		return new Response(JSON.stringify({ ok: true, taskId }), {
-			status: 200,
-			headers: { "Content-Type": "application/json" },
-		});
+		return jsonResponse({ ok: true, taskId });
 	} catch (err) {
-		const message = err instanceof Error ? err.message : "Unknown error";
-		return new Response(JSON.stringify({ ok: false, error: message }), {
-			status: 400,
-			headers: { "Content-Type": "application/json" },
-		});
+		return jsonResponse({ ok: false, error: errorMessage(err) }, 400);
 	}
 });

@@ -58,6 +58,8 @@ export default function handler({ config, context }) {
 		config.env?.MISSION_CONTROL_URL ||
 		process.env.MISSION_CONTROL_URL ||
 		"http://127.0.0.1:3211/openclaw/event";
+	const webhookToken =
+		config.env?.MISSION_CONTROL_WEBHOOK_TOKEN || process.env.MISSION_CONTROL_WEBHOOK_TOKEN || "";
 
 	// Track sessions to extract prompts and responses
 	const sessions = new Map();
@@ -66,7 +68,10 @@ export default function handler({ config, context }) {
 		try {
 			const res = await fetch(webhookUrl, {
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+				headers: {
+					"Content-Type": "application/json",
+					...(webhookToken ? { Authorization: `Bearer ${webhookToken}` } : {}),
+				},
 				body: JSON.stringify(payload),
 			});
 			if (!res.ok) {

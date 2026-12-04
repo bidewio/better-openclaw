@@ -37,7 +37,8 @@ Add to `~/.openclaw/openclaw.json`:
         "mission-control": {
           "enabled": true,
           "env": {
-            "MISSION_CONTROL_URL": "http://127.0.0.1:3211/openclaw/event"
+            "MISSION_CONTROL_URL": "http://127.0.0.1:3211/openclaw/event",
+            "MISSION_CONTROL_WEBHOOK_TOKEN": "<same value as on the Convex deployment>"
           }
         }
       }

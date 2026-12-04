@@ -15,8 +15,13 @@ describe("tenant helpers", () => {
 		await expect(getTenantId(createCtx(null))).resolves.toBe("default");
 	});
 
-	it("uses the authenticated subject as the tenant id", async () => {
-		await expect(getTenantId(createCtx({ subject: "tenant-42" }))).resolves.toBe("tenant-42");
+	it("puts every signed-in member in the shared workspace, whatever the session", async () => {
+		// Convex Auth subjects are "<userId>|<sessionId>"; a per-subject tenant emptied the
+		// dashboard on every new login and hid webhook data stored under "default".
+		await expect(getTenantId(createCtx({ subject: "user1|sessionA" }))).resolves.toBe("default");
+		await expect(requireAuthTenantId(createCtx({ subject: "user1|sessionB" }))).resolves.toBe(
+			"default",
+		);
 	});
 
 	it("requires authentication for protected tenant access", async () => {

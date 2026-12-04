@@ -60,9 +60,13 @@ interface HermesEventPayload {
 
 async function postEvent(webhookUrl: string, payload: HermesEventPayload): Promise<void> {
 	try {
+		const token = process.env.MISSION_CONTROL_WEBHOOK_TOKEN;
 		const res = await fetch(webhookUrl, {
 			method: "POST",
-			headers: { "Content-Type": "application/json" },
+			headers: {
+				"Content-Type": "application/json",
+				...(token ? { Authorization: `Bearer ${token}` } : {}),
+			},
 			body: JSON.stringify(payload),
 		});
 		if (!res.ok) {

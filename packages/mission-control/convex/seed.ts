@@ -1,8 +1,9 @@
-import { mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 
 const TENANT_ID = "default";
 
-export const run = mutation({
+/** Demo data. Internal: run with `npx convex run seed:run`. */
+export const run = internalMutation({
 	handler: async (ctx) => {
 		// Check if data already exists
 		const existingAgents = await ctx.db

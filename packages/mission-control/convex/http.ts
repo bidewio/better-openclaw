@@ -1,6 +1,7 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { checkBearer, jsonResponse } from "./lib/httpAuth";
 import { auth } from "./auth";
 
 const http = httpRouter();
@@ -12,12 +13,14 @@ http.route({
 	path: "/openclaw/event",
 	method: "POST",
 	handler: httpAction(async (ctx, request) => {
-		const body = await request.json();
-		await ctx.runMutation(api.openclaw.receiveAgentEvent, body);
-		return new Response(JSON.stringify({ ok: true }), {
-			status: 200,
-			headers: { "Content-Type": "application/json" },
-		});
+		const auth = checkBearer(request, "MISSION_CONTROL_WEBHOOK_TOKEN");
+		if (!auth.ok) return auth.response;
+		try {
+			await ctx.runMutation(internal.openclaw.receiveAgentEvent, await request.json());
+			return jsonResponse({ ok: true });
+		} catch (err) {
+			return jsonResponse({ ok: false, error: err instanceof Error ? err.message : "Invalid event" }, 400);
+		}
 	}),
 });
 
@@ -26,12 +29,14 @@ http.route({
 	path: "/hermes/event",
 	method: "POST",
 	handler: httpAction(async (ctx, request) => {
-		const body = await request.json();
-		await ctx.runMutation(api.hermes.receiveHermesEvent, body);
-		return new Response(JSON.stringify({ ok: true }), {
-			status: 200,
-			headers: { "Content-Type": "application/json" },
-		});
+		const auth = checkBearer(request, "MISSION_CONTROL_WEBHOOK_TOKEN");
+		if (!auth.ok) return auth.response;
+		try {
+			await ctx.runMutation(internal.hermes.receiveHermesEvent, await request.json());
+			return jsonResponse({ ok: true });
+		} catch (err) {
+			return jsonResponse({ ok: false, error: err instanceof Error ? err.message : "Invalid event" }, 400);
+		}
 	}),
 });
 

@@ -48,7 +48,20 @@ cd packages/mission-control
 npx convex dev --once
 ```
 
-### 2. Seeding Sample Traces (Optional)
+### 2. Secure the Deployment
+
+Set these on the Convex deployment (`npx convex env set NAME value`):
+
+| Variable | Purpose |
+|---|---|
+| `MISSION_CONTROL_WEBHOOK_TOKEN` | Required by `/openclaw/event` and `/hermes/event`. Hooks send it as `Authorization: Bearer <token>`. |
+| `BRIDGE_TOKEN` | Required by the `/bridge/*` endpoints and sent to the bridge sidecar. Use the same value as the stack's `BRIDGE_TOKEN`. |
+| `MISSION_CONTROL_ALLOWED_EMAILS` | Comma-separated member emails. Password sign-up is open to anyone who can reach the deployment unless this is set. |
+| `MISSION_CONTROL_ALLOW_UNAUTHENTICATED` | `true` only for local development without tokens. Never in production. |
+
+Endpoints fail closed: without their token they answer 503. All signed-in members share one workspace.
+
+### 3. Seeding Sample Traces (Optional)
 
 Generate dummy agents and standard mission flows for debugging UI states:
 
@@ -56,7 +69,7 @@ Generate dummy agents and standard mission flows for debugging UI states:
 npx convex run seed:run
 ```
 
-### 3. Server Initialization
+### 4. Server Initialization
 
 Start both the Hot-Reload Vite frontend mapping and the real-time Convex cloud synchronization socket:
 
@@ -65,7 +78,7 @@ pnpm dev
 # (Accessible at http://127.0.0.1:3660)
 ```
 
-### 4. Injecting OpenClaw Hooks (Crucial step)
+### 5. Injecting OpenClaw Hooks (Crucial step)
 
 Connect a pre-existing deployed OpenClaw cluster to push webhook telemetry back into this console application:
 

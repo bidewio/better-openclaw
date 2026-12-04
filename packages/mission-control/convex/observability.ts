@@ -1,6 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAuthTenantId } from "./lib/tenant";
+import { requireAuthTenantId, requireOwned } from "./lib/tenant";
 
 /** List agent events with optional filters. */
 export const listAgentEvents = query({
@@ -205,6 +205,7 @@ export const upsertAlertRule = mutation({
 export const deleteAlertRule = mutation({
 	args: { id: v.id("alertRules") },
 	handler: async (ctx, args) => {
+		await requireOwned(ctx, args.id, "Alert rule");
 		await ctx.db.delete(args.id);
 	},
 });

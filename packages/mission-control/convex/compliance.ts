@@ -1,6 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAuthTenantId } from "./lib/tenant";
+import { requireAuthTenantId, requireOwned } from "./lib/tenant";
 
 /** List audit log entries with optional filters. */
 export const listAuditLog = query({
@@ -112,6 +112,7 @@ export const upsertPolicy = mutation({
 export const togglePolicy = mutation({
 	args: { id: v.id("compliancePolicies"), enabled: v.boolean() },
 	handler: async (ctx, args) => {
+		await requireOwned(ctx, args.id, "Policy");
 		await ctx.db.patch(args.id, { enabled: args.enabled });
 	},
 });
@@ -120,6 +121,7 @@ export const togglePolicy = mutation({
 export const deletePolicy = mutation({
 	args: { id: v.id("compliancePolicies") },
 	handler: async (ctx, args) => {
+		await requireOwned(ctx, args.id, "Policy");
 		await ctx.db.delete(args.id);
 	},
 });

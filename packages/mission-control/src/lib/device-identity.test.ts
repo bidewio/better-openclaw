@@ -2,6 +2,7 @@
 import { webcrypto } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+	clearDeviceIdentity,
 	type DeviceIdentity,
 	getOrCreateDeviceIdentity,
 	type IdentityStore,
@@ -23,7 +24,7 @@ function memory(): IdentityStore & { value: DeviceIdentity | null } {
 }
 
 const local = new Map<string, string>();
-beforeEach(() => {
+beforeEach(async () => {
 	local.clear();
 	Object.assign(globalThis, {
 		localStorage: {
@@ -32,6 +33,7 @@ beforeEach(() => {
 			removeItem: (k: string) => local.delete(k),
 		},
 	});
+	await clearDeviceIdentity(memory()); // resets the page-lifetime session identity
 });
 
 const b64url = (buf: ArrayBuffer) => Buffer.from(buf).toString("base64url");
@@ -80,5 +82,52 @@ describe("device identity", () => {
 		expect(id.privateKey.extractable).toBe(false);
 		expect(local.has("mc-device-privkey")).toBe(false);
 		expect(store.value?.deviceId).toBe("legacy-device-id");
+	});
+
+	it("retries a failed read and never overwrites the stored identity", async () => {
+		const store = memory();
+		const original = await getOrCreateDeviceIdentity(store);
+		const realLoad = store.load;
+		let failures = 1;
+		store.load = async () => {
+			if (failures-- > 0) throw new Error("transient");
+			return realLoad();
+		};
+		expect((await getOrCreateDeviceIdentity(store)).deviceId).toBe(original.deviceId);
+
+		failures = 2; // read fails twice: use a session identity, leave the store alone
+		const session = await getOrCreateDeviceIdentity(store);
+		expect(session.deviceId).not.toBe(original.deviceId);
+		expect(store.value?.deviceId).toBe(original.deviceId);
+	});
+
+	it("keeps one session identity when the store cannot be read", async () => {
+		local.set("mc-device-id", "legacy-device-id");
+		local.set("mc-device-pubkey", "pub");
+		local.set("mc-device-privkey", "priv");
+		const broken: IdentityStore = {
+			load: async () => {
+				throw new Error("unavailable");
+			},
+			save: async () => {
+				throw new Error("should not save");
+			},
+			clear: async () => {},
+		};
+		const a = await getOrCreateDeviceIdentity(broken);
+		const b = await getOrCreateDeviceIdentity(broken);
+		expect(b.deviceId).toBe(a.deviceId);
+		expect(local.get("mc-device-privkey")).toBe("priv"); // not migrated, so not lost
+	});
+
+	it("reuses the identity for the page when saving fails", async () => {
+		const store = memory();
+		store.save = async () => {
+			throw new Error("quota");
+		};
+		const a = await getOrCreateDeviceIdentity(store);
+		expect((await getOrCreateDeviceIdentity(store)).deviceId).toBe(a.deviceId);
+		await clearDeviceIdentity(store);
+		expect((await getOrCreateDeviceIdentity(store)).deviceId).not.toBe(a.deviceId);
 	});
 });

@@ -45,12 +45,12 @@ import { writeProject } from "./writer.js";
  * Every prompt returns `T | symbol` where symbol indicates cancellation.
  * This function narrows the type and exits gracefully on cancel.
  */
-function ensureNotCancelled<T>(value: T | symbol): T {
+function ensureNotCancelled<T>(value: T): Exclude<T, symbol> {
 	if (isCancel(value)) {
 		cancel("Operation cancelled.");
 		process.exit(0);
 	}
-	return value as T;
+	return value as Exclude<T, symbol>;
 }
 
 /**

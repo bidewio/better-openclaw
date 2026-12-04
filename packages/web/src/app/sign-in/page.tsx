@@ -1,9 +1,10 @@
 "use client";
 
-import { Fingerprint, Github, Loader2, Mail, Zap } from "lucide-react";
+import { Fingerprint, Loader2, Mail, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { GithubIcon } from "@/components/icons/github-icon";
 import { authClient, signIn } from "@/lib/auth-client";
 
 type Mode = "password" | "magic" | "passkey";
@@ -325,7 +326,7 @@ export default function SignInPage() {
 							{isOAuthLoading === "github" ? (
 								<Loader2 className="h-4 w-4 animate-spin" />
 							) : (
-								<Github className="h-4 w-4" />
+								<GithubIcon className="h-4 w-4" />
 							)}
 							Continue with GitHub
 						</button>

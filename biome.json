@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.0.0/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
 	"assist": {
 		"actions": {
 			"source": {
@@ -16,7 +16,7 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"recommended": true,
+			"preset": "recommended",
 			"correctness": {
 				"noUnusedImports": "warn",
 				"noUnusedVariables": "warn"
@@ -37,8 +37,14 @@
 		}
 	},
 	"files": {
-		"includes": ["packages/**/*.ts", "packages/**/*.tsx", "!**/*.generated.ts"],
-		"experimentalScannerIgnores": ["**/node_modules", "**/dist", "**/.next"]
+		"includes": [
+			"packages/**/*.ts",
+			"packages/**/*.tsx",
+			"!**/*.generated.ts",
+			"!!**/node_modules",
+			"!!**/dist",
+			"!!**/.next"
+		]
 	},
 	"overrides": [
 		{

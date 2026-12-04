@@ -28,16 +28,16 @@
     "@better-openclaw/core": "workspace:*",
     "@hono/node-server": "^1.19.11",
     "dockerode": "^4.0.4",
-    "hono": "^4.12.8",
+    "hono": "^4.12.25",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/dockerode": "^4.0.1",
-    "@types/node": "^25.5.0",
-    "tsdown": "^0.21.6",
-    "tsx": "^4.21.0",
+    "@types/node": "^25.8.0",
+    "tsdown": "^0.22.0",
+    "tsx": "^4.22.1",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.2"
+    "vitest": "^4.1.6"
   },
   "engines": {
     "node": ">=22"

@@ -1,6 +1,7 @@
-import { Calendar, ExternalLink, Github } from "lucide-react";
+import { Calendar, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { Footer } from "@/components/footer";
+import { GithubIcon } from "@/components/icons/github-icon";
 import { Navbar } from "@/components/navbar";
 
 export const metadata = {
@@ -126,7 +127,7 @@ export default function ShowcasePage() {
 											rel="noopener noreferrer"
 											className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 										>
-											<Github className="h-3.5 w-3.5" />
+											<GithubIcon className="h-3.5 w-3.5" />
 											Source
 											<ExternalLink className="h-3 w-3" />
 										</a>

@@ -129,29 +129,30 @@ describe("companion frameworks via generate()", () => {
 describe("framework health checks", () => {
 	const SHELL_OPERATORS = ["||", "&&", "|", ";", ">", "<"];
 
-	it.each(
-		getAllFrameworks().map((fw) => fw.id),
-	)("%s: exec-form (CMD) health checks contain no shell operators", (id) => {
-		const result = generate({
-			projectName: "hc-test",
-			primaryFramework: id,
-			services: [],
-			skillPacks: [],
-			proxy: "none",
-			gpu: false,
-			platform: "linux/amd64",
-			deployment: "local",
-			generateSecrets: true,
-			openclawVersion: "latest",
-		} as never);
-		const compose = parse(result.files["docker-compose.yml"] ?? "") as {
-			services: Record<string, { healthcheck?: { test?: unknown } }>;
-		};
-		for (const [name, svc] of Object.entries(compose.services)) {
-			const test = svc.healthcheck?.test;
-			if (!Array.isArray(test) || test[0] !== "CMD") continue;
-			const bad = test.slice(1).filter((arg) => SHELL_OPERATORS.includes(String(arg)));
-			expect(bad, `${name}: use CMD-SHELL for ${JSON.stringify(test)}`).toEqual([]);
-		}
-	});
+	it.each(getAllFrameworks().map((fw) => fw.id))(
+		"%s: exec-form (CMD) health checks contain no shell operators",
+		(id) => {
+			const result = generate({
+				projectName: "hc-test",
+				primaryFramework: id,
+				services: [],
+				skillPacks: [],
+				proxy: "none",
+				gpu: false,
+				platform: "linux/amd64",
+				deployment: "local",
+				generateSecrets: true,
+				openclawVersion: "latest",
+			} as never);
+			const compose = parse(result.files["docker-compose.yml"] ?? "") as {
+				services: Record<string, { healthcheck?: { test?: unknown } }>;
+			};
+			for (const [name, svc] of Object.entries(compose.services)) {
+				const test = svc.healthcheck?.test;
+				if (!Array.isArray(test) || test[0] !== "CMD") continue;
+				const bad = test.slice(1).filter((arg) => SHELL_OPERATORS.includes(String(arg)));
+				expect(bad, `${name}: use CMD-SHELL for ${JSON.stringify(test)}`).toEqual([]);
+			}
+		},
+	);
 });

@@ -138,6 +138,20 @@ You can generate stacks for **Docker** (default) or **bare-metal**:
 
 Only services with a native recipe run on the host; others remain in Docker. Currently **Redis**, **PostgreSQL** (with the per-service databases) and **Qdrant** (pinned release binary) have native Linux recipes (apt/dnf + systemd). Native services listen on localhost and the Docker bridge address only, and containers reach them through `host.docker.internal`. The installer is idempotent; re-running it keeps existing data.
 
+### Deploy targets
+
+`--deploy <target>` controls what is generated on top of the stack:
+
+| Target | Output |
+|---|---|
+| `local` (default) | Docker Compose stack only |
+| `cloud-init` | `cloud-init.yml` for any provider that accepts user data |
+| `vps` | `cloud-init.yml` plus `scripts/deploy/{hetzner,digitalocean,linode,ssh}.sh`, sized from the stack's memory estimate. `ssh.sh user@host` deploys to any existing machine. Narrow with `--vps-provider`. |
+| `sandbox` | `sandbox/{e2b,daytona,modal}_launch.py` to run the agent itself in a cloud sandbox. Companion services must run elsewhere. Narrow with `--sandbox-provider`. |
+| `nemoclaw` | NVIDIA hardened sandbox setup |
+
+`vps` and `sandbox` also write `stack.ir.json`, the target-neutral description of the stack (agent, services, ports, env, health checks) that these targets are built from.
+
 ## Service Catalog
 
 202 services across 37 categories, ready to compose. The table below is a selection;

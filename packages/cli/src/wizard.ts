@@ -459,6 +459,16 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 				{ value: "local" as const, label: "Standard", hint: "Docker Compose stack" },
 				{ value: "cloud-init" as const, label: "Cloud-init", hint: "VPS one-click deploy" },
 				{
+					value: "vps" as const,
+					label: "VPS provisioning",
+					hint: "Hetzner, DigitalOcean, Linode or any server over SSH",
+				},
+				{
+					value: "sandbox" as const,
+					label: "Sandbox",
+					hint: "Run the agent in E2B, Daytona or Modal",
+				},
+				{
 					value: "nemoclaw" as const,
 					label: "NemoClaw",
 					hint: "NVIDIA hardened sandbox (Landlock + seccomp + network isolation)",
@@ -776,6 +786,12 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 	const nextSteps = [
 		`cd ${String(projectDir)}`,
 		"cp .env.example .env  # review and customize",
+		...(deployTarget === "vps"
+			? ["less scripts/deploy/README.md  # pick a provider, then run its script"]
+			: []),
+		...(deployTarget === "sandbox"
+			? ["less sandbox/README.md  # then: python sandbox/<provider>_launch.py"]
+			: []),
 		...(deployTarget === "nemoclaw"
 			? [
 					'export NVIDIA_API_KEY="your-key-here"',

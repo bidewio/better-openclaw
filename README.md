@@ -147,7 +147,7 @@ Only services with a native recipe run on the host; others remain in Docker. Cur
 | `local` (default) | Docker Compose stack only |
 | `cloud-init` | `cloud-init.yml` for any provider that accepts user data |
 | `vps` | `cloud-init.yml` plus `scripts/deploy/{hetzner,digitalocean,linode,ssh}.sh`, sized from the stack's memory estimate. `ssh.sh user@host` deploys to any existing machine. Narrow with `--vps-provider`. |
-| `sandbox` | Launchers for 9 sandbox platforms. **Agent image**: E2B, Novita, Daytona, Modal, Vercel Sandbox, Koyeb, Beam (companion services run elsewhere). **Whole stack in a VM**: boat. **Managed harness**: Agent37 (native OpenClaw, Hermes, Claude Code and Codex templates). Narrow with `--sandbox-provider`. |
+| `sandbox` | Launchers for 11 sandbox platforms. **Agent image**: E2B, Novita, Daytona, Modal, Vercel Sandbox, Koyeb, Beam, Tensorlake, Northflank (companion services run elsewhere). **Whole stack in a VM**: boat. **Managed harness**: Agent37 (native OpenClaw, Hermes, Claude Code and Codex templates). Narrow with `--sandbox-provider`. |
 | `nemoclaw` | NVIDIA hardened sandbox setup |
 
 `vps` and `sandbox` also write `stack.ir.json`, the target-neutral description of the stack (agent, services, ports, env, health checks) that these targets are built from.

@@ -2,6 +2,7 @@ import { agentPrimaryPort } from "../../ir/build.js";
 import type { StackIR } from "../../ir/types.js";
 import type { SandboxProvider } from "../../types.js";
 import type { SandboxProviderDef } from "./common.js";
+import { NODE_PROVIDERS } from "./node.js";
 import { PYTHON_PROVIDERS } from "./python.js";
 import { SHELL_PROVIDERS } from "./shell.js";
 
@@ -11,7 +12,7 @@ import { SHELL_PROVIDERS } from "./shell.js";
  */
 
 const REGISTRY = new Map<string, SandboxProviderDef>(
-	[...PYTHON_PROVIDERS, ...SHELL_PROVIDERS].map((p) => [p.id, p]),
+	[...PYTHON_PROVIDERS, ...NODE_PROVIDERS, ...SHELL_PROVIDERS].map((p) => [p.id, p]),
 );
 
 export function getSandboxProviders(): SandboxProviderDef[] {

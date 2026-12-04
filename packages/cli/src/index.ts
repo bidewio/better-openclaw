@@ -45,7 +45,7 @@ const generateCmd = new Command("generate")
 	.option("--output-format <fmt>", "Output format: directory, tar, zip", "directory")
 	.option(
 		"--deploy <target>",
-		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (launchers for 9 sandbox platforms), nemoclaw",
+		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (launchers for 11 sandbox platforms), nemoclaw",
 		"local",
 	)
 	.option(
@@ -54,7 +54,7 @@ const generateCmd = new Command("generate")
 	)
 	.option(
 		"--sandbox-provider <provider>",
-		"With --deploy sandbox: e2b, novita, daytona, modal, vercel, koyeb, beam, boat, agent37 (default: all)",
+		"With --deploy sandbox: e2b, novita, daytona, modal, vercel, koyeb, beam, tensorlake, northflank, boat, agent37 (default: all)",
 	)
 	.option(
 		"--image <variant>",

@@ -30,7 +30,7 @@ import { buildStackIR } from "./ir/build.js";
 import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
-import { generateSandboxTarget } from "./targets/sandbox.js";
+import { generateSandboxTarget } from "./targets/sandbox/index.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
 	GeneratedFiles,

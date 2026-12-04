@@ -466,7 +466,7 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 				{
 					value: "sandbox" as const,
 					label: "Sandbox",
-					hint: "Run the agent in E2B, Daytona or Modal",
+					hint: "E2B, Daytona, Modal, Vercel, Koyeb, Beam, Novita, boat, Agent37",
 				},
 				{
 					value: "nemoclaw" as const,

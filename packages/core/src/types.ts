@@ -37,6 +37,7 @@ import type {
 	ResolverOutputSchema,
 	ResourceLimitsSchema,
 	RestartPolicySchema,
+	SandboxProviderSchema,
 	ServiceCategorySchema,
 	ServiceDefinitionSchema,
 	SkillBindingSchema,
@@ -45,6 +46,7 @@ import type {
 	ValidateRequestSchema,
 	ValidateResponseSchema,
 	VolumeMappingSchema,
+	VpsProviderSchema,
 	WarningSchema,
 } from "./schema.js";
 
@@ -68,6 +70,8 @@ export type OutputFormat = z.infer<typeof OutputFormatSchema>;
 export type OpenclawImageVariant = z.infer<typeof OpenclawImageVariantSchema>;
 export type OpenclawInstallMethod = z.infer<typeof OpenclawInstallMethodSchema>;
 export type DeployTarget = z.infer<typeof DeployTargetSchema>;
+export type SandboxProvider = z.infer<typeof SandboxProviderSchema>;
+export type VpsProvider = z.infer<typeof VpsProviderSchema>;
 
 export type PortMapping = z.infer<typeof PortMappingSchema>;
 export type VolumeMapping = z.infer<typeof VolumeMappingSchema>;

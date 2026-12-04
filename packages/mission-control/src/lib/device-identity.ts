@@ -84,13 +84,26 @@ function idbRequest<T>(
 	return openDb().then(
 		(db) =>
 			new Promise<T>((resolve, reject) => {
-				const tx = db.transaction(DB_STORE, mode);
-				const req = run(tx.objectStore(DB_STORE));
+				const fail = (error: unknown) => {
+					db.close();
+					reject(error ?? new Error("IndexedDB transaction failed"));
+				};
+				let tx: IDBTransaction;
+				let req: IDBRequest;
+				try {
+					tx = db.transaction(DB_STORE, mode);
+					req = run(tx.objectStore(DB_STORE));
+				} catch (error) {
+					fail(error);
+					return;
+				}
 				tx.oncomplete = () => {
 					db.close();
 					resolve(req.result as T);
 				};
-				tx.onerror = () => reject(tx.error);
+				// A commit can fail with only an abort event, so handle both.
+				tx.onerror = () => fail(tx.error);
+				tx.onabort = () => fail(tx.error);
 			}),
 	);
 }
@@ -103,7 +116,7 @@ export const indexedDbIdentityStore: IdentityStore = {
 	clear: () => idbRequest<void>("readwrite", (s) => s.delete(DB_KEY)),
 };
 
-/** Used when IndexedDB is unavailable: the key lives for this page only. */
+/** A store whose identity lives for this page only. */
 function memoryStore(): IdentityStore {
 	let current: DeviceIdentity | null = null;
 	return {
@@ -117,8 +130,25 @@ function memoryStore(): IdentityStore {
 	};
 }
 
+/** One store per page, so repeated calls without IndexedDB return the same identity. */
+const pageStore = memoryStore();
+
 function defaultStore(): IdentityStore {
-	return typeof indexedDB === "undefined" ? memoryStore() : indexedDbIdentityStore;
+	return typeof indexedDB === "undefined" ? pageStore : indexedDbIdentityStore;
+}
+
+/**
+ * Identity used for the rest of this page when the store cannot be read or
+ * written, so repeated calls agree and the stored identity is never overwritten.
+ */
+let sessionIdentity: DeviceIdentity | null = null;
+
+async function loadWithRetry(store: IdentityStore): Promise<DeviceIdentity | null> {
+	try {
+		return await store.load();
+	} catch {
+		return await store.load();
+	}
 }
 
 // ── Key management ───────────────────────────────────────────────
@@ -174,19 +204,25 @@ async function migrateLegacyIdentity(): Promise<DeviceIdentity | null> {
 export async function getOrCreateDeviceIdentity(
 	store: IdentityStore = defaultStore(),
 ): Promise<DeviceIdentity> {
-	let stored: DeviceIdentity | null = null;
+	let stored: DeviceIdentity | null;
 	try {
-		stored = await store.load();
+		stored = await loadWithRetry(store);
 	} catch {
-		console.warn("[DeviceIdentity] Identity store unavailable");
+		// A failed read is not an empty store: saving now could overwrite a paired
+		// identity, and migrating would delete a legacy key we may not be able to keep.
+		console.warn("[DeviceIdentity] Identity store unreadable; using a session identity");
+		sessionIdentity ??= await createNewIdentity();
+		return sessionIdentity;
 	}
 	if (stored) return stored;
+	if (sessionIdentity) return sessionIdentity;
 
 	const identity = (await migrateLegacyIdentity()) ?? (await createNewIdentity());
 	try {
 		await store.save(identity);
 	} catch {
 		console.warn("[DeviceIdentity] Could not persist identity; it will last for this session");
+		sessionIdentity = identity;
 	}
 	return identity;
 }
@@ -225,5 +261,6 @@ export async function clearDeviceIdentity(store: IdentityStore = defaultStore())
 	localStorage.removeItem(STORAGE_PUBKEY);
 	localStorage.removeItem(STORAGE_PRIVKEY);
 	localStorage.removeItem(STORAGE_DEVICE_TOKEN);
+	sessionIdentity = null;
 	await store.clear();
 }

@@ -77,7 +77,7 @@ export const nanobotFramework: AgentFrameworkDefinition = {
 				},
 			},
 			healthcheck: {
-				test: ["CMD", "curl", "-sf", "http://localhost:18790/health", "||", "exit", "1"],
+				test: ["CMD-SHELL", "curl -sf http://localhost:18790/health || exit 1"],
 				interval: "30s",
 				timeout: "5s",
 				retries: 3,

@@ -68,3 +68,30 @@ describe("generateCloudInit", () => {
 		expect(result).toContain("git");
 	});
 });
+
+describe("generateCloudInit with the full file set", () => {
+	const options = {
+		composeYaml: "services: {}\n",
+		envContent: "A=1\n",
+		projectName: "full",
+		files: {
+			"docker-compose.yml": "services: {}\n",
+			".env": "A=1\n",
+			"openclaw/config/openclaw.json": "{}\n",
+		},
+	};
+
+	it("embeds one gzipped tarball instead of inline compose and env", () => {
+		const result = generateCloudInit(options);
+		expect(result).toContain("path: /opt/openclaw/stack.tar.gz");
+		expect(result).toContain("encoding: b64");
+		expect(result).toContain("tar -xzf /opt/openclaw/stack.tar.gz -C /opt/openclaw");
+		expect(result).not.toContain("path: /opt/openclaw/.env");
+	});
+
+	it("keeps the original output when files are not passed", () => {
+		const legacy = generateCloudInit({ ...options, files: undefined });
+		expect(legacy).toContain("path: /opt/openclaw/.env");
+		expect(legacy).not.toContain("stack.tar.gz");
+	});
+});

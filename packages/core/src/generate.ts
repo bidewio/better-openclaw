@@ -370,6 +370,8 @@ export function generate(
 			envContent: envFiles.env,
 			projectName: input.projectName,
 			gatewayPort: 18789,
+			// Ship the files the server needs (config, skills, extra compose files), not docs or Windows scripts.
+			files: serverFiles(files),
 		});
 	}
 
@@ -413,6 +415,18 @@ export function generate(
 			generatedAt: new Date().toISOString(),
 		},
 	};
+}
+
+/** Generated files a Linux server needs at runtime; drops docs, templates and Windows scripts. */
+function serverFiles(files: GeneratedFiles): GeneratedFiles {
+	const skip = (path: string) =>
+		path.endsWith(".ps1") ||
+		path === ".env.example" ||
+		path === ".gitignore" ||
+		path === "README.md" ||
+		path === "docker-compose.override.yml" ||
+		path.startsWith("docs/");
+	return Object.fromEntries(Object.entries(files).filter(([path]) => !skip(path)));
 }
 
 export function generateServicesDoc(resolved: import("./types.js").ResolverOutput): string {

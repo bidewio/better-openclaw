@@ -72,6 +72,16 @@ export type {
 	StackManifestSkill,
 } from "./generators/stack-manifest.js";
 export { generateStackManifest } from "./generators/stack-manifest.js";
+export { agentPrimaryPort, buildStackIR, expandDefaults, parseComposePort } from "./ir/build.js";
+export type {
+	IrAgent,
+	IrEnvVar,
+	IrHealthCheck,
+	IrPort,
+	IrService,
+	StackIR,
+} from "./ir/types.js";
+export { STACK_IR_VERSION } from "./ir/types.js";
 export type {
 	LogLevel,
 	LogSink,
@@ -144,6 +154,7 @@ export {
 	ResolverOutputSchema,
 	ResourceLimitsSchema,
 	RestartPolicySchema,
+	SandboxProviderSchema,
 	ServiceCategorySchema,
 	ServiceDefinitionSchema,
 	SkillBindingSchema,
@@ -153,6 +164,7 @@ export {
 	ValidateRequestSchema,
 	ValidateResponseSchema,
 	VolumeMappingSchema,
+	VpsProviderSchema,
 	WarningSchema,
 } from "./schema.js";
 // ─── Service Registry ───────────────────────────────────────────────────────
@@ -184,6 +196,10 @@ export {
 	getManifestSkillById,
 	getManifestSkillCount,
 } from "./skills/skill-manifest.js";
+export type { SandboxProvider } from "./targets/sandbox.js";
+export { generateSandboxTarget, SANDBOX_PROVIDERS } from "./targets/sandbox.js";
+export type { VpsProvider } from "./targets/vps.js";
+export { generateVpsTarget, pickSizeTier, VPS_PROVIDERS } from "./targets/vps.js";
 // ─── Analytics ─────────────────────────────────────────────────────────────
 export type { AnalyticsPayload } from "./track-analytics.js";
 export { analyticsDisabled, buildAnalyticsPayload, trackAnalytics } from "./track-analytics.js";

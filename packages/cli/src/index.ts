@@ -45,8 +45,16 @@ const generateCmd = new Command("generate")
 	.option("--output-format <fmt>", "Output format: directory, tar, zip", "directory")
 	.option(
 		"--deploy <target>",
-		"Deploy target: local (default), cloud-init (VPS provisioning)",
+		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (E2B/Daytona/Modal launchers), nemoclaw",
 		"local",
+	)
+	.option(
+		"--vps-provider <provider>",
+		"With --deploy vps: hetzner, digitalocean, linode, ssh (default: all)",
+	)
+	.option(
+		"--sandbox-provider <provider>",
+		"With --deploy sandbox: e2b, daytona, modal (default: all)",
 	)
 	.option(
 		"--image <variant>",
@@ -125,6 +133,8 @@ const generateCmd = new Command("generate")
 					llm: options.llm as string | undefined,
 					hardened: options.hardened as boolean | undefined,
 					deployTarget: options.deploy as string | undefined,
+					vpsProvider: options.vpsProvider as string | undefined,
+					sandboxProvider: options.sandboxProvider as string | undefined,
 				});
 			} catch (err) {
 				console.error(pc.red(`\nError: ${err instanceof Error ? err.message : String(err)}`));

@@ -69,7 +69,11 @@ export const OpenclawImageVariantSchema = z.enum(["official", "coolify", "alpine
 
 export const OpenclawInstallMethodSchema = z.enum(["docker", "direct"]);
 
-export const DeployTargetSchema = z.enum(["local", "cloud-init", "nemoclaw"]);
+export const DeployTargetSchema = z.enum(["local", "cloud-init", "nemoclaw", "vps", "sandbox"]);
+
+export const VpsProviderSchema = z.enum(["hetzner", "digitalocean", "linode", "ssh"]);
+
+export const SandboxProviderSchema = z.enum(["e2b", "daytona", "modal"]);
 
 export const AiProviderSchema = z.enum([
 	"openai",
@@ -360,6 +364,10 @@ export const GenerationInputSchema = z.object({
 	openclawImage: OpenclawImageVariantSchema.default("official"),
 	openclawInstallMethod: OpenclawInstallMethodSchema.default("docker"),
 	deployTarget: DeployTargetSchema.default("local"),
+	/** With deployTarget "vps": emit only this provider's script (default: all). */
+	vpsProvider: VpsProviderSchema.optional(),
+	/** With deployTarget "sandbox": emit only this provider's launcher (default: all). */
+	sandboxProvider: SandboxProviderSchema.optional(),
 	hardened: z.boolean().default(true),
 	notificationProviders: NotificationProviderSchema.array().default([]),
 });

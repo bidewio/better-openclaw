@@ -26,9 +26,12 @@ import { generateScripts } from "./generators/scripts.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { generateStackManifest } from "./generators/stack-manifest.js";
 import { generateTraefikConfig } from "./generators/traefik.js";
+import { buildStackIR } from "./ir/build.js";
 import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
+import { generateSandboxTarget } from "./targets/sandbox.js";
+import { generateVpsTarget } from "./targets/vps.js";
 import type {
 	GeneratedFiles,
 	GenerationInput,
@@ -363,8 +366,8 @@ export function generate(
 		}
 	}
 
-	// Cloud-init deploy target
-	if (input.deployTarget === "cloud-init") {
+	// Cloud-init deploy target (also the user data for "vps" provisioning)
+	if (input.deployTarget === "cloud-init" || input.deployTarget === "vps") {
 		const mainCompose = composeResult.files["docker-compose.yml"] ?? "";
 		files["cloud-init.yml"] = generateCloudInit({
 			composeYaml: mainCompose,
@@ -374,6 +377,19 @@ export function generate(
 			// Ship the files the server needs (config, skills, extra compose files), not docs or Windows scripts.
 			files: serverFiles(files),
 		});
+	}
+
+	// VPS provisioning scripts and sandbox launchers, built from the target-neutral Stack IR
+	if (input.deployTarget === "vps" || input.deployTarget === "sandbox") {
+		const ir = buildStackIR(resolved, input);
+		files["stack.ir.json"] = `${JSON.stringify(ir, null, 2)}\n`;
+		const targetFiles =
+			input.deployTarget === "vps"
+				? generateVpsTarget(ir, input.vpsProvider)
+				: generateSandboxTarget(ir, input.sandboxProvider);
+		for (const [path, content] of Object.entries(targetFiles)) {
+			files[path] = content;
+		}
 	}
 
 	// NemoClaw deploy target (NVIDIA hardened sandbox)

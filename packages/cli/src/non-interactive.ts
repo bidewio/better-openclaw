@@ -13,6 +13,7 @@ import type {
 import {
 	analyticsDisabled,
 	buildAnalyticsPayload,
+	DeployTargetSchema,
 	formatPortConflicts,
 	generate,
 	getAllPresets,
@@ -22,8 +23,10 @@ import {
 	getServiceById,
 	getSkillPackById,
 	OperationsLogger,
+	SandboxProviderSchema,
 	scanPortConflicts,
 	trackAnalytics,
+	VpsProviderSchema,
 } from "@better-openclaw/core";
 import { FileSink } from "@better-openclaw/core/logger/sinks/file-sink";
 import pc from "picocolors";
@@ -53,6 +56,8 @@ export interface NonInteractiveOptions {
 	llm?: string;
 	hardened?: boolean;
 	deployTarget?: string;
+	vpsProvider?: string;
+	sandboxProvider?: string;
 	openclawInstall?: string;
 }
 
@@ -246,7 +251,11 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		openclawImage: imageVariant as "official" | "coolify" | "alpine",
 		openclawInstallMethod,
 		hardened: options.hardened ?? true,
-		deployTarget: (options.deployTarget ?? "local") as "local" | "cloud-init",
+		deployTarget: DeployTargetSchema.parse(options.deployTarget ?? "local"),
+		vpsProvider: options.vpsProvider ? VpsProviderSchema.parse(options.vpsProvider) : undefined,
+		sandboxProvider: options.sandboxProvider
+			? SandboxProviderSchema.parse(options.sandboxProvider)
+			: undefined,
 	};
 
 	if (!options.json) {

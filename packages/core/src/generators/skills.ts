@@ -1,3 +1,5 @@
+import { SKILL_BODIES } from "../skills/catalog.generated.js";
+import { getAllManifestSkills } from "../skills/skill-manifest.js";
 import type { ResolverOutput } from "../types.js";
 
 /**
@@ -1052,7 +1054,16 @@ hermes mcp add better-openclaw -- npx -y @better-openclaw/mcp
  * A lightweight placeholder renderer replaces `{{VAR}}` with actual values
  * from each service's `openclawEnvVars`.
  */
-export function generateSkillFiles(resolved: ResolverOutput): Record<string, string> {
+export function generateSkillFiles(
+	resolved: ResolverOutput,
+	options: {
+		/**
+		 * Also install catalog skills (skills/) whose services are all in the stack.
+		 * Off by default so addon stacks (clawexa) keep their exact output.
+		 */
+		includeCatalog?: boolean;
+	} = {},
+): Record<string, string> {
 	const files: Record<string, string> = {};
 
 	for (const { definition } of resolved.services) {
@@ -1088,6 +1099,44 @@ export function generateSkillFiles(resolved: ResolverOutput): Record<string, str
 		}
 	}
 
+	if (options.includeCatalog) {
+		Object.assign(files, catalogSkillFiles(resolved, files));
+	}
+
+	return files;
+}
+
+/**
+ * Catalog skills whose required services are all present in the stack, rendered
+ * with every service's agent env vars. Skills already written from a service
+ * template win; skills with no services (frontend/general) are never auto-installed.
+ */
+function catalogSkillFiles(
+	resolved: ResolverOutput,
+	existing: Record<string, string>,
+): Record<string, string> {
+	const present = new Set(resolved.services.map((s) => s.definition.id));
+	const vars: Record<string, string> = {};
+	for (const { definition } of resolved.services) {
+		for (const envVar of definition.openclawEnvVars) {
+			vars[envVar.key] = envVar.defaultValue.startsWith("${")
+				? envVar.defaultValue.slice(2, -1)
+				: envVar.defaultValue;
+		}
+	}
+	const files: Record<string, string> = {};
+	for (const skill of getAllManifestSkills()) {
+		const path = `openclaw/workspace/skills/${skill.id}/SKILL.md`;
+		if (skill.services.length === 0 || path in existing) continue;
+		if (!skill.services.every((id) => present.has(id))) continue;
+		const body = SKILL_BODIES[skill.id];
+		if (!body) continue;
+		// Unknown placeholders become shell variable references rather than empty strings.
+		files[path] = body.replace(
+			/\{\{\s*([A-Z0-9_]+)\s*\}\}/g,
+			(_m, key: string) => vars[key] ?? `$${key}`,
+		);
+	}
 	return files;
 }
 

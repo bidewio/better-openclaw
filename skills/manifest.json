@@ -112,7 +112,7 @@
       "path": "steel-browse/SKILL.md",
       "emoji": "🦾",
       "services": [
-        "steel"
+        "steel-browser"
       ]
     },
     {
@@ -246,7 +246,7 @@
       "path": "anythingllm-workspace/SKILL.md",
       "emoji": "📄",
       "services": [
-        "anythingllm"
+        "anything-llm"
       ]
     },
     {
@@ -278,7 +278,7 @@
       "path": "cal-schedule/SKILL.md",
       "emoji": "📅",
       "services": [
-        "calcom"
+        "cal-com"
       ]
     },
     {
@@ -518,7 +518,7 @@
       "path": "playwright-automate/SKILL.md",
       "emoji": "🎭",
       "services": [
-        "playwright"
+        "playwright-server"
       ]
     },
     {
@@ -854,17 +854,13 @@
       "id": "huginn-automate",
       "path": "huginn-automate/SKILL.md",
       "emoji": "🤖",
-      "services": [
-        "huginn"
-      ]
+      "services": []
     },
     {
       "id": "activepieces-flow",
       "path": "activepieces-flow/SKILL.md",
       "emoji": "🧩",
-      "services": [
-        "activepieces"
-      ]
+      "services": []
     },
     {
       "id": "traefik-proxy",
@@ -901,9 +897,7 @@
       "id": "argocd-deploy",
       "path": "argocd-deploy/SKILL.md",
       "emoji": "🔄",
-      "services": [
-        "argocd"
-      ]
+      "services": []
     },
     {
       "id": "terraform-provision",
@@ -924,7 +918,7 @@
       "path": "woodpecker-ci/SKILL.md",
       "emoji": "🪶",
       "services": [
-        "woodpecker"
+        "woodpecker-ci"
       ]
     },
     {
@@ -971,9 +965,7 @@
       "id": "netbird-vpn",
       "path": "netbird-vpn/SKILL.md",
       "emoji": "🕸️",
-      "services": [
-        "netbird"
-      ]
+      "services": []
     },
     {
       "id": "ghost-publish",
@@ -1011,9 +1003,7 @@
       "id": "harbor-registry",
       "path": "harbor-registry/SKILL.md",
       "emoji": "🚢",
-      "services": [
-        "harbor"
-      ]
+      "services": []
     },
     {
       "id": "vault-secrets",
@@ -1051,9 +1041,7 @@
       "id": "gatus-health",
       "path": "gatus-health/SKILL.md",
       "emoji": "💓",
-      "services": [
-        "gatus"
-      ]
+      "services": []
     },
     {
       "id": "crewai-orchestrate",
@@ -1071,9 +1059,7 @@
       "id": "elasticsearch-search",
       "path": "elasticsearch-search/SKILL.md",
       "emoji": "🔎",
-      "services": [
-        "elasticsearch"
-      ]
+      "services": []
     },
     {
       "id": "rabbitmq-queue",
@@ -1095,9 +1081,7 @@
       "id": "bookstack-wiki",
       "path": "bookstack-wiki/SKILL.md",
       "emoji": "📚",
-      "services": [
-        "bookstack"
-      ]
+      "services": []
     },
     {
       "id": "paperless-ngx-docs",
@@ -1111,7 +1095,9 @@
       "id": "restic-backup",
       "path": "restic-backup/SKILL.md",
       "emoji": "💾",
-      "services": []
+      "services": [
+        "restic"
+      ]
     },
     {
       "id": "pocketbase-backend",
@@ -1149,9 +1135,7 @@
       "id": "teleport-access",
       "path": "teleport-access/SKILL.md",
       "emoji": "🚀",
-      "services": [
-        "teleport"
-      ]
+      "services": []
     },
     {
       "id": "listmonk-email",
@@ -1506,6 +1490,99 @@
       "emoji": "🦎",
       "services": [
         "axolotl"
+      ]
+    },
+    {
+      "id": "authelia-auth",
+      "path": "authelia-auth/SKILL.md",
+      "emoji": "🔐",
+      "services": [
+        "authelia"
+      ]
+    },
+    {
+      "id": "mysql-query",
+      "path": "mysql-query/SKILL.md",
+      "emoji": "🐬",
+      "services": [
+        "mysql"
+      ]
+    },
+    {
+      "id": "mariadb-query",
+      "path": "mariadb-query/SKILL.md",
+      "emoji": "🦭",
+      "services": [
+        "mariadb"
+      ]
+    },
+    {
+      "id": "clickhouse-query",
+      "path": "clickhouse-query/SKILL.md",
+      "emoji": "🟡",
+      "services": [
+        "clickhouse"
+      ]
+    },
+    {
+      "id": "influxdb-query",
+      "path": "influxdb-query/SKILL.md",
+      "emoji": "📈",
+      "services": [
+        "influxdb"
+      ]
+    },
+    {
+      "id": "metabase-query",
+      "path": "metabase-query/SKILL.md",
+      "emoji": "📊",
+      "services": [
+        "metabase"
+      ]
+    },
+    {
+      "id": "posthog-analytics",
+      "path": "posthog-analytics/SKILL.md",
+      "emoji": "🦔",
+      "services": [
+        "posthog"
+      ]
+    },
+    {
+      "id": "node-red-flow",
+      "path": "node-red-flow/SKILL.md",
+      "emoji": "🔴",
+      "services": [
+        "node-red"
+      ]
+    },
+    {
+      "id": "mosquitto-mqtt",
+      "path": "mosquitto-mqtt/SKILL.md",
+      "emoji": "🦟",
+      "services": [
+        "mosquitto"
+      ]
+    },
+    {
+      "id": "skill-audit",
+      "path": "skill-audit/SKILL.md",
+      "emoji": "🛡️",
+      "services": []
+    },
+    {
+      "id": "github-manage",
+      "path": "github-manage/SKILL.md",
+      "emoji": "🐙",
+      "services": []
+    },
+    {
+      "id": "deep-research",
+      "path": "deep-research/SKILL.md",
+      "emoji": "🔭",
+      "services": [
+        "searxng",
+        "browserless"
       ]
     }
   ]

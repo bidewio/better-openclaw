@@ -1,5 +1,6 @@
 ---
-name: PentAGI Orchestrator Interface
+name: pentagi-orchestrator
+title: PentAGI Orchestrator Interface
 description: Instructions for managing the PentAGI autonomous AI agent system for complex penetration testing tasks.
 tags: [security, pentesting, autonomous, orchestration]
 ---

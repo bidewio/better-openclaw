@@ -61,6 +61,8 @@ yarn-error.log*
 
 # Generated
 *.generated.*
+# Compiled skill catalog is committed (pnpm skills:sync; a test checks it is current)
+!packages/core/src/skills/catalog.generated.ts
 
 # Agent credentials and memory (NEVER COMMIT)
 /memory/

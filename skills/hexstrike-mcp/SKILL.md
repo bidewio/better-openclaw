@@ -1,5 +1,6 @@
 ---
-name: HexStrike AI MCP Integration
+name: hexstrike-mcp
+title: HexStrike AI MCP Integration
 description: Instructions for utilizing the HexStrike AI MCP Server for automated pentesting and security research.
 tags: [security, pentesting, mcp, offensive]
 ---

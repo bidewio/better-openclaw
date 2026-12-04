@@ -1,5 +1,6 @@
 ---
-name: SolidityGuard Deep Audit Integration
+name: solidityguard-audit
+title: SolidityGuard Deep Audit Integration
 description: Instructions for utilizing SolidityGuard to perform 7-phase structural auditing of EVM smart contracts.
 tags: [security, web3, blockchain, solidity, audit]
 ---

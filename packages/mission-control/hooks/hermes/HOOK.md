@@ -32,6 +32,7 @@ Bridges Hermes Agent lifecycle events to the Better OpenClaw Mission Control Con
 |----------|---------|-------------|
 | `MISSION_CONTROL_URL` | `http://127.0.0.1:3211/hermes/event` | Mission Control webhook endpoint |
 | `HERMES_API_URL` | `http://127.0.0.1:8642` | Hermes Agent API server |
+| `MISSION_CONTROL_WEBHOOK_TOKEN` | none | Sent as `Authorization: Bearer <token>`; must match the Convex deployment's value |
 
 ### For Convex Cloud (Production)
 

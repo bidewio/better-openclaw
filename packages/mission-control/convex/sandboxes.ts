@@ -1,12 +1,12 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { getTenantId } from "./lib/tenant";
+import { requireAuthTenantId } from "./lib/tenant";
 
 /** List active (running) sandbox sessions for the current tenant */
 export const listActive = query({
 	args: {},
 	handler: async (ctx) => {
-		const tenantId = await getTenantId(ctx);
+		const tenantId = await requireAuthTenantId(ctx);
 		return await ctx.db
 			.query("sandboxSessions")
 			.withIndex("by_tenant_status", (q) => q.eq("tenantId", tenantId).eq("status", "running"))
@@ -18,7 +18,7 @@ export const listActive = query({
 export const listAll = query({
 	args: { taskId: v.optional(v.id("tasks")) },
 	handler: async (ctx, args) => {
-		const tenantId = await getTenantId(ctx);
+		const tenantId = await requireAuthTenantId(ctx);
 
 		if (args.taskId) {
 			return await ctx.db
@@ -39,7 +39,7 @@ export const listAll = query({
 export const get = query({
 	args: { sessionId: v.id("sandboxSessions") },
 	handler: async (ctx, args) => {
-		const tenantId = await getTenantId(ctx);
+		const tenantId = await requireAuthTenantId(ctx);
 		const session = await ctx.db.get(args.sessionId);
 		if (!session || session.tenantId !== tenantId) return null;
 		return session;
@@ -50,7 +50,7 @@ export const get = query({
 export const getBySandboxId = query({
 	args: { sandboxId: v.string() },
 	handler: async (ctx, args) => {
-		const tenantId = await getTenantId(ctx);
+		const tenantId = await requireAuthTenantId(ctx);
 		return await ctx.db
 			.query("sandboxSessions")
 			.withIndex("by_sandbox", (q) => q.eq("tenantId", tenantId).eq("sandboxId", args.sandboxId))
@@ -71,7 +71,7 @@ export const createSession = mutation({
 		agentId: v.optional(v.id("agents")),
 	},
 	handler: async (ctx, args) => {
-		const tenantId = await getTenantId(ctx);
+		const tenantId = await requireAuthTenantId(ctx);
 		return await ctx.db.insert("sandboxSessions", {
 			...args,
 			status: "running",
@@ -97,7 +97,7 @@ export const updateSession = mutation({
 		errorMessage: v.optional(v.string()),
 	},
 	handler: async (ctx, args) => {
-		const tenantId = await getTenantId(ctx);
+		const tenantId = await requireAuthTenantId(ctx);
 		const existing = await ctx.db.get(args.sessionId);
 		if (!existing || existing.tenantId !== tenantId) {
 			throw new Error("SandboxSession not found");
@@ -118,7 +118,7 @@ export const updateSession = mutation({
 export const terminateSession = mutation({
 	args: { sessionId: v.id("sandboxSessions") },
 	handler: async (ctx, args) => {
-		const tenantId = await getTenantId(ctx);
+		const tenantId = await requireAuthTenantId(ctx);
 		const existing = await ctx.db.get(args.sessionId);
 		if (!existing || existing.tenantId !== tenantId) {
 			throw new Error("SandboxSession not found");

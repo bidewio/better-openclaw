@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 
 const SYSTEM_AGENT_NAME = "Hermes Agent";
 const DEFAULT_TENANT_ID = "default";
@@ -30,7 +30,7 @@ function formatDuration(ms: number): string {
  *
  * Event format mirrors the OpenClaw contract but with `source: "hermes"`.
  */
-export const receiveHermesEvent = mutation({
+export const receiveHermesEvent = internalMutation({
 	args: {
 		runId: v.string(),
 		action: v.string(),

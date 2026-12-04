@@ -1,6 +1,6 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAuthTenantId, requireTenant } from "./lib/tenant";
+import { requireAuthTenantId, requireOwned, requireTenant } from "./lib/tenant";
 
 /** Overview counts: total / online / degraded / offline. */
 export const getFleetOverview = query({
@@ -76,7 +76,8 @@ export const registerFleetInstance = mutation({
 });
 
 /** Update instance status (called by heartbeat / agent). */
-export const updateInstanceStatus = mutation({
+/** Heartbeat status update; internal so only the token-checked bridge endpoint can call it. */
+export const updateInstanceStatus = internalMutation({
 	args: {
 		id: v.id("fleetInstances"),
 		status: v.string(),
@@ -99,6 +100,7 @@ export const updateInstanceStatus = mutation({
 export const removeFleetInstance = mutation({
 	args: { id: v.id("fleetInstances") },
 	handler: async (ctx, args) => {
+		await requireOwned(ctx, args.id, "Fleet instance");
 		await ctx.db.delete(args.id);
 	},
 });
@@ -111,6 +113,7 @@ export const bulkUpdateStatus = mutation({
 	},
 	handler: async (ctx, args) => {
 		for (const id of args.ids) {
+			await requireOwned(ctx, id, "Fleet instance");
 			await ctx.db.patch(id, { status: args.status, lastHeartbeat: Date.now() });
 		}
 	},
@@ -121,6 +124,7 @@ export const bulkRemove = mutation({
 	args: { ids: v.array(v.id("fleetInstances")) },
 	handler: async (ctx, args) => {
 		for (const id of args.ids) {
+			await requireOwned(ctx, id, "Fleet instance");
 			await ctx.db.delete(id);
 		}
 	},

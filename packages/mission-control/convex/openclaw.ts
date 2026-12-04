@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 
 const SYSTEM_AGENT_NAME = "OpenClaw";
 const DEFAULT_TENANT_ID = "default";
@@ -22,7 +22,7 @@ function formatDuration(ms: number): string {
 	return `${seconds}s`;
 }
 
-export const receiveAgentEvent = mutation({
+export const receiveAgentEvent = internalMutation({
 	args: {
 		runId: v.string(),
 		action: v.string(),

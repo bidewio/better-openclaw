@@ -4,17 +4,23 @@ import { verifyBridgeToken } from "../lib/auth.js";
 /**
  * Hono middleware that validates the BRIDGE_TOKEN.
  *
- * If BRIDGE_TOKEN env var is not set, all requests are allowed (dev mode).
- * Otherwise, the request must include `Authorization: Bearer <token>`.
+ * The bridge can run Docker commands, so it fails closed: without BRIDGE_TOKEN
+ * every request is refused, unless BRIDGE_ALLOW_UNAUTHENTICATED=true is set
+ * explicitly for local development. Requests must send `Authorization: Bearer <token>`.
  */
 export const bridgeAuth = (): MiddlewareHandler => {
 	return async (c, next) => {
 		const expected = process.env.BRIDGE_TOKEN;
 
-		// No token configured = development mode, allow all
 		if (!expected) {
-			await next();
-			return;
+			if (process.env.BRIDGE_ALLOW_UNAUTHENTICATED === "true") {
+				await next();
+				return;
+			}
+			return c.json(
+				{ error: { code: "NOT_CONFIGURED", message: "BRIDGE_TOKEN is not set on the bridge" } },
+				503,
+			);
 		}
 
 		const header = c.req.header("Authorization");

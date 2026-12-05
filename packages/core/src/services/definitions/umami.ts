@@ -9,7 +9,7 @@ export const umamiDefinition: ServiceDefinition = {
 	icon: "📈",
 
 	image: "ghcr.io/umami-software/umami",
-	imageTag: "postgresql-latest",
+	imageTag: "3.5.1",
 	ports: [
 		{
 			host: 3050,

@@ -9,7 +9,7 @@ export const openhandsDefinition: ServiceDefinition = {
 	icon: "🤲",
 
 	image: "ghcr.io/all-hands-ai/openhands",
-	imageTag: "latest",
+	imageTag: "0.59",
 	ports: [
 		{
 			host: 3034,

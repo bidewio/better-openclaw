@@ -9,7 +9,7 @@ export const heyformDefinition: ServiceDefinition = {
 	icon: "📝",
 
 	image: "heyform/community-edition",
-	imageTag: "latest",
+	imageTag: "v3.0.8",
 	ports: [
 		{
 			host: 3039,

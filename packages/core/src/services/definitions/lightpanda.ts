@@ -8,7 +8,7 @@ export const lightpandaDefinition: ServiceDefinition = {
 	category: "browser",
 	icon: "🐼",
 	image: "lightpanda/browser",
-	imageTag: "nightly",
+	imageTag: "1.0.7",
 	ports: [
 		{
 			host: 9222,

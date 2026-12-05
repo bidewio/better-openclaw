@@ -9,7 +9,7 @@ export const piperTtsDefinition: ServiceDefinition = {
 	icon: "🗣️",
 
 	image: "rhasspy/wyoming-piper",
-	imageTag: "latest",
+	imageTag: "2.5.5",
 	ports: [
 		{
 			host: 10200,

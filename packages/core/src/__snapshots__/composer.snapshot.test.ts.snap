@@ -85,7 +85,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
       redis:
         condition: service_healthy
   convex:
-    image: ghcr.io/get-convex/convex-backend:latest
+    image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
       CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
@@ -318,7 +318,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       n8n:
         condition: service_healthy
   convex:
-    image: ghcr.io/get-convex/convex-backend:latest
+    image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
       CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
@@ -708,7 +708,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       n8n:
         condition: service_healthy
   browserless:
-    image: browserless/chrome:latest
+    image: browserless/chrome:latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f
     environment:
       TOKEN: \${TOKEN}
       MAX_CONCURRENT_SESSIONS: "5"
@@ -745,7 +745,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     networks:
       - openclaw-network
   convex:
-    image: ghcr.io/get-convex/convex-backend:latest
+    image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
       CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
@@ -1099,7 +1099,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
       redis:
         condition: service_healthy
   convex:
-    image: ghcr.io/get-convex/convex-backend:latest
+    image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
       CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
@@ -1281,7 +1281,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
       searxng:
         condition: service_healthy
   browserless:
-    image: browserless/chrome:latest
+    image: browserless/chrome:latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f
     environment:
       TOKEN: \${TOKEN}
       MAX_CONCURRENT_SESSIONS: "5"
@@ -1299,7 +1299,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
     networks:
       - openclaw-network
   convex:
-    image: ghcr.io/get-convex/convex-backend:latest
+    image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
       CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211

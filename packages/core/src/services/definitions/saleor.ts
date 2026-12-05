@@ -9,7 +9,7 @@ export const saleorDefinition: ServiceDefinition = {
 	icon: "🏪",
 
 	image: "ghcr.io/saleor/saleor",
-	imageTag: "latest",
+	imageTag: "3.23.52",
 	ports: [
 		{
 			host: 8003,

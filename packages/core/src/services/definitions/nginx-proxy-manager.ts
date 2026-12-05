@@ -9,7 +9,7 @@ export const nginxProxyManagerDefinition: ServiceDefinition = {
 	icon: "🔀",
 
 	image: "jc21/nginx-proxy-manager",
-	imageTag: "latest",
+	imageTag: "2.17.1",
 	ports: [
 		{
 			host: 8181,

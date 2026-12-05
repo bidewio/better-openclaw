@@ -9,7 +9,7 @@ export const navidromeDefinition: ServiceDefinition = {
 	icon: "🎵",
 
 	image: "deluan/navidrome",
-	imageTag: "latest",
+	imageTag: "0.65.0",
 	ports: [
 		{
 			host: 4533,

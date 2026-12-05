@@ -9,7 +9,7 @@ export const fonosterDefinition: ServiceDefinition = {
 	icon: "📞",
 
 	image: "fonoster/fonoster",
-	imageTag: "latest",
+	imageTag: "0.3.24",
 	ports: [
 		{
 			host: 50051,

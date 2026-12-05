@@ -9,7 +9,7 @@ export const twentyDefinition: ServiceDefinition = {
 	icon: "🤝",
 
 	image: "twentycrm/twenty",
-	imageTag: "latest",
+	imageTag: "v2.67.0",
 	ports: [
 		{
 			host: 3037,

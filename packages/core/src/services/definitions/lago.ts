@@ -9,7 +9,7 @@ export const lagoDefinition: ServiceDefinition = {
 	icon: "💳",
 
 	image: "getlago/api",
-	imageTag: "latest",
+	imageTag: "v1.57.0",
 	ports: [
 		{
 			host: 3036,

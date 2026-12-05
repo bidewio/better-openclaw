@@ -9,7 +9,7 @@ export const calibreWebDefinition: ServiceDefinition = {
 	icon: "📖",
 
 	image: "lscr.io/linuxserver/calibre-web",
-	imageTag: "latest",
+	imageTag: "latest@sha256:4045c08f77e78e6c7f65ce5326186818af39ee54c9f339f71882920f20a92387",
 	ports: [
 		{
 			host: 8083,

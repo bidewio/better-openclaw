@@ -9,7 +9,7 @@ export const appwriteDefinition: ServiceDefinition = {
 	icon: "🧱",
 
 	image: "appwrite/appwrite",
-	imageTag: "latest",
+	imageTag: "2.7.5",
 	ports: [
 		{
 			host: 8114,

@@ -9,7 +9,7 @@ export const hindsightDefinition: ServiceDefinition = {
 	icon: "🧠",
 
 	image: "ghcr.io/vectorize-io/hindsight",
-	imageTag: "latest",
+	imageTag: "1.3.1",
 	ports: [
 		{
 			host: 8889,

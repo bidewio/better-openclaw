@@ -9,7 +9,7 @@ export const listmonkDefinition: ServiceDefinition = {
 	icon: "📬",
 
 	image: "listmonk/listmonk",
-	imageTag: "latest",
+	imageTag: "v6.2.0",
 	ports: [
 		{
 			host: 9018,

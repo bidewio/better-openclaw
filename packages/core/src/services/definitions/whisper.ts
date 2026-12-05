@@ -9,7 +9,7 @@ export const whisperDefinition: ServiceDefinition = {
 	icon: "🎙️",
 
 	image: "fedirz/faster-whisper-server",
-	imageTag: "latest-cpu",
+	imageTag: "0.5.0-cpu",
 	ports: [
 		{
 			host: 8001,

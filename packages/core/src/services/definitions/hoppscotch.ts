@@ -9,7 +9,7 @@ export const hoppscotchDefinition: ServiceDefinition = {
 	icon: "🦅",
 
 	image: "hoppscotch/hoppscotch",
-	imageTag: "latest",
+	imageTag: "2026.11.1",
 	ports: [
 		{
 			host: 3040,

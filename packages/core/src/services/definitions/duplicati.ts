@@ -9,7 +9,7 @@ export const duplicatiDefinition: ServiceDefinition = {
 	icon: "🗃️",
 
 	image: "linuxserver/duplicati",
-	imageTag: "latest",
+	imageTag: "version-v2.4.1.2_stable_2026-11-30",
 	ports: [
 		{
 			host: 8201,

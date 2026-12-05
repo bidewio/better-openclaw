@@ -8,7 +8,7 @@ export const watchtowerDefinition: ServiceDefinition = {
 	icon: "🗼",
 
 	image: "containrrr/watchtower",
-	imageTag: "latest",
+	imageTag: "1.7.1",
 	ports: [],
 	volumes: [],
 	environment: [

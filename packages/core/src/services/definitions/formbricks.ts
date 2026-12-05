@@ -9,7 +9,7 @@ export const formbricksDefinition: ServiceDefinition = {
 	icon: "📋",
 
 	image: "formbricks/formbricks",
-	imageTag: "latest",
+	imageTag: "3.6.0",
 	ports: [
 		{
 			host: 3038,

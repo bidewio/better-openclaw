@@ -9,7 +9,7 @@ export const tabbyMlDefinition: ServiceDefinition = {
 	icon: "🐱",
 
 	image: "tabbyml/tabby",
-	imageTag: "latest",
+	imageTag: "0.32.0",
 	ports: [
 		{
 			host: 8180,

@@ -9,7 +9,7 @@ export const invokeAiDefinition: ServiceDefinition = {
 	icon: "🎨",
 
 	image: "ghcr.io/invoke-ai/invokeai",
-	imageTag: "latest",
+	imageTag: "latest@sha256:a039df3c14aee837374a491315d59dc22ff2937df73026f1ecb4a376f0fcd353",
 	ports: [
 		{
 			host: 9090,

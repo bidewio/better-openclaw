@@ -9,7 +9,7 @@ export const timescaledbDefinition: ServiceDefinition = {
 	icon: "⏱️",
 
 	image: "timescale/timescaledb",
-	imageTag: "latest-pg17",
+	imageTag: "2.32.2-pg17",
 	ports: [
 		{
 			host: 5433,

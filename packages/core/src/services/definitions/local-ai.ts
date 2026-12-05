@@ -9,7 +9,7 @@ export const localAiDefinition: ServiceDefinition = {
 	icon: "🧊",
 
 	image: "localai/localai",
-	imageTag: "latest-cpu",
+	imageTag: "latest-cpu@sha256:b9fb7ed9888ef401d49002dc3227686d39339b7f487ee5ff40cd2bd82191f271",
 	ports: [
 		{
 			host: 8191,

@@ -9,7 +9,7 @@ export const nanobotDefinition: ServiceDefinition = {
 	icon: "🤏",
 
 	image: "smanx/nanobot",
-	imageTag: "latest",
+	imageTag: "0.4.2",
 	ports: [
 		{
 			host: 18790,

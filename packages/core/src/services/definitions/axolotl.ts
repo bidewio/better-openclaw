@@ -9,7 +9,7 @@ export const axolotlDefinition: ServiceDefinition = {
 	icon: "🎯",
 
 	image: "winglian/axolotl",
-	imageTag: "main-latest",
+	imageTag: "main-py3.11-cu121-2.3.1-mamba-ssm",
 	ports: [],
 	volumes: [
 		{

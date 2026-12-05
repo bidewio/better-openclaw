@@ -9,7 +9,7 @@ export const coderDefinition: ServiceDefinition = {
 	icon: "💻",
 
 	image: "ghcr.io/coder/coder",
-	imageTag: "latest",
+	imageTag: "v2.40.0",
 	ports: [
 		{
 			host: 7080,

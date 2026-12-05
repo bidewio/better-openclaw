@@ -9,7 +9,7 @@ export const lasuiteMeetAgentsDefinition: ServiceDefinition = {
 	icon: "⚙️",
 
 	image: "lasuite/meet-agents",
-	imageTag: "latest",
+	imageTag: "v1.39.0",
 	ports: [],
 	volumes: [],
 	environment: [],

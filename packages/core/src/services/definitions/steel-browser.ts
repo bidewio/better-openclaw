@@ -8,7 +8,7 @@ export const steelBrowserDefinition: ServiceDefinition = {
 	category: "browser",
 	icon: "🔥",
 	image: "ghcr.io/steel-dev/steel-browser",
-	imageTag: "latest",
+	imageTag: "latest@sha256:24329c35fd3878b2b599eb1389a501fd54a54a0802b015207893a0fd32b446c8",
 	ports: [
 		{ host: 3070, container: 3000, description: "Steel Browser REST API", exposed: true },
 		{ host: 9223, container: 9223, description: "CDP debugger", exposed: true },

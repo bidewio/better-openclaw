@@ -9,7 +9,7 @@ export const mem0Definition: ServiceDefinition = {
 	icon: "🧠",
 
 	image: "mem0/mem0-api-server",
-	imageTag: "latest",
+	imageTag: "latest@sha256:2fcf4bb713cfc584d454bf06993cc7e2fe51540695995bd3aa9c7008b7065c75",
 	ports: [
 		{
 			host: 8889,

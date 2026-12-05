@@ -9,7 +9,7 @@ export const outlineDefinition: ServiceDefinition = {
 	icon: "📝",
 
 	image: "outlinewiki/outline",
-	imageTag: "latest",
+	imageTag: "1.13.0",
 	ports: [
 		{
 			host: 3140,

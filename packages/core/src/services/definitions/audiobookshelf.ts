@@ -9,7 +9,7 @@ export const audiobookshelfDefinition: ServiceDefinition = {
 	icon: "🎧",
 
 	image: "ghcr.io/advplyr/audiobookshelf",
-	imageTag: "latest",
+	imageTag: "2.38.0",
 	ports: [
 		{
 			host: 13378,

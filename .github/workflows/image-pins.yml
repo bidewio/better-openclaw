@@ -1,0 +1,35 @@
+name: Image pins
+
+# Container registries are queried from CI because sandboxes and some dev
+# machines can't reach them. Results are printed as JSON lines in the log.
+#   resolve: floating tags -> the version tag with the same digest
+#   check:   pinned tags   -> newer stable versions (runs weekly)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: resolve or check
+        default: check
+        type: choice
+        options: [check, resolve]
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @better-openclaw/core build
+      - name: Resolve or check image tags
+        run: node scripts/pin-images.mjs --${{ github.event.inputs.mode || 'check' }}

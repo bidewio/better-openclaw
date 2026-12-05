@@ -20,11 +20,11 @@ const fontMono = JetBrains_Mono({
 export const metadata: Metadata = {
 	metadataBase: new URL("https://better-openclaw.dev"),
 	title: {
-		default: "better-openclaw — Build your AI agent superstack",
+		default: "better-openclaw — Repeatable, secure stacks for AI agents",
 		template: "%s | better-openclaw",
 	},
 	description:
-		"CLI tool, REST API, and web UI for scaffolding production-ready AI agent stacks with Docker Compose. 94+ services, 8 agent frameworks, 10 skill packs, one command. Or deploy instantly with Clawexa Cloud.",
+		"Build an agent stack for OpenClaw, Hermes or Claude Code once, then rebuild it exactly: the same services, wiring and security defaults on any machine, validated before it runs.",
 	keywords: [
 		"OpenClaw",
 		"docker-compose",
@@ -45,18 +45,18 @@ export const metadata: Metadata = {
 		"ollama",
 	],
 	openGraph: {
-		title: "better-openclaw — Build your AI agent superstack",
+		title: "better-openclaw — Repeatable, secure stacks for AI agents",
 		description:
-			"Generate Docker Compose stacks with 94+ services, 8 agent frameworks, pre-wired with AI agent skills",
+			"Build your agent stack once, then rebuild the same stack on any machine: validated, secure by default and open source.",
 		type: "website",
 		siteName: "better-openclaw",
 		images: [{ url: "/og/og-image.svg", width: 1200, height: 630 }],
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: "better-openclaw — Build your AI agent superstack",
+		title: "better-openclaw — Repeatable, secure stacks for AI agents",
 		description:
-			"Generate Docker Compose stacks with 94+ services, 8 agent frameworks, pre-wired with AI agent skills",
+			"Build your agent stack once, then rebuild the same stack on any machine: validated, secure by default and open source.",
 		images: ["/og/og-image.svg"],
 	},
 	alternates: {

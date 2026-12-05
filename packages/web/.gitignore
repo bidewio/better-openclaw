@@ -1,0 +1,5 @@
+# Impeccable: per-machine consent and review captures stay local
+.impeccable/config.local.json
+.impeccable/review/
+.impeccable/questions/
+.impeccable/mocks/

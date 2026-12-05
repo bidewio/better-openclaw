@@ -1,0 +1,23 @@
+{
+  "hook": {
+    "enabled": true,
+    "limits": {
+      "maxFindings": 5,
+      "maxChars": 8000
+    }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "src/components/landing/landing.css"
+        ],
+        "createdAt": "2026-12-04T21:36:01.300Z"
+      }
+    ]
+  }
+}

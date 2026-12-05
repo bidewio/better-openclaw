@@ -1461,27 +1461,11 @@
       ]
     },
     {
-      "id": "airbyte-sync",
-      "path": "airbyte-sync/SKILL.md",
-      "emoji": "🔗",
-      "services": [
-        "airbyte"
-      ]
-    },
-    {
       "id": "fonoster-voice",
       "path": "fonoster-voice/SKILL.md",
       "emoji": "📞",
       "services": [
         "fonoster"
-      ]
-    },
-    {
-      "id": "medusa-commerce",
-      "path": "medusa-commerce/SKILL.md",
-      "emoji": "🛒",
-      "services": [
-        "medusa"
       ]
     },
     {
@@ -1672,6 +1656,14 @@
       "path": "cro-review/SKILL.md",
       "emoji": "🧪",
       "services": []
+    },
+    {
+      "id": "saleor-commerce",
+      "path": "saleor-commerce/SKILL.md",
+      "emoji": "🛒",
+      "services": [
+        "saleor"
+      ]
     }
   ]
 }

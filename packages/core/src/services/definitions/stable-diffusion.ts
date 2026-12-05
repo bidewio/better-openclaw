@@ -7,8 +7,10 @@ export const stableDiffusionDefinition: ServiceDefinition = {
 	category: "ai",
 	icon: "🎨",
 
-	image: "ghcr.io/stable-diffusion-webui/stable-diffusion-webui",
-	imageTag: "latest-cuda",
+	// AUTOMATIC1111 publishes no image. jim60105's build tracks its releases,
+	// runs as a non-root user and needs the NVIDIA Container Toolkit on the host.
+	image: "ghcr.io/jim60105/stable-diffusion-webui",
+	imageTag: "v1.10.1",
 	ports: [
 		{
 			host: 7860,
@@ -19,14 +21,9 @@ export const stableDiffusionDefinition: ServiceDefinition = {
 	],
 	volumes: [
 		{
-			name: "sd-models",
-			containerPath: "/models",
-			description: "Stable Diffusion model checkpoint files",
-		},
-		{
-			name: "sd-outputs",
-			containerPath: "/outputs",
-			description: "Generated images and output files",
+			name: "sd-data",
+			containerPath: "/data",
+			description: "Models, settings and generated images (outputs land in /data/output)",
 		},
 	],
 	environment: [],

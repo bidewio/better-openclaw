@@ -511,9 +511,9 @@ const skillPacks: SkillPack[] = [
 		id: "data-pipeline",
 		name: "Data Pipeline",
 		description:
-			"End-to-end data pipeline with DAG orchestration, 300+ source connectors, and monitoring dashboards",
-		requiredServices: ["airflow", "airbyte", "postgresql", "grafana"],
-		skills: ["airflow-dag", "airbyte-sync", "postgresql-query", "grafana-dashboard"],
+			"Data pipeline with DAG orchestration, a warehouse database, and monitoring dashboards",
+		requiredServices: ["airflow", "postgresql", "grafana"],
+		skills: ["airflow-dag", "postgresql-query", "grafana-dashboard"],
 		icon: "🔄",
 		tags: ["data", "etl", "pipeline", "orchestration", "connectors"],
 	},
@@ -532,8 +532,8 @@ const skillPacks: SkillPack[] = [
 		name: "E-Commerce Ops",
 		description:
 			"AI-managed online store with headless commerce, product management, and object storage for media",
-		requiredServices: ["medusa", "minio", "postgresql", "redis"],
-		skills: ["medusa-commerce", "minio-storage", "postgresql-query", "redis-cache"],
+		requiredServices: ["saleor", "minio", "postgresql", "redis"],
+		skills: ["saleor-commerce", "minio-storage", "postgresql-query", "redis-cache"],
 		icon: "🛒",
 		tags: ["ecommerce", "store", "products", "orders", "commerce"],
 	},

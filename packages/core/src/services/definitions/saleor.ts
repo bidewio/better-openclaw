@@ -59,7 +59,7 @@ export const saleorDefinition: ServiceDefinition = {
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
 
-	skills: [],
+	skills: [{ skillId: "saleor-commerce", autoInstall: true }],
 	openclawEnvVars: [],
 
 	docsUrl: "https://docs.saleor.io/docs/3.x/setup/docker-compose",

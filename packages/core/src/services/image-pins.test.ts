@@ -25,13 +25,6 @@ function isFloating(tag: string | undefined): boolean {
  * never add one to silence a new floating tag.
  */
 const UNPUBLISHED_IMAGES: Record<string, string> = {
-	"stable-diffusion": "ghcr.io/stable-diffusion-webui/stable-diffusion-webui does not exist",
-	solidityguard: "altresearch/solidityguard does not exist on Docker Hub",
-	airbyte: "airbyte/airbyte-bootloader is not public; Airbyte now installs via abctl",
-	dagster: "dagster/dagster-webserver does not exist on Docker Hub",
-	medusa: "medusajs/medusa is not a published image",
-	jan: "janhq/jan is not a published image",
-	plane: "makeplane/plane-app does not exist; Plane ships plane-frontend, plane-backend and others",
 	burnlink: "diopisemou/burnlink is not published",
 	bridge: "ghcr.io/bidewio/bridge is not published",
 };

@@ -7,8 +7,16 @@ export const solidityGuardDefinition: ServiceDefinition = {
 	category: "security",
 	icon: "🛡️",
 
-	image: "altresearch/solidityguard", // Presumed standard dockerhub naming format, usually ghcr.io or dockerhub
-	imageTag: "latest",
+	// SolidityGuard publishes no image; it ships a Dockerfile for its web UI. Pinned to a release tag.
+	gitSource: {
+		repoUrl: "https://github.com/alt-research/SolidityGuard.git",
+		branch: "v1.3.2",
+		postCloneCommands: [],
+	},
+	buildContext: {
+		dockerfile: "docker/Dockerfile.web",
+		context: ".",
+	},
 	ports: [
 		{
 			host: 8400,
@@ -19,13 +27,25 @@ export const solidityGuardDefinition: ServiceDefinition = {
 	],
 	volumes: [
 		{
+			name: "solidityguard-data",
+			containerPath: "/app/data",
+			description: "Audit history and reports",
+		},
+		{
 			name: "./contracts",
 			containerPath: "/audit",
-			description: "Mounts local contracts for CLI deep auditing.",
+			description: "Contracts to audit, mounted read-write from the stack folder",
 		},
 	],
-	environment: [],
-	command: "web", // Presumed default startup command for the web UI if no CLI args are given
+	environment: [
+		{
+			key: "PYTHONUNBUFFERED",
+			defaultValue: "1",
+			secret: false,
+			description: "Stream logs without buffering",
+			required: false,
+		},
+	],
 	dependsOn: [],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
@@ -33,9 +53,9 @@ export const solidityGuardDefinition: ServiceDefinition = {
 	skills: [{ skillId: "solidityguard-audit", autoInstall: true }],
 	openclawEnvVars: [],
 
-	docsUrl: "https://solidityguard.org",
+	docsUrl: "https://github.com/alt-research/SolidityGuard",
 	tags: ["security", "web3", "solidity", "evm", "audit"],
-	maturity: "stable",
+	maturity: "beta",
 
 	requires: [],
 	recommends: [],

@@ -1,6 +1,5 @@
 export { adguardHomeDefinition } from "./adguard-home.js";
 export { agentBrowserDefinition } from "./agent-browser.js";
-export { airbyteDefinition } from "./airbyte.js";
 export { airflowDefinition } from "./airflow.js";
 export { anythingLlmDefinition } from "./anything-llm.js";
 export { appflowyDefinition } from "./appflowy.js";
@@ -37,7 +36,6 @@ export { convexDashboardDefinition } from "./convex-dashboard.js";
 export { coolifyDefinition } from "./coolify.js";
 export { copawDefinition } from "./copaw.js";
 export { crowdsecDefinition } from "./crowdsec.js";
-export { dagsterDefinition } from "./dagster.js";
 export { desktopEnvironmentDefinition } from "./desktop-environment.js";
 export { difyDefinition } from "./dify.js";
 export { directusDefinition } from "./directus.js";
@@ -77,7 +75,6 @@ export { influxdbDefinition } from "./influxdb.js";
 export { invokeAiDefinition } from "./invoke-ai.js";
 export { ixartzSaasDefinition } from "./ixartz-saas.js";
 export { jaegerDefinition } from "./jaeger.js";
-export { janDefinition } from "./jan.js";
 export { jellyfinDefinition } from "./jellyfin.js";
 export { jenkinsDefinition } from "./jenkins.js";
 export { jitsiMeetDefinition } from "./jitsi-meet.js";
@@ -102,7 +99,6 @@ export { matomoDefinition } from "./matomo.js";
 export { matrixSynapseDefinition } from "./matrix-synapse.js";
 export { mattermostDefinition } from "./mattermost.js";
 export { mauticDefinition } from "./mautic.js";
-export { medusaDefinition } from "./medusa.js";
 export { meilisearchDefinition } from "./meilisearch.js";
 export { mem0Definition } from "./mem0.js";
 export { memuDefinition } from "./memu.js";
@@ -205,7 +201,6 @@ export { zulipDefinition } from "./zulip.js";
 import type { ServiceDefinition } from "../../types.js";
 import { adguardHomeDefinition } from "./adguard-home.js";
 import { agentBrowserDefinition } from "./agent-browser.js";
-import { airbyteDefinition } from "./airbyte.js";
 import { airflowDefinition } from "./airflow.js";
 import { anythingLlmDefinition } from "./anything-llm.js";
 import { appflowyDefinition } from "./appflowy.js";
@@ -242,7 +237,6 @@ import { convexDashboardDefinition } from "./convex-dashboard.js";
 import { coolifyDefinition } from "./coolify.js";
 import { copawDefinition } from "./copaw.js";
 import { crowdsecDefinition } from "./crowdsec.js";
-import { dagsterDefinition } from "./dagster.js";
 import { desktopEnvironmentDefinition } from "./desktop-environment.js";
 import { difyDefinition } from "./dify.js";
 import { directusDefinition } from "./directus.js";
@@ -282,7 +276,6 @@ import { influxdbDefinition } from "./influxdb.js";
 import { invokeAiDefinition } from "./invoke-ai.js";
 import { ixartzSaasDefinition } from "./ixartz-saas.js";
 import { jaegerDefinition } from "./jaeger.js";
-import { janDefinition } from "./jan.js";
 import { jellyfinDefinition } from "./jellyfin.js";
 import { jenkinsDefinition } from "./jenkins.js";
 import { jitsiMeetDefinition } from "./jitsi-meet.js";
@@ -307,7 +300,6 @@ import { matomoDefinition } from "./matomo.js";
 import { matrixSynapseDefinition } from "./matrix-synapse.js";
 import { mattermostDefinition } from "./mattermost.js";
 import { mauticDefinition } from "./mautic.js";
-import { medusaDefinition } from "./medusa.js";
 import { meilisearchDefinition } from "./meilisearch.js";
 import { mem0Definition } from "./mem0.js";
 import { memuDefinition } from "./memu.js";
@@ -533,8 +525,6 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	langfuseDefinition,
 	openhandsDefinition,
 	airflowDefinition,
-	airbyteDefinition,
-	dagsterDefinition,
 	lagoDefinition,
 	twentyDefinition,
 	twentyWorkerDefinition,
@@ -547,7 +537,6 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	resticDefinition,
 	duplicatiDefinition,
 	fonosterDefinition,
-	medusaDefinition,
 	saleorDefinition,
 	axolotlDefinition,
 	hedgedocDefinition,
@@ -578,7 +567,6 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	focalboardDefinition,
 	forgejoDefinition,
 	invokeAiDefinition,
-	janDefinition,
 	localAiDefinition,
 	metabaseDefinition,
 	mosquittoDefinition,

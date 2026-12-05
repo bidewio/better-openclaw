@@ -12,7 +12,7 @@ export const planeDefinition: ServiceDefinition = {
 	// Plane recommends its multi-container compose for production; AIO keeps the
 	// stack to one service on top of the shared Postgres, Redis, RabbitMQ and MinIO.
 	image: "makeplane/plane-aio-community",
-	imageTag: "stable",
+	imageTag: "v1.5.1",
 	ports: [
 		{
 			host: 3340,

@@ -38,6 +38,7 @@ import {
 	text,
 } from "@clack/prompts";
 import pc from "picocolors";
+import { planPorts } from "./ports.js";
 import { writeProject } from "./writer.js";
 
 /**
@@ -350,18 +351,32 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 			"Port Conflicts Detected",
 		);
 
-		const acceptReassignment = ensureNotCancelled(
-			await confirm({
-				message: "Auto-reassign conflicting ports?",
-				initialValue: true,
+		const portChoice = ensureNotCancelled(
+			await select({
+				message: "How should busy ports be handled?",
+				options: [
+					{
+						value: "reassign",
+						label: "Move them to free ports",
+						hint: "starts on this machine; the compose file then differs from other machines",
+					},
+					{
+						value: "keep",
+						label: "Keep the defined ports",
+						hint: "same stack on every machine; free the ports before starting here",
+					},
+				],
+				initialValue: "reassign",
 			}),
 		);
 
-		if (acceptReassignment) {
-			portOverrides = {};
-			for (const [serviceId, reassignments] of portReassignments) {
-				portOverrides[serviceId] = Object.fromEntries(reassignments);
-			}
+		const plan = planPorts({
+			reassignments: portReassignments,
+			reproducible: portChoice === "keep",
+			remote: false,
+		});
+		if (plan.reason === "reassigned") {
+			portOverrides = plan.portOverrides;
 
 			const appliedList = conflicts
 				.map((c) => `  ${pc.dim(c.serviceId)}: ${c.port} → ${pc.green(c.suggestedPort)}`)
@@ -369,8 +384,8 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 			note(`Port reassignments applied:\n\n${appliedList}`, "Ports Updated");
 		} else {
 			note(
-				"Port conflicts not resolved. Some services may fail to start if ports are already in use.",
-				"Warning",
+				"Ports kept as defined, so this stack matches every other machine. Free the busy ports before starting it here.",
+				"Ports Kept",
 			);
 		}
 	}

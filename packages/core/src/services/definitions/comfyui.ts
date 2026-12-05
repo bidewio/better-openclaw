@@ -9,7 +9,7 @@ export const comfyuiDefinition: ServiceDefinition = {
 	icon: "🎨",
 
 	image: "ghcr.io/ai-dock/comfyui",
-	imageTag: "latest-cuda",
+	imageTag: "v2-cuda-12.1.1-base-22.04",
 	ports: [
 		{
 			host: 8188,

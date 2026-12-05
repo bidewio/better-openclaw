@@ -9,7 +9,7 @@ export const browserlessDefinition: ServiceDefinition = {
 	icon: "🌐",
 
 	image: "browserless/chrome",
-	imageTag: "latest",
+	imageTag: "latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f",
 	ports: [
 		{
 			host: 3010,

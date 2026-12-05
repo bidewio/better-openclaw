@@ -8,8 +8,9 @@ export const convexDefinition: ServiceDefinition = {
 	category: "database",
 	icon: "⚡",
 
-	image: "ghcr.io/get-convex/convex-backend",
-	imageTag: "latest",
+	// Convex moved its images from ghcr.io/get-convex to ghcr.io/convex; the old path no longer resolves.
+	image: "ghcr.io/convex/convex-backend",
+	imageTag: "latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4",
 	ports: [
 		{
 			host: 3210,

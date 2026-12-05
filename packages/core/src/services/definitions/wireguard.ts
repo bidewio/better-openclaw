@@ -9,7 +9,7 @@ export const wireguardDefinition: ServiceDefinition = {
 	icon: "🔐",
 
 	image: "linuxserver/wireguard",
-	imageTag: "latest",
+	imageTag: "version-1.0.20260223-r0",
 	ports: [
 		{
 			host: 51820,

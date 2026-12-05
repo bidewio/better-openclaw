@@ -10,7 +10,7 @@ export const relaticleHorizonDefinition: ServiceDefinition = {
 	icon: "⚙️",
 
 	image: "ghcr.io/relaticle/relaticle",
-	imageTag: "latest",
+	imageTag: "3.14.1",
 	ports: [],
 	volumes: [
 		{

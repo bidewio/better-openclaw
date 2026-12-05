@@ -8,8 +8,9 @@ export const convexDashboardDefinition: ServiceDefinition = {
 	category: "dev-tools",
 	icon: "📊",
 
-	image: "ghcr.io/get-convex/convex-dashboard",
-	imageTag: "latest",
+	// Convex moved its images from ghcr.io/get-convex to ghcr.io/convex; the old path no longer resolves.
+	image: "ghcr.io/convex/convex-dashboard",
+	imageTag: "latest@sha256:50be3198ade5c010e4981e3c247645a79d01cfc8b2b386a312ce692b389f80af",
 	ports: [
 		{
 			host: 6791,

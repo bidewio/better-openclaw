@@ -9,7 +9,7 @@ export const nodeRedDefinition: ServiceDefinition = {
 	icon: "🔴",
 
 	image: "nodered/node-red",
-	imageTag: "latest",
+	imageTag: "5.0.10-24",
 	ports: [
 		{
 			host: 1880,

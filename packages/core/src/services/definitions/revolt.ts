@@ -9,7 +9,7 @@ export const revoltDefinition: ServiceDefinition = {
 	icon: "🔴",
 
 	image: "revoltchat/server",
-	imageTag: "latest",
+	imageTag: "latest@sha256:3186190b0c131a39cb6fd251d13ab826651603073c2e5b34695806007ea4a463",
 	ports: [
 		{
 			host: 14000,

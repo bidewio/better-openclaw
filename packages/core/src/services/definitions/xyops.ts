@@ -9,7 +9,7 @@ export const xyopsDefinition: ServiceDefinition = {
 	icon: "⚙️",
 
 	image: "ghcr.io/pixlcore/xyops",
-	imageTag: "latest",
+	imageTag: "v1.1.20",
 	ports: [
 		{
 			host: 5522,

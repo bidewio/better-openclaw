@@ -9,7 +9,7 @@ export const infisicalDefinition: ServiceDefinition = {
 	icon: "🔐",
 
 	image: "infisical/infisical",
-	imageTag: "latest",
+	imageTag: "v0.167.23",
 	ports: [
 		{
 			host: 8111,

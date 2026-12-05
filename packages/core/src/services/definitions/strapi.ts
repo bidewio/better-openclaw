@@ -9,7 +9,7 @@ export const strapiDefinition: ServiceDefinition = {
 	icon: "📰",
 
 	image: "naskio/strapi",
-	imageTag: "latest",
+	imageTag: "5.30.1",
 	ports: [
 		{
 			host: 1337,

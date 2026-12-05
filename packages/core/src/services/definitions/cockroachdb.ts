@@ -9,7 +9,7 @@ export const cockroachdbDefinition: ServiceDefinition = {
 	icon: "🪳",
 
 	image: "cockroachdb/cockroach",
-	imageTag: "latest-v24.3",
+	imageTag: "v24.3.38",
 	command: "start-single-node --insecure",
 	ports: [
 		{

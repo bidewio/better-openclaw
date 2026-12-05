@@ -9,7 +9,7 @@ export const resticDefinition: ServiceDefinition = {
 	icon: "💾",
 
 	image: "restic/rest-server",
-	imageTag: "latest",
+	imageTag: "0.15.0",
 	ports: [
 		{
 			host: 8500,

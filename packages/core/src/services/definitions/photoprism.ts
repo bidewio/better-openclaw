@@ -9,7 +9,7 @@ export const photoprismDefinition: ServiceDefinition = {
 	icon: "📷",
 
 	image: "photoprism/photoprism",
-	imageTag: "latest",
+	imageTag: "latest@sha256:9409cf8e5a6ebcbe3170d14537556cbc20997aaa307096d6eeedbfc5eeef6719",
 	ports: [
 		{
 			host: 2342,

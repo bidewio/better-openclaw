@@ -9,7 +9,7 @@ export const lasuiteMeetBackendDefinition: ServiceDefinition = {
 	icon: "📞",
 
 	image: "lasuite/meet-backend",
-	imageTag: "latest",
+	imageTag: "v1.39.0",
 	ports: [
 		{
 			host: 8081,

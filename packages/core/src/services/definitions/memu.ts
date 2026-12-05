@@ -9,7 +9,7 @@ export const memuDefinition: ServiceDefinition = {
 	icon: "🧠",
 
 	image: "nevamindai/memu-server",
-	imageTag: "latest",
+	imageTag: "0.1.0",
 	ports: [
 		{
 			host: 8020,

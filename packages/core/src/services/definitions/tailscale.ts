@@ -9,7 +9,7 @@ export const tailscaleDefinition: ServiceDefinition = {
 	icon: "🔒",
 
 	image: "tailscale/tailscale",
-	imageTag: "stable",
+	imageTag: "v1.104.7",
 	ports: [],
 	volumes: [
 		{

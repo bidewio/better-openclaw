@@ -9,7 +9,7 @@ export const woodpeckerCiDefinition: ServiceDefinition = {
 	icon: "🐦",
 
 	image: "woodpeckerci/woodpecker-server",
-	imageTag: "latest",
+	imageTag: "v3.21.0",
 	ports: [
 		{
 			host: 8320,

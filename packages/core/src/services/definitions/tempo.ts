@@ -9,7 +9,7 @@ export const tempoDefinition: ServiceDefinition = {
 	icon: "🎵",
 
 	image: "grafana/tempo",
-	imageTag: "latest",
+	imageTag: "latest@sha256:1ce31d6d7ffab62189685e8c47881d4a561c5d38bd0dbd66e40ca83cef07923d",
 	ports: [
 		{
 			host: 3210,

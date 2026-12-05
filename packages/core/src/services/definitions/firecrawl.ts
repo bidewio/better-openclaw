@@ -9,7 +9,7 @@ export const firecrawlDefinition: ServiceDefinition = {
 	icon: "🔥",
 
 	image: "ghcr.io/firecrawl/firecrawl",
-	imageTag: "latest",
+	imageTag: "2.11.900",
 	ports: [
 		{
 			host: 3002,

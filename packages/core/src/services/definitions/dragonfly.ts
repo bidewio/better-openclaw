@@ -9,7 +9,7 @@ export const dragonflyDefinition: ServiceDefinition = {
 	icon: "🐉",
 
 	image: "docker.dragonflydb.io/dragonflydb/dragonfly",
-	imageTag: "latest",
+	imageTag: "v2.1.0",
 	ports: [
 		{
 			host: 6380,

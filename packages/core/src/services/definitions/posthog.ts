@@ -9,7 +9,7 @@ export const posthogDefinition: ServiceDefinition = {
 	icon: "🦔",
 
 	image: "posthog/posthog",
-	imageTag: "latest",
+	imageTag: "latest@sha256:e77f1ab900fe94b0c6b2dae796d9dec86b526feb2f602f3ed1a621b9b2be064c",
 	ports: [
 		{
 			host: 8290,

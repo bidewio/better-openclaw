@@ -9,7 +9,7 @@ export const zeroclawDefinition: ServiceDefinition = {
 	icon: "⚡",
 
 	image: "ghcr.io/zeroclaw-labs/zeroclaw",
-	imageTag: "latest",
+	imageTag: "v0.9.0",
 	ports: [
 		{
 			host: 3000,

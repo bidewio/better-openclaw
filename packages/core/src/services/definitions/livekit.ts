@@ -9,7 +9,7 @@ export const livekitDefinition: ServiceDefinition = {
 	icon: "📹",
 
 	image: "livekit/livekit-server",
-	imageTag: "latest",
+	imageTag: "v1.13.11",
 	ports: [
 		{ host: 7880, container: 7880, description: "LiveKit HTTP/API", exposed: true },
 		{ host: 7881, container: 7881, description: "LiveKit TCP", exposed: true },

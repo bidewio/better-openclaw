@@ -9,7 +9,7 @@ export const adguardHomeDefinition: ServiceDefinition = {
 	icon: "🛡️",
 
 	image: "adguard/adguardhome",
-	imageTag: "latest",
+	imageTag: "v1.0.1",
 	ports: [
 		{
 			host: 3100,

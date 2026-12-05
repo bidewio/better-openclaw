@@ -9,7 +9,7 @@ export const jenkinsDefinition: ServiceDefinition = {
 	icon: "🏗️",
 
 	image: "jenkins/jenkins",
-	imageTag: "lts",
+	imageTag: "2.580.3-lts-jdk21",
 	ports: [
 		{
 			host: 8185,

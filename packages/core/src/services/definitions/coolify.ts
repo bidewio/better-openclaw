@@ -9,7 +9,7 @@ export const coolifyDefinition: ServiceDefinition = {
 	icon: "☁️",
 
 	image: "coollabsio/coolify",
-	imageTag: "latest",
+	imageTag: "4.7.10",
 	ports: [
 		{
 			host: 8200,

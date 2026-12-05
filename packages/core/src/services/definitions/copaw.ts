@@ -9,7 +9,7 @@ export const copawDefinition: ServiceDefinition = {
 	icon: "🐾",
 
 	image: "agentscope/copaw",
-	imageTag: "latest",
+	imageTag: "v1.0.2",
 	ports: [
 		{
 			host: 8088,

@@ -61,7 +61,7 @@ export const chatwootWorkerDefinition: ServiceDefinition = {
 	icon: "⚙️",
 
 	image: "chatwoot/chatwoot",
-	imageTag: "latest",
+	imageTag: "v4.20.3",
 	ports: [],
 	volumes: [],
 	environment: [...chatwootSharedEnv],

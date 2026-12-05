@@ -9,7 +9,7 @@ export const piholeDefinition: ServiceDefinition = {
 	icon: "🕳️",
 
 	image: "pihole/pihole",
-	imageTag: "latest",
+	imageTag: "2026.11.0",
 	ports: [
 		{
 			host: 8053,

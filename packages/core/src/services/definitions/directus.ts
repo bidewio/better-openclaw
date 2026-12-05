@@ -9,7 +9,7 @@ export const directusDefinition: ServiceDefinition = {
 	icon: "🗂️",
 
 	image: "directus/directus",
-	imageTag: "latest",
+	imageTag: "12.7.0",
 	ports: [
 		{
 			host: 8055,

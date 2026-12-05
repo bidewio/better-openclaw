@@ -9,7 +9,7 @@ export const mauticDefinition: ServiceDefinition = {
 	icon: "📧",
 
 	image: "mautic/mautic",
-	imageTag: "latest",
+	imageTag: "7.2.3-20261127-apache",
 	ports: [
 		{
 			host: 8082,

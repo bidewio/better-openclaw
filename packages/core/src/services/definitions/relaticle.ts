@@ -96,7 +96,7 @@ export const relaticleDefinition: ServiceDefinition = {
 	icon: "📇",
 
 	image: "ghcr.io/relaticle/relaticle",
-	imageTag: "latest",
+	imageTag: "3.14.1",
 	ports: [
 		{
 			host: 8080,

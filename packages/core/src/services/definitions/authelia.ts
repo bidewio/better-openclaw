@@ -9,7 +9,7 @@ export const autheliaDefinition: ServiceDefinition = {
 	icon: "🔒",
 
 	image: "authelia/authelia",
-	imageTag: "latest",
+	imageTag: "4.39.28",
 	ports: [
 		{
 			host: 9091,

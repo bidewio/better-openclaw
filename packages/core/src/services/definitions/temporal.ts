@@ -9,7 +9,7 @@ export const temporalDefinition: ServiceDefinition = {
 	icon: "⏱️",
 
 	image: "temporalio/auto-setup",
-	imageTag: "latest",
+	imageTag: "1.29.3",
 	ports: [
 		{
 			host: 7233,

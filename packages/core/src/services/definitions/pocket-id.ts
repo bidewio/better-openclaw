@@ -9,7 +9,7 @@ export const pocketIdDefinition: ServiceDefinition = {
 	icon: "🪪",
 
 	image: "ghcr.io/pocket-id/pocket-id",
-	imageTag: "latest",
+	imageTag: "v2.19.3",
 	ports: [
 		{
 			host: 3055,

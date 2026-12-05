@@ -9,7 +9,7 @@ export const stirlingPdfDefinition: ServiceDefinition = {
 	icon: "📄",
 
 	image: "stirlingtools/stirling-pdf",
-	imageTag: "latest",
+	imageTag: "3.5.0",
 	ports: [
 		{
 			host: 8113,

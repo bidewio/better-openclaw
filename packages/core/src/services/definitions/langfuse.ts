@@ -9,7 +9,7 @@ export const langfuseDefinition: ServiceDefinition = {
 	icon: "🔭",
 
 	image: "langfuse/langfuse",
-	imageTag: "latest",
+	imageTag: "4.94.0",
 	ports: [
 		{
 			host: 3033,

@@ -9,7 +9,7 @@ export const firecrawlPlaywrightDefinition: ServiceDefinition = {
 	icon: "🎭",
 
 	image: "ghcr.io/firecrawl/playwright-service",
-	imageTag: "latest",
+	imageTag: "latest@sha256:227ce3d8059173925a5a0697c63a1e947662cca934a609151651f578774edd5d",
 	ports: [
 		{
 			host: 3300,

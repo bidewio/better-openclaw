@@ -9,7 +9,7 @@ export const twentyWorkerDefinition: ServiceDefinition = {
 	icon: "⚙️",
 
 	image: "twentycrm/twenty",
-	imageTag: "latest",
+	imageTag: "v2.67.0",
 	ports: [],
 	volumes: [],
 	environment: [

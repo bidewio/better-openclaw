@@ -9,7 +9,7 @@ export const cloudflaredDefinition: ServiceDefinition = {
 	icon: "☁️",
 
 	image: "cloudflare/cloudflared",
-	imageTag: "latest",
+	imageTag: "2026.12.0",
 	command: "tunnel run",
 	ports: [],
 	volumes: [

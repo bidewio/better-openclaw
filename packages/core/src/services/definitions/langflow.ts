@@ -9,7 +9,7 @@ export const langflowDefinition: ServiceDefinition = {
 	icon: "🧩",
 
 	image: "langflowai/langflow",
-	imageTag: "latest",
+	imageTag: "1.13.5",
 	ports: [
 		{
 			host: 7865,

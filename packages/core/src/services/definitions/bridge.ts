@@ -9,7 +9,7 @@ export const bridgeDefinition: ServiceDefinition = {
 	icon: "🌉",
 
 	image: "ghcr.io/bidewio/bridge",
-	imageTag: "latest",
+	imageTag: "1.0.0-10a0c10",
 
 	ports: [
 		{

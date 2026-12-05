@@ -26,7 +26,6 @@ function isFloating(tag: string | undefined): boolean {
  */
 const UNPUBLISHED_IMAGES: Record<string, string> = {
 	burnlink: "diopisemou/burnlink is not published",
-	bridge: "ghcr.io/bidewio/bridge is not published",
 };
 
 describe("image pins", () => {

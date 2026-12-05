@@ -42,7 +42,7 @@ const COMPARISON = [
 	{
 		work: "Doing it again",
 		prompting: "A slightly different result every time.",
-		boc: "The same choices give the same configuration.",
+		boc: "The same choices give the same configuration and the same pinned images.",
 	},
 	{
 		work: "Knowing it works",

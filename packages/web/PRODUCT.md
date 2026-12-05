@@ -25,7 +25,8 @@ Used from four surfaces over one core library: the web stack builder (/new), the
 ## Capabilities and Constraints
 
 - Counts come from the registries at build time (currently 202 services, 21 presets, 47 skill packs, 9 agent frameworks); never hardcode them in prose.
-- 85 of 202 service definitions use floating image tags (mostly `latest`): the page may promise identical configuration, not identical images, until those are pinned.
+- Every published image is pinned (a version tag, or tag@sha256 where the publisher ships no versions); a test fails on new floating tags. Nine services reference images that do not exist publicly and are tracked in image-pins.test.ts.
+- The CLI moves host ports that are busy on the generating machine unless `--reproducible` is passed; remote targets never look at local ports.
 - Secrets are generated per stack; no two deployments share credentials.
 - Open source, AGPL-3.0.
 - Landing page actions: open the stack builder and run the CLI, weighted equally (user decision).

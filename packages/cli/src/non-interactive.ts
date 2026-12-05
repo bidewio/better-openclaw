@@ -30,6 +30,7 @@ import {
 } from "@better-openclaw/core";
 import { FileSink } from "@better-openclaw/core/logger/sinks/file-sink";
 import pc from "picocolors";
+import { planPorts, runsElsewhere } from "./ports.js";
 import { writeProject } from "./writer.js";
 
 export interface NonInteractiveOptions {
@@ -59,6 +60,8 @@ export interface NonInteractiveOptions {
 	vpsProvider?: string;
 	sandboxProvider?: string;
 	openclawInstall?: string;
+	/** Keep every defined host port, even ones busy on this machine. */
+	reproducible?: boolean;
 }
 
 /**
@@ -203,28 +206,42 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		);
 	}
 
-	// Scan for port conflicts and auto-reassign
+	// Busy host ports: moved by default for a stack that runs here, never moved
+	// with --reproducible, and never checked for a stack that runs elsewhere.
 	const selectedServiceDefs = serviceIds
 		.map((id) => getServiceById(id))
 		.filter((s): s is ServiceDefinition => s !== undefined);
 
-	const portReassignments = await scanPortConflicts(selectedServiceDefs);
+	const remote = runsElsewhere(options.deployTarget, options.deployment);
+	const portReassignments = remote
+		? new Map<string, Map<number, number>>()
+		: await scanPortConflicts(selectedServiceDefs);
 	const conflicts = formatPortConflicts(selectedServiceDefs, portReassignments);
+	const { portOverrides, reason: portPlan } = planPorts({
+		reassignments: portReassignments,
+		reproducible: options.reproducible === true,
+		remote,
+	});
 
-	let portOverrides: Record<string, Record<number, number>> | undefined;
-
-	if (conflicts.length > 0) {
-		if (!options.json) {
+	if (conflicts.length > 0 && !options.json) {
+		if (portPlan === "reassigned") {
 			console.log(pc.yellow("\n⚠️  Port conflicts detected:"));
 			for (const c of conflicts) {
 				console.log(pc.dim(`   ${c.serviceId}: port ${c.port} → ${c.suggestedPort}`));
 			}
-			console.log(pc.dim("   Auto-reassigning to available ports...\n"));
-		}
-
-		portOverrides = {};
-		for (const [serviceId, reassignments] of portReassignments) {
-			portOverrides[serviceId] = Object.fromEntries(reassignments);
+			console.log(
+				pc.dim("   Auto-reassigning to available ports (use --reproducible to keep them)...\n"),
+			);
+		} else {
+			console.log(
+				pc.yellow(
+					"\n⚠️  These ports are busy on this machine and were kept as defined (--reproducible):",
+				),
+			);
+			for (const c of conflicts) {
+				console.log(pc.dim(`   ${c.serviceId}: port ${c.port}`));
+			}
+			console.log(pc.dim("   Free them before starting the stack here.\n"));
 		}
 	}
 

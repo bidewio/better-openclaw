@@ -57,6 +57,10 @@ const generateCmd = new Command("generate")
 		"With --deploy sandbox: e2b, novita, daytona, modal, vercel, koyeb, beam, tensorlake, northflank, boat, agent37 (default: all)",
 	)
 	.option(
+		"--reproducible",
+		"Keep every defined host port, even ones busy on this machine, so the same command gives the same stack everywhere",
+	)
+	.option(
 		"--image <variant>",
 		"OpenClaw Docker image variant: official, coolify, alpine",
 		"official",
@@ -135,6 +139,7 @@ const generateCmd = new Command("generate")
 					deployTarget: options.deploy as string | undefined,
 					vpsProvider: options.vpsProvider as string | undefined,
 					sandboxProvider: options.sandboxProvider as string | undefined,
+					reproducible: options.reproducible as boolean | undefined,
 				});
 			} catch (err) {
 				console.error(pc.red(`\nError: ${err instanceof Error ? err.message : String(err)}`));

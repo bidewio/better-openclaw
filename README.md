@@ -152,6 +152,13 @@ Only services with a native recipe run on the host; others remain in Docker. Cur
 
 `vps` and `sandbox` also write `stack.ir.json`, the target-neutral description of the stack (agent, services, ports, env, health checks) that these targets are built from.
 
+### Reproducible stacks
+
+The same command and options produce the same `docker-compose.yml` on any machine, with two exceptions to know about:
+
+- **Host ports.** For a local stack, ports already in use on the generating machine are moved to free ones by default, so the stack starts here. Pass `--reproducible` to keep every defined port; busy ones are reported instead. Stacks for `--deploy vps` or `sandbox` never look at local ports.
+- **Secrets.** `.env` gets fresh secrets for every stack, so no two deployments share credentials.
+
 ## Service Catalog
 
 202 services across 37 categories, ready to compose. The table below is a selection;

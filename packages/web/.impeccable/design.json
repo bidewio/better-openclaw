@@ -1,0 +1,66 @@
+{
+	"schemaVersion": 2,
+	"generatedAt": "2026-12-05T00:30:00Z",
+	"title": "Design System: better-openclaw",
+	"extensions": {
+		"colorMeta": {
+			"steel": { "role": "neutral", "displayName": "Corrugated steel" },
+			"chalk": { "role": "neutral", "displayName": "Chalk stencil" },
+			"paper": { "role": "neutral", "displayName": "Manifest paper" },
+			"signal": { "role": "primary", "displayName": "Signal orange" },
+			"stamp-ink": { "role": "tertiary", "displayName": "Inspection stamp ink" },
+			"door-oxide": { "role": "tertiary", "displayName": "Oxide-red door" }
+		},
+		"typographyMeta": {
+			"display": { "displayName": "Stencil display", "purpose": "The three-line hero headline only." },
+			"label-stencil": { "displayName": "Stencil label", "purpose": "h3, container names, stamps." }
+		},
+		"shadows": [{ "name": "sheet-lift", "value": "0 18px 36px -18px rgba(0,0,0,0.55)", "purpose": "Paper sheets lifting off the steel." }],
+		"motion": [
+			{ "name": "ease-out", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Press feedback and the crane settle." },
+			{ "name": "crane-drop", "value": "560ms ease-out, 95ms stagger, bottom row first", "purpose": "Container bay entrance and Stack it again." },
+			{ "name": "press", "value": "scale(0.97) 160ms", "purpose": "Buttons and controls on :active." }
+		],
+		"breakpoints": [
+			{ "name": "phone", "value": "640px" },
+			{ "name": "split", "value": "960px" }
+		]
+	},
+	"components": [
+		{
+			"name": "Primary Button",
+			"kind": "button",
+			"refersTo": "button-primary",
+			"description": "The one primary action: Open the stack builder.",
+			"html": "<a class=\"ds-btn\">Open the stack builder</a>",
+			"css": ".ds-btn{display:inline-flex;align-items:center;height:54px;padding:0 24px;background:#f08a3c;color:#1d1408;border-radius:2px;font:600 17px/1 Barlow,sans-serif;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.ds-btn:active{transform:scale(.97)}"
+		},
+		{
+			"name": "Command Plate",
+			"kind": "custom",
+			"refersTo": "command-plate",
+			"description": "The CLI command, equal in weight to the primary action.",
+			"html": "<div class=\"ds-cmd\"><code>npx create-better-openclaw</code><button>Copy</button></div>",
+			"css": ".ds-cmd{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 6px 0 18px;background:#efebdf;color:#1d2a30;border:2px solid #efebdf;border-radius:2px}.ds-cmd code{font:15px 'JetBrains Mono',monospace}.ds-cmd button{height:40px;padding:0 12px;border:0;background:none;color:#3f4b51}"
+		},
+		{
+			"name": "Container",
+			"kind": "custom",
+			"description": "A service as a painted container: name, port and role plate.",
+			"html": "<div class=\"ds-box\"><b>Postgresql</b><span>:5432 data</span></div>",
+			"css": ".ds-box{display:flex;flex-direction:column;justify-content:space-between;height:80px;width:260px;padding:10px 12px 9px;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.1) 9px 11px,transparent 11px 18px,rgba(255,255,255,.05) 18px 20px),#a6452f;border:2px solid rgba(0,0,0,.3);color:#f7f2e6}.ds-box b{font:800 27px/1 'Big Shoulders Stencil',sans-serif;text-transform:uppercase;letter-spacing:.03em}.ds-box span{align-self:flex-start;padding:1px 6px;background:rgba(14,22,26,.72);font:500 13px Barlow,sans-serif}"
+		}
+	],
+	"narrative": {
+		"northStar": "The container yard",
+		"overview": "A stack is cargo packed to one standard. Steel ground, painted containers with real ports, and every claim as paperwork clipped to the steel. All product facts are computed from core at build time.",
+		"keyCharacteristics": ["Corrugated steel ground", "Stencil type", "Paperwork on paper", "One orange", "One crane-drop moment"],
+		"rules": [
+			{ "name": "One orange", "body": "Signal orange marks the action and the repeated headline line only.", "section": "colors" },
+			{ "name": "Paint stays on the boxes", "body": "Container paints never become UI colours.", "section": "colors" },
+			{ "name": "Flat paint, no fake material", "body": "No CSS bevels, metal gradients or drop-shadowed hardware.", "section": "elevation" }
+		],
+		"dos": ["Compute every product fact from core", "Present lists and checks as paperwork"],
+		"donts": ["Fake material in CSS", "Put plates or kickers above headings", "Promise identical images or ports"]
+	}
+}

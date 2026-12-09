@@ -20,6 +20,7 @@ import { generateHealthCheck } from "./generators/health-check.js";
 import { generateN8nWorkflows } from "./generators/n8n-workflows.js";
 import { generateNativeInstallScripts } from "./generators/native-services.js";
 import { generateNemoClaw } from "./generators/nemoclaw.js";
+import { generateOmnaraGateway } from "./generators/omnara-gateway.js";
 import { generateOpenclawInstallScript } from "./generators/openclaw-install-script.js";
 import { generatePostgresInit } from "./generators/postgres-init.js";
 import { generatePrometheusConfig } from "./generators/prometheus.js";
@@ -292,6 +293,10 @@ export function generate(
 	if (postgresInit) {
 		files["postgres/init-databases.sh"] = postgresInit;
 	}
+
+	// Omnara gateway routes
+	const omnaraGateway = generateOmnaraGateway(resolved);
+	if (omnaraGateway) files["omnara/gateway.nginx.conf"] = omnaraGateway;
 
 	// Caddy config
 	if (input.proxy === "caddy" && input.domain) {

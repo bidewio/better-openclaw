@@ -3,6 +3,7 @@ import { getFrameworkById } from "../frameworks/index.js";
 import type { AgentFrameworkId } from "../frameworks/types.js";
 import type { ResolverOutput } from "../types.js";
 import { getDbRequirements } from "./postgres-init.js";
+import { dotenvValue, generateSecretValue } from "./secret-format.js";
 
 /**
  * Options for environment file generation.
@@ -490,7 +491,7 @@ export function generateEnvFiles(
 			if (seenKeys.has(envVar.key)) continue;
 			seenKeys.add(envVar.key);
 
-			const secretValue = options.generateSecrets ? randomBytes(24).toString("hex") : "";
+			const secretValue = options.generateSecrets ? generateSecretValue(envVar.generate) : "";
 
 			// For native services, host-like vars must point to host so gateway (in Docker) can reach them
 			const isHostVar = envVar.key.endsWith("_HOST");
@@ -550,7 +551,7 @@ export function generateEnvFiles(
 			env += `${line.comment}\n`;
 		} else {
 			envExample += `${line.comment}\n${line.key}=${line.exampleValue}\n\n`;
-			env += `${line.comment}\n${line.key}=${line.actualValue}\n\n`;
+			env += `${line.comment}\n${line.key}=${dotenvValue(line.actualValue)}\n\n`;
 		}
 	}
 

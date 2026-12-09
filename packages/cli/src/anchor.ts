@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { verifyLedger } from "@better-openclaw/core";
 import pc from "picocolors";
+import { CLUSTERS, httpRpc, memoOf, type Rpc, readKeypair, sendMemo } from "./solana.js";
 import { readLedgerEntries } from "./stack-record.js";
 
 export const ANCHORS_DIR = ".boc/anchors";
@@ -132,4 +133,163 @@ export function listAnchors(dirArg: string): { seq: number; ots: string }[] {
 	return readdirSync(dir)
 		.filter((f) => f.endsWith(".txt.ots"))
 		.map((f) => ({ seq: Number(f.slice(0, 5)), ots: join(dir, f) }));
+}
+
+// ── Solana ──────────────────────────────────────────────────────────────────
+
+export interface SolanaAnchor {
+	seq: number;
+	entryHash: string;
+	cluster: string;
+	signature: string;
+	slot?: number;
+	memo: string;
+	payer: string;
+}
+
+export function solanaMemoFor(seq: number, entryHash: string): string {
+	return `better-openclaw ledger ${seq} ${entryHash}`;
+}
+
+function resolveRpc(opts: { cluster?: string; rpc?: string }): { cluster: string; url: string } {
+	const cluster = opts.cluster ?? "devnet";
+	const url = opts.rpc ?? CLUSTERS[cluster];
+	if (!url)
+		throw new Error(
+			`Unknown cluster "${cluster}". Use devnet, testnet, mainnet-beta or localnet, or pass --rpc.`,
+		);
+	return { cluster, url };
+}
+
+/**
+ * Record a ledger entry's hash in a Solana memo transaction. Final in seconds;
+ * costs the base fee (5,000 lamports per signature) from the keypair's account.
+ */
+export async function runAnchorSolana(
+	dirArg: string,
+	opts: {
+		seq?: string;
+		cluster?: string;
+		rpc?: string;
+		keypair?: string;
+		json?: boolean;
+		rpcImpl?: Rpc;
+	},
+): Promise<void> {
+	const dir = resolve(dirArg);
+	const entries = readLedgerEntries(dir);
+	const check = verifyLedger(entries);
+	if (!check.ok)
+		throw new Error(
+			`Ledger is broken at entry ${check.brokenAt} (${check.reason}); refusing to anchor.`,
+		);
+	const entry =
+		opts.seq !== undefined ? entries.find((e) => e.seq === Number(opts.seq)) : entries.at(-1);
+	if (!entry)
+		throw new Error(
+			opts.seq !== undefined ? `No ledger entry ${opts.seq}` : "The ledger is empty.",
+		);
+
+	const { cluster, url } = resolveRpc(opts);
+	const rpc = opts.rpcImpl ?? httpRpc(url);
+	const keypair = readKeypair(opts.keypair);
+	const memo = solanaMemoFor(entry.seq, entry.hash);
+	const { signature, slot } = await sendMemo(rpc, keypair, memo);
+
+	const record: SolanaAnchor = {
+		seq: entry.seq,
+		entryHash: entry.hash,
+		cluster,
+		signature,
+		slot,
+		memo,
+		payer: (await import("./solana.js")).base58Encode(keypair.publicKey),
+	};
+	mkdirSync(join(dir, ANCHORS_DIR), { recursive: true });
+	const path = join(dir, ANCHORS_DIR, `${String(entry.seq).padStart(5, "0")}.solana.json`);
+	writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
+
+	if (opts.json) console.log(JSON.stringify(record));
+	else {
+		console.log(
+			pc.green(`Anchored ledger entry ${entry.seq} on Solana ${cluster} in slot ${slot ?? "?"}.`),
+		);
+		console.log(pc.dim(`  signature ${signature}`));
+		console.log(pc.dim(`  ${path}`));
+	}
+}
+
+/**
+ * Check every Solana anchor: the transaction exists on its cluster, its memo
+ * names the entry hash, and the ledger still holds that hash. OpenTimestamps
+ * proofs are listed with the command that checks them.
+ */
+export async function runAnchorVerify(
+	dirArg: string,
+	opts: { rpc?: string; json?: boolean; rpcImpl?: Rpc },
+): Promise<void> {
+	const dir = resolve(dirArg);
+	const entries = readLedgerEntries(dir);
+	const byHash = new Map(entries.map((e) => [e.hash, e.seq]));
+	const root = join(dir, ANCHORS_DIR);
+	const results: {
+		seq: number;
+		kind: string;
+		status: "valid" | "invalid" | "pending";
+		detail: string;
+	}[] = [];
+	if (existsSync(root)) {
+		for (const f of readdirSync(root).sort()) {
+			if (f.endsWith(".solana.json")) {
+				const a = JSON.parse(readFileSync(join(root, f), "utf8")) as SolanaAnchor;
+				const rpc = opts.rpcImpl ?? httpRpc(opts.rpc ?? CLUSTERS[a.cluster] ?? "");
+				try {
+					const tx = await memoOf(rpc, a.signature);
+					const memoOk = tx.memo === solanaMemoFor(a.seq, a.entryHash);
+					const ledgerOk = byHash.get(a.entryHash) === a.seq;
+					results.push({
+						seq: a.seq,
+						kind: "solana",
+						status: memoOk && ledgerOk ? "valid" : "invalid",
+						detail: !tx.memo
+							? `transaction ${a.signature} not found on ${a.cluster}`
+							: !memoOk
+								? "memo does not match the entry"
+								: !ledgerOk
+									? "the ledger no longer holds this entry"
+									: `slot ${tx.slot}${tx.blockTime ? `, ${new Date(tx.blockTime * 1000).toISOString()}` : ""}`,
+					});
+				} catch (err) {
+					results.push({
+						seq: a.seq,
+						kind: "solana",
+						status: "invalid",
+						detail: err instanceof Error ? err.message : String(err),
+					});
+				}
+			} else if (f.endsWith(".txt.ots")) {
+				results.push({
+					seq: Number(f.slice(0, 5)),
+					kind: "opentimestamps",
+					status: "pending",
+					detail: `check with: ots verify ${join(root, f)}`,
+				});
+			}
+		}
+	}
+	const ok = results.every((r) => r.status !== "invalid");
+	if (opts.json) console.log(JSON.stringify({ ok, results }, null, 2));
+	else if (results.length === 0) console.log(pc.yellow("No anchors yet."));
+	else {
+		for (const r of results) {
+			const mark =
+				r.status === "valid"
+					? pc.green("valid  ")
+					: r.status === "pending"
+						? pc.yellow("ots    ")
+						: pc.red("INVALID");
+			console.log(`  ${mark} entry ${r.seq} (${r.kind}) ${pc.dim(r.detail)}`);
+		}
+	}
+	if (!ok) process.exit(1);
 }

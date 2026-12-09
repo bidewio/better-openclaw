@@ -106,6 +106,18 @@ function withMemoryLimit(svc: Record<string, unknown>, envKey: string, fallback:
 	};
 }
 
+/**
+ * What a dependent waits for: a one-shot job (restartPolicy "no") to exit 0,
+ * a service with a health check to be healthy, anything else to start.
+ */
+export function dependencyCondition(def: {
+	restartPolicy?: string;
+	healthcheck?: unknown;
+}): string {
+	if (def.restartPolicy === "no") return "service_completed_successfully";
+	return def.healthcheck ? "service_healthy" : "service_started";
+}
+
 /** Categories whose ports carry data: published on the host's loopback only by default. */
 const DATA_PORT_CATEGORIES = new Set(["database", "vector-db", "search"]);
 /** App backends in those categories that browsers reach directly; their ports stay public. */
@@ -246,7 +258,8 @@ export function buildCompanionService(
 		svc.healthcheck = hc;
 	}
 
-	svc.restart = def.restartPolicy;
+	// A one-shot job (restartPolicy "no"); quoted so YAML 1.1 readers do not see a boolean.
+	svc.restart = def.restartPolicy === "no" ? quotedStr("no") : def.restartPolicy;
 	// Map "openclaw-network" to the active framework's network name at compose-time
 	// so service definitions don't need mass-editing (190+ files).
 	svc.networks = networkName
@@ -333,7 +346,7 @@ export function buildCompanionService(
 		for (const depId of depIds) {
 			const dep = resolved.services.find((s) => s.definition.id === depId);
 			dependsOn[depId] = {
-				condition: dep?.definition.healthcheck ? "service_healthy" : "service_started",
+				condition: dep ? dependencyCondition(dep.definition) : "service_started",
 			};
 		}
 		svc.depends_on = dependsOn;
@@ -430,7 +443,7 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 	const gatewayDependsOn: Record<string, { condition: string }> = {};
 	for (const { definition: def } of resolved.services) {
 		gatewayDependsOn[def.id] = {
-			condition: def.healthcheck ? "service_healthy" : "service_started",
+			condition: dependencyCondition(def),
 		};
 	}
 
@@ -642,7 +655,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		for (const { definition: def } of resolved.services) {
 			if (baseServiceIds.has(def.id)) {
 				gatewayDependsOn[def.id] = {
-					condition: def.healthcheck ? "service_healthy" : "service_started",
+					condition: dependencyCondition(def),
 				};
 			}
 		}

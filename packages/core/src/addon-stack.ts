@@ -3,7 +3,9 @@ import { parse as parseYaml, stringify } from "yaml";
 import { buildCompanionService, quotedStr, YAML_OPTIONS } from "./composer.js";
 import { getFrameworkById } from "./frameworks/index.js";
 import type { AgentFrameworkDefinition } from "./frameworks/types.js";
+import { generateOmnaraGateway } from "./generators/omnara-gateway.js";
 import { getDbRequirements } from "./generators/postgres-init.js";
+import { generateSecretValue } from "./generators/secret-format.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { resolve } from "./resolver.js";
 import { AddonStackInputSchema, AddonStackUpdateInputSchema } from "./schema.js";
@@ -663,7 +665,7 @@ export function generateAddonStack(rawInput: AddonStackInput): AddonStackResult 
 					const refKey = envVar.defaultValue.slice(2, -1);
 					actualValue = envValues.get(refKey) || envVar.defaultValue;
 				} else if (input.generateSecrets) {
-					actualValue = generateHexSecret(24);
+					actualValue = generateSecretValue(envVar.generate);
 					generatedSecretKeys.push(envVar.key);
 				} else {
 					actualValue = envVar.defaultValue;
@@ -752,6 +754,8 @@ export function generateAddonStack(rawInput: AddonStackInput): AddonStackResult 
 
 	// 14b. Build additional files (e.g. sandbox.toml for opensandbox)
 	const additionalFiles: Record<string, string> = {};
+	const omnaraGateway = generateOmnaraGateway({ services: deployableServices } as ResolverOutput);
+	if (omnaraGateway) additionalFiles["omnara/gateway.nginx.conf"] = omnaraGateway;
 	if (deployableServices.some((s) => s.definition.id === "opensandbox")) {
 		additionalFiles["sandbox.toml"] = [
 			"[server]",

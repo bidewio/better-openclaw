@@ -122,6 +122,16 @@ export { nocodbDefinition } from "./nocodb.js";
 export { nodeRedDefinition } from "./node-red.js";
 export { ntfyDefinition } from "./ntfy.js";
 export { ollamaDefinition } from "./ollama.js";
+export { omnaraDefinition } from "./omnara.js";
+export { omnaraApiDefinition } from "./omnara-api.js";
+export { omnaraBlobsDefinition } from "./omnara-blobs.js";
+export { omnaraBlobsInitDefinition } from "./omnara-blobs-init.js";
+export { omnaraMaintenanceDefinition } from "./omnara-maintenance.js";
+export { omnaraMigrateDefinition } from "./omnara-migrate.js";
+export { omnaraPostgresDefinition } from "./omnara-postgres.js";
+export { omnaraValkeyDefinition } from "./omnara-valkey.js";
+export { omnaraWebDefinition } from "./omnara-web.js";
+export { omnaraWorkerDefinition } from "./omnara-worker.js";
 // ── SaaS Boilerplates ──────────────────────────────────────────────────────
 export { openSaasDefinition } from "./open-saas.js";
 export { openWebuiDefinition } from "./open-webui.js";
@@ -324,6 +334,16 @@ import { nocodbDefinition } from "./nocodb.js";
 import { nodeRedDefinition } from "./node-red.js";
 import { ntfyDefinition } from "./ntfy.js";
 import { ollamaDefinition } from "./ollama.js";
+import { omnaraDefinition } from "./omnara.js";
+import { omnaraApiDefinition } from "./omnara-api.js";
+import { omnaraBlobsDefinition } from "./omnara-blobs.js";
+import { omnaraBlobsInitDefinition } from "./omnara-blobs-init.js";
+import { omnaraMaintenanceDefinition } from "./omnara-maintenance.js";
+import { omnaraMigrateDefinition } from "./omnara-migrate.js";
+import { omnaraPostgresDefinition } from "./omnara-postgres.js";
+import { omnaraValkeyDefinition } from "./omnara-valkey.js";
+import { omnaraWebDefinition } from "./omnara-web.js";
+import { omnaraWorkerDefinition } from "./omnara-worker.js";
 // ── SaaS Boilerplates ──────────────────────────────────────────────────────
 import { openSaasDefinition } from "./open-saas.js";
 import { openWebuiDefinition } from "./open-webui.js";
@@ -609,4 +629,14 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	ixartzSaasDefinition,
 	cmsaasStarterDefinition,
 	agentrunDefinition,
+	omnaraPostgresDefinition,
+	omnaraValkeyDefinition,
+	omnaraBlobsDefinition,
+	omnaraBlobsInitDefinition,
+	omnaraMigrateDefinition,
+	omnaraApiDefinition,
+	omnaraWorkerDefinition,
+	omnaraMaintenanceDefinition,
+	omnaraWebDefinition,
+	omnaraDefinition,
 ];

@@ -2,7 +2,7 @@
   <h1 align="center">better-openclaw</h1>
   <p align="center">
     <strong>Build your AI agent superstack in seconds.</strong><br/>
-    199 services. 9 agent frameworks. 45 skill packs. 25 presets. One command.
+    209 services. 9 agent frameworks. 45 skill packs. 25 presets. One command.
   </p>
 </p>
 
@@ -194,6 +194,7 @@ npx create-better-openclaw audit export --dir my-stack --format csv -o audit.csv
 **Signatures.** `sign` signs each new ledger entry with [cosign](https://docs.sigstore.dev): keyless by default (recorded in the public Rekor log) or with `--key` (a key file or KMS URI). `sign verify` checks them.
 
 **Public timestamps.** `anchor` timestamps the newest ledger entry on Bitcoin through [OpenTimestamps](https://opentimestamps.org): free, no wallet, and the proof completes within hours (`ots upgrade` then `ots verify`). Because every entry contains the previous entry's hash, one anchor covers the whole history before it.
+`anchor --solana` writes the entry hash into a Solana memo transaction instead: final in seconds, paid with the base fee (5,000 lamports) from a Solana CLI keypair (`--keypair`, default `~/.config/solana/id.json`). It defaults to devnet; pass `--cluster mainnet-beta` for a permanent public record. `anchor verify` checks every Solana anchor against the chain and the ledger.
 
 **Revisions, rollback and forks.** Every recorded change keeps its files in `.boc/revisions/`.
 
@@ -208,7 +209,7 @@ A config-only rollback is refused when a service that stores data would run a di
 
 ## Service Catalog
 
-199 services across 37 categories, ready to compose. The table below is a selection;
+209 services across 37 categories, ready to compose. The table below is a selection;
 run `npx create-better-openclaw services list` for the full catalog:
 
 | Category | Services |
@@ -306,6 +307,8 @@ Four presets target two domains where self-hosting is required, not just preferr
 | **Compliance Baseline** | Regulated teams | Keycloak, Vault, PostgreSQL, Redis, Loki, Grafana, Prometheus, Caddy | ~4 GB |
 | **Client Agent** | Agencies and MSPs (fork one per client) | PostgreSQL, Redis, Qdrant, n8n, Uptime Kuma, Caddy | ~3 GB |
 | **Agent Ops** | Agencies and MSPs | AgentRun, Grafana, Prometheus, Caddy | ~4 GB |
+
+**Omnara** (`omnara`) runs the open-source managed agent platform from its published release images. Selecting it brings in its own PostgreSQL 18, Valkey and RustFS, one-shot bucket and migration jobs the app waits on, and the API, worker, maintenance and web console behind a gateway on port 8000. Sign-up links appear in the `omnara-api` log until you set `OMNARA_EMAIL_DRIVER` to `smtp` or `sendgrid` and `OMNARA_ALLOW_INSECURE_DEV_DEFAULTS=0`.
 
 ## Agent Frameworks
 

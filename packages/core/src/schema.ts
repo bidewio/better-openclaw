@@ -144,12 +144,24 @@ export const VolumeMappingSchema = z.object({
 	containerPath: z.string().min(1),
 	description: z.string(),
 	driver: z.string().optional(),
+	/** Deliberately mounted by several services (each must mark it shared). */
+	shared: z.boolean().optional(),
+});
+
+/** How to generate a secret when the service needs a specific format. Default: 24 random bytes as hex. */
+export const SecretFormatSchema = z.object({
+	encoding: z.enum(["hex", "base64", "base64url"]).default("hex"),
+	bytes: z.number().int().min(8).max(128).default(24),
+	/** Wraps the generated value; `{{value}}` is replaced, e.g. '{"k1":"{{value}}"}' for a JSON key ring. */
+	template: z.string().optional(),
 });
 
 export const EnvVariableSchema = z.object({
 	key: z.string().min(1),
 	defaultValue: z.string(),
 	secret: z.boolean().default(false),
+	/** Format of the generated value for a secret (default: 24 bytes hex). */
+	generate: SecretFormatSchema.optional(),
 	description: z.string(),
 	required: z.boolean().default(true),
 	validation: z.string().optional(),

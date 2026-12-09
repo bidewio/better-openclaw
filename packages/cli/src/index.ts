@@ -927,6 +927,35 @@ for (const [name, desc] of [
 	);
 }
 
+// ─── anchor ─────────────────────────────────────────────────────────────────
+const anchorCmd = program
+	.command("anchor")
+	.description(
+		"Timestamp the newest ledger entry on Bitcoin with OpenTimestamps (free; proof completes in hours)",
+	)
+	.option("--dir <path>", "Project directory", ".")
+	.option("--seq <n>", "Anchor this entry instead of the newest")
+	.option("--calendar <url...>", "OpenTimestamps calendar(s) to use, in order")
+	.action(async (options: { dir: string; seq?: string; calendar?: string[] }) => {
+		const { runAnchor } = await import("./anchor.js");
+		try {
+			await runAnchor(options.dir, { ...options, json: program.opts().json });
+		} catch (err) {
+			console.error(pc.red(err instanceof Error ? err.message : String(err)));
+			process.exit(1);
+		}
+	});
+anchorCmd
+	.command("list")
+	.option("--dir <path>", "Project directory", ".")
+	.action(async (options: { dir: string }) => {
+		const { listAnchors } = await import("./anchor.js");
+		const list = listAnchors(options.dir);
+		if (program.opts().json) console.log(JSON.stringify(list));
+		else if (list.length === 0) console.log(pc.yellow("No anchors yet."));
+		else for (const a of list) console.log(`entry ${a.seq}  ${a.ots}`);
+	});
+
 // ─── completion command ─────────────────────────────────────────────────────
 program
 	.command("completion")

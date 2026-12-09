@@ -2,7 +2,7 @@
   <h1 align="center">better-openclaw</h1>
   <p align="center">
     <strong>Build your AI agent superstack in seconds.</strong><br/>
-    202 services. 9 agent frameworks. 45 skill packs. 21 presets. One command.
+    199 services. 9 agent frameworks. 45 skill packs. 25 presets. One command.
   </p>
 </p>
 
@@ -187,6 +187,8 @@ npx create-better-openclaw audit export --dir my-stack --format csv -o audit.csv
 
 **Signatures.** `sign` signs each new ledger entry with [cosign](https://docs.sigstore.dev): keyless by default (recorded in the public Rekor log) or with `--key` (a key file or KMS URI). `sign verify` checks them.
 
+**Public timestamps.** `anchor` timestamps the newest ledger entry on Bitcoin through [OpenTimestamps](https://opentimestamps.org): free, no wallet, and the proof completes within hours (`ots upgrade` then `ots verify`). Because every entry contains the previous entry's hash, one anchor covers the whole history before it.
+
 **Revisions, rollback and forks.** Every recorded change keeps its files in `.boc/revisions/`.
 
 ```bash
@@ -200,7 +202,7 @@ A config-only rollback is refused when a service that stores data would run a di
 
 ## Service Catalog
 
-202 services across 37 categories, ready to compose. The table below is a selection;
+199 services across 37 categories, ready to compose. The table below is a selection;
 run `npx create-better-openclaw services list` for the full catalog:
 
 | Category | Services |
@@ -275,7 +277,7 @@ Edit `skills/` and run `pnpm skills:sync` to update the copy compiled into `@bet
 
 ## Presets
 
-Pre-configured stack templates for quick starts. 21 presets are available; these are
+Pre-configured stack templates for quick starts. 25 presets are available; these are
 the most used:
 
 | Preset | Services | Memory |
@@ -289,6 +291,15 @@ the most used:
 | **Coding Team** | Claude Code, Codex, Redis, PostgreSQL | ~3 GB |
 | **La Suite Meet** | Meet frontend/backend/agents, Redis, PostgreSQL, LiveKit | ~4 GB |
 | **Full Stack** | All core services + all skill packs | ~8 GB |
+
+Four presets target two domains where self-hosting is required, not just preferred:
+
+| Preset | For | Services | Memory |
+|---|---|---|---|
+| **Private Knowledge Agent** | Regulated teams | Ollama, Open WebUI, Qdrant, PostgreSQL, Redis, Caddy | ~8 GB |
+| **Compliance Baseline** | Regulated teams | Keycloak, Vault, PostgreSQL, Redis, Loki, Grafana, Prometheus, Caddy | ~4 GB |
+| **Client Agent** | Agencies and MSPs (fork one per client) | PostgreSQL, Redis, Qdrant, n8n, Uptime Kuma, Caddy | ~3 GB |
+| **Agent Ops** | Agencies and MSPs | AgentRun, Grafana, Prometheus, Caddy | ~4 GB |
 
 ## Agent Frameworks
 

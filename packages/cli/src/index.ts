@@ -57,6 +57,10 @@ const generateCmd = new Command("generate")
 		"With --deploy sandbox: e2b, novita, daytona, modal, vercel, koyeb, beam, tensorlake, northflank, boat, agent37 (default: all)",
 	)
 	.option(
+		"--policy <file>",
+		"Organisation policy to enforce (default: BOC_POLICY or .boc/policy.yml); a violation writes nothing",
+	)
+	.option(
 		"--reproducible",
 		"Keep every defined host port, even ones busy on this machine, so the same command gives the same stack everywhere",
 	)
@@ -140,6 +144,7 @@ const generateCmd = new Command("generate")
 					vpsProvider: options.vpsProvider as string | undefined,
 					sandboxProvider: options.sandboxProvider as string | undefined,
 					reproducible: options.reproducible as boolean | undefined,
+					policy: options.policy as string | undefined,
 				});
 			} catch (err) {
 				console.error(pc.red(`\nError: ${err instanceof Error ? err.message : String(err)}`));
@@ -726,6 +731,201 @@ audit
 		const { runAuditExport } = await import("./integrity-commands.js");
 		runAuditExport(options.dir, { ...options, json: program.opts().json });
 	});
+
+// ─── policy ─────────────────────────────────────────────────────────────────
+const policyCmd = program.command("policy").description("Organisation policy for generated stacks");
+policyCmd
+	.command("init")
+	.description("Write a strict starting policy to .boc/policy.yml")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--force", "Replace an existing policy")
+	.action(async (options: { dir: string; force?: boolean }) => {
+		const { runPolicyInit } = await import("./policy-cli.js");
+		runPolicyInit(options.dir, options);
+	});
+policyCmd
+	.command("check")
+	.description("Check the current stack against the policy")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--policy <file>", "Policy file (default: BOC_POLICY or .boc/policy.yml)")
+	.action(async (options: { dir: string; policy?: string }) => {
+		const { runPolicyCheck } = await import("./policy-cli.js");
+		runPolicyCheck(options.dir, { ...options, json: program.opts().json });
+	});
+
+// ─── snapshots, rollback, fork ──────────────────────────────────────────────
+const snapshotCmd = program
+	.command("snapshot")
+	.description("Copy the stack's Docker volumes, for rollback with data and for forks");
+snapshotCmd
+	.command("create")
+	.description("Stop the stack, archive every named volume to .boc/snapshots/<id>, start it again")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--id <id>", "Snapshot id (default: snap-<timestamp>)")
+	.action(async (options: { dir: string; id?: string }) => {
+		const { createSnapshot } = await import("./snapshots.js");
+		const { readLedgerEntries, readLock } = await import("./stack-record.js");
+		const m = createSnapshot(options.dir, {
+			id: options.id,
+			stackHash: readLock(options.dir)?.stackHash,
+			revision: readLedgerEntries(options.dir).at(-1)?.seq,
+		});
+		if (program.opts().json) console.log(JSON.stringify(m));
+		else console.log(pc.green(`Snapshot ${m.id}: ${m.volumes.length} volumes.`));
+	});
+snapshotCmd
+	.command("list")
+	.option("--dir <path>", "Project directory", ".")
+	.action(async (options: { dir: string }) => {
+		const { listSnapshots } = await import("./snapshots.js");
+		const list = listSnapshots(options.dir);
+		if (program.opts().json) console.log(JSON.stringify(list, null, 2));
+		else if (list.length === 0) console.log(pc.yellow("No snapshots."));
+		else
+			for (const s of list)
+				console.log(
+					`${pc.cyan(s.id)}  ${s.createdAt}  revision ${s.revision ?? "?"}  ${s.volumes.length} volumes`,
+				);
+	});
+
+program
+	.command("rollback")
+	.description(
+		"Return the stack to an earlier revision (see `history`). Config only by default; --with-data also restores volumes",
+	)
+	.requiredOption("--to <revision>", "Revision number from `history`")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--with-data <snapshot-id>", "Also restore volumes from this snapshot")
+	.option("--force", "Roll back config even when a data-holding service changes image")
+	.option("--up", "Run docker compose up -d afterwards")
+	.action(
+		async (options: {
+			dir: string;
+			to: string;
+			withData?: string;
+			force?: boolean;
+			up?: boolean;
+		}) => {
+			const { runRollback } = await import("./revisions.js");
+			try {
+				await runRollback(options.dir, { ...options, json: program.opts().json });
+			} catch (err) {
+				console.error(pc.red(err instanceof Error ? err.message : String(err)));
+				process.exit(1);
+			}
+		},
+	);
+
+program
+	.command("fork")
+	.description("Copy a stack into a new one with fresh secrets and its own volumes")
+	.argument("<source>", "Existing stack directory")
+	.argument("<destination>", "New stack directory")
+	.option("--name <project>", "Project name for the fork (default: destination folder name)")
+	.option("--from <revision>", "Fork an earlier revision instead of the current one")
+	.option("--with-data <snapshot-id>", "Copy volumes from a snapshot of the source")
+	.option("--force", "Write into a non-empty destination")
+	.action(
+		async (
+			source: string,
+			destination: string,
+			options: { name?: string; from?: string; withData?: string; force?: boolean },
+		) => {
+			const { runFork } = await import("./revisions.js");
+			try {
+				await runFork(source, destination, { ...options, json: program.opts().json });
+			} catch (err) {
+				console.error(pc.red(err instanceof Error ? err.message : String(err)));
+				process.exit(1);
+			}
+		},
+	);
+
+// ─── scan, sign, secrets ────────────────────────────────────────────────────
+program
+	.command("scan")
+	.description(
+		"Scan every locked image for vulnerabilities with Trivy; fails above the policy's maxSeverity",
+	)
+	.option("--dir <path>", "Project directory", ".")
+	.option("--fail-on <severity>", "Fail on this severity and above (LOW, MEDIUM, HIGH, CRITICAL)")
+	.option("--sbom", "Also write a CycloneDX SBOM per image to .boc/sbom/")
+	.option("--policy <file>", "Policy file (default: BOC_POLICY or .boc/policy.yml)")
+	.action(async (options: { dir: string; failOn?: string; sbom?: boolean; policy?: string }) => {
+		const { runScan } = await import("./scan.js");
+		try {
+			runScan(options.dir, { ...options, json: program.opts().json });
+		} catch (err) {
+			console.error(pc.red(err instanceof Error ? err.message : String(err)));
+			process.exit(1);
+		}
+	});
+
+const signCmd = program
+	.command("sign")
+	.description("Sign new ledger entries with cosign (keyless via Sigstore, or --key)")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--key <key>", "cosign key file or KMS URI (default: keyless)")
+	.action(async (options: { dir: string; key?: string }) => {
+		const { runSign } = await import("./sign.js");
+		try {
+			runSign(options.dir, { ...options, json: program.opts().json });
+		} catch (err) {
+			console.error(pc.red(err instanceof Error ? err.message : String(err)));
+			process.exit(1);
+		}
+	});
+signCmd
+	.command("verify")
+	.description("Check every ledger entry's signature")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--key <key>", "Public key or KMS URI")
+	.option("--identity <identity>", "Expected signer identity, for keyless signatures")
+	.option("--issuer <issuer>", "Expected OIDC issuer, for keyless signatures")
+	.action(async (options: { dir: string; key?: string; identity?: string; issuer?: string }) => {
+		const { runSignVerify } = await import("./sign.js");
+		try {
+			runSignVerify(options.dir, { ...options, json: program.opts().json });
+		} catch (err) {
+			console.error(pc.red(err instanceof Error ? err.message : String(err)));
+			process.exit(1);
+		}
+	});
+
+const secretsCmd = program
+	.command("secrets")
+	.description("Keep the stack's secrets in HashiCorp Vault instead of .env");
+for (const [name, desc] of [
+	["push", "Copy secret values from .env to Vault (KV v2); --scrub blanks them in .env"],
+	["pull", "Fill .env's secret values from Vault (writes .env with mode 0600)"],
+] as const) {
+	const cmd = secretsCmd
+		.command(name)
+		.description(desc)
+		.option("--dir <path>", "Project directory", ".")
+		.option("--vault-addr <url>", "Vault address (default: VAULT_ADDR); token from VAULT_TOKEN")
+		.option("--mount <mount>", "KV v2 mount", "secret")
+		.option("--path <path>", "Secret path (default: better-openclaw/<folder>)");
+	if (name === "push") cmd.option("--scrub", "Blank the secret values in .env after pushing");
+	cmd.action(
+		async (options: {
+			dir: string;
+			vaultAddr?: string;
+			mount?: string;
+			path?: string;
+			scrub?: boolean;
+		}) => {
+			const mod = await import("./secrets.js");
+			const fn = name === "push" ? mod.runSecretsPush : mod.runSecretsPull;
+			try {
+				await fn(options.dir, { ...options, addr: options.vaultAddr, json: program.opts().json });
+			} catch (err) {
+				console.error(pc.red(err instanceof Error ? err.message : String(err)));
+				process.exit(1);
+			}
+		},
+	);
+}
 
 // ─── completion command ─────────────────────────────────────────────────────
 program

@@ -79,6 +79,24 @@ jobs:
       - name: Verify running images
         run: node packages/cli/dist/index.mjs verify --dir stack --runtime
 
+      - name: Snapshot, change, roll back with data
+        if: matrix.preset == 'minimal'
+        run: |
+          CLI="node packages/cli/dist/index.mjs"
+          $CLI snapshot create --dir stack --id before-change
+          $CLI add uptime-kuma --dir stack
+          (cd stack && docker compose up -d --wait --wait-timeout 600)
+          $CLI rollback --dir stack --to 0 --with-data before-change --up
+          (cd stack && docker compose up -d --wait --wait-timeout 600 --remove-orphans)
+          $CLI verify --dir stack --runtime
+          $CLI history --dir stack
+
+      - name: Fork
+        if: matrix.preset == 'minimal'
+        run: |
+          node packages/cli/dist/index.mjs fork stack stack-fork
+          node packages/cli/dist/index.mjs verify --dir stack-fork
+
       - name: Logs on failure
         if: failure()
         working-directory: stack

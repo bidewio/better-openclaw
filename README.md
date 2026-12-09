@@ -177,6 +177,27 @@ npx create-better-openclaw audit export --dir my-stack --format csv -o audit.csv
 
 **Support tiers.** Services used by a preset are *core*: the [Preset boot](.github/workflows/preset-boot.yml) workflow boots each preset nightly and runs `verify --runtime`. Every other service is *community*: image-pinned and schema-checked, not booted end to end. `services list` shows the tier.
 
+### Enterprise controls
+
+**Policy.** `policy init` writes a strict starting policy to `.boc/policy.yml`. Pass `--policy <file>` (or set `BOC_POLICY`) to enforce an organisation-wide one; it is copied into the project so later changes keep enforcing it. The policy is checked on every generate, `add`, `remove`, `fork` and `rollback`, and a violation writes nothing. It covers allowed and denied services, core-tier only, image registries, digests and moving tags, source builds, host ports, required proxy, hardening, memory limits, privileged containers, Docker socket mounts and analytics. `policy check` re-checks an existing stack.
+
+**Vulnerabilities and SBOMs.** `scan` runs [Trivy](https://trivy.dev) on every locked image (the CLI if installed, otherwise a pinned container) and fails above the policy's `maxSeverity` or `--fail-on`. `--sbom` writes a CycloneDX SBOM per image to `.boc/sbom/`.
+
+**Secrets in Vault.** `secrets push --scrub` stores the stack's secret values in HashiCorp Vault (KV v2, `VAULT_ADDR` and `VAULT_TOKEN`) and blanks them in `.env`; `secrets pull` fills them back before `docker compose up`.
+
+**Signatures.** `sign` signs each new ledger entry with [cosign](https://docs.sigstore.dev): keyless by default (recorded in the public Rekor log) or with `--key` (a key file or KMS URI). `sign verify` checks them.
+
+**Revisions, rollback and forks.** Every recorded change keeps its files in `.boc/revisions/`.
+
+```bash
+npx create-better-openclaw snapshot create --dir my-stack --id before-upgrade  # archive every volume
+npx create-better-openclaw rollback --dir my-stack --to 3                      # config only
+npx create-better-openclaw rollback --dir my-stack --to 3 --with-data before-upgrade --up
+npx create-better-openclaw fork my-stack my-stack-staging                      # fresh secrets, own volumes
+```
+
+A config-only rollback is refused when a service that stores data would run a different image, because databases migrate forward only; restore a snapshot with `--with-data`, or pass `--force`. The nightly preset-boot workflow runs snapshot, rollback with data and fork against a live stack.
+
 ## Service Catalog
 
 202 services across 37 categories, ready to compose. The table below is a selection;

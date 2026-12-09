@@ -1,0 +1,264 @@
+import { parse as parseYaml } from "yaml";
+import { z } from "zod";
+import { getSupportTier } from "../services/support.js";
+import type { GenerationInput } from "../types.js";
+import { canonicalJson, sha256 } from "./hash.js";
+import type { StackLockfile } from "./lockfile.js";
+import type { PolicyOutcome } from "./provenance.js";
+
+/**
+ * An organisation's rules for every stack it generates. Checked before files are
+ * written: a violation blocks the stack. Every field is optional; an empty
+ * policy allows everything.
+ */
+export const StackPolicySchema = z.object({
+	version: z.literal(1).default(1),
+	name: z.string().optional(),
+	services: z
+		.object({
+			/** Only these service ids may appear (dependencies included). */
+			allow: z.array(z.string()).optional(),
+			/** These service ids may never appear. */
+			deny: z.array(z.string()).default([]),
+			/** Allow services outside the CI-booted core tier. */
+			allowCommunity: z.boolean().default(true),
+		})
+		.default({ deny: [], allowCommunity: true }),
+	images: z
+		.object({
+			/** Registry prefixes images must come from, e.g. "docker.io/library/", "ghcr.io/". */
+			allowedRegistries: z.array(z.string()).optional(),
+			/** Every image must carry an @sha256 digest. */
+			requireDigest: z.boolean().default(false),
+			/** Refuse tags that move: latest, stable, main, edge, nightly. */
+			denyFloatingTags: z.boolean().default(true),
+			/** Allow services built from source on the host. */
+			allowSourceBuilds: z.boolean().default(true),
+			/** Highest vulnerability severity `scan` accepts. */
+			maxSeverity: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).default("CRITICAL"),
+		})
+		.default({
+			requireDigest: false,
+			denyFloatingTags: true,
+			allowSourceBuilds: true,
+			maxSeverity: "CRITICAL",
+		}),
+	network: z
+		.object({
+			/** Allow services to publish ports on the host at all. */
+			allowHostPorts: z.boolean().default(true),
+			/** When host ports are allowed, only these. Empty = any. */
+			allowedHostPorts: z.array(z.number().int()).default([]),
+			/** A reverse proxy must front the stack. */
+			requireProxy: z.boolean().default(false),
+		})
+		.default({ allowHostPorts: true, allowedHostPorts: [], requireProxy: false }),
+	runtime: z
+		.object({
+			/** cap_drop ALL + no-new-privileges must be on. */
+			requireHardened: z.boolean().default(true),
+			/** Every service must declare a memory limit. */
+			requireResourceLimits: z.boolean().default(false),
+			denyPrivileged: z.boolean().default(true),
+			/** Refuse services that mount the Docker socket. */
+			denyDockerSocket: z.boolean().default(false),
+		})
+		.default({
+			requireHardened: true,
+			requireResourceLimits: false,
+			denyPrivileged: true,
+			denyDockerSocket: false,
+		}),
+	telemetry: z
+		.object({
+			/** Allow anonymous usage analytics from the CLI. */
+			allowAnalytics: z.boolean().default(true),
+		})
+		.default({ allowAnalytics: true }),
+});
+
+export type StackPolicy = z.infer<typeof StackPolicySchema>;
+export type StackPolicyInput = z.input<typeof StackPolicySchema>;
+
+export const POLICY_FILE_NAMES = [".boc/policy.yml", ".boc/policy.yaml", "boc-policy.yml"];
+
+const FLOATING_TAGS = new Set(["latest", "stable", "main", "master", "edge", "nightly", "dev"]);
+
+export function parsePolicy(text: string): StackPolicy {
+	const raw = text.trim().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+	return StackPolicySchema.parse(raw ?? {});
+}
+
+/** Fully-qualified form of an image ref: `postgres:16` → `docker.io/library/postgres:16`. */
+export function qualifyImage(ref: string): string {
+	const first = ref.split("/")[0] ?? "";
+	const hasRegistry =
+		ref.includes("/") && (first.includes(".") || first.includes(":") || first === "localhost");
+	if (hasRegistry) return ref;
+	return ref.includes("/") ? `docker.io/${ref}` : `docker.io/library/${ref}`;
+}
+
+function tagOf(ref: string): string | undefined {
+	const noDigest = ref.split("@")[0] ?? ref;
+	const last = noDigest.split("/").pop() ?? noDigest;
+	return last.includes(":") ? last.split(":").pop() : undefined;
+}
+
+interface ComposeService {
+	image?: string;
+	ports?: (string | { published?: string | number })[];
+	privileged?: boolean;
+	volumes?: (string | { source?: string })[];
+	cap_drop?: string[];
+	security_opt?: string[];
+	mem_limit?: string | number;
+	deploy?: { resources?: { limits?: { memory?: string | number } } };
+}
+
+function composeServices(files: Record<string, string>): Map<string, ComposeService> {
+	const out = new Map<string, ComposeService>();
+	for (const [path, content] of Object.entries(files)) {
+		if (!/^docker-compose(\.[\w-]+)?\.ya?ml$/.test(path) || path.includes("override")) continue;
+		try {
+			const doc = parseYaml(content) as { services?: Record<string, ComposeService> } | null;
+			for (const [name, svc] of Object.entries(doc?.services ?? {})) {
+				out.set(name, { ...(out.get(name) ?? {}), ...svc });
+			}
+		} catch {
+			// Not YAML we can read; the validator reports that elsewhere.
+		}
+	}
+	return out;
+}
+
+function publishedPorts(svc: ComposeService): number[] {
+	const ports: number[] = [];
+	for (const p of svc.ports ?? []) {
+		if (typeof p === "object") {
+			const n = Number(p.published);
+			if (Number.isFinite(n)) ports.push(n);
+			continue;
+		}
+		// "host:container", "ip:host:container", "${VAR:-8080}:80"
+		const parts = String(p).split(":");
+		if (parts.length < 2) continue;
+		const host = parts[parts.length - 2] ?? "";
+		const m = /(\d+)\}?$/.exec(host);
+		if (m?.[1]) ports.push(Number(m[1]));
+	}
+	return ports;
+}
+
+/**
+ * Check a generated stack against a policy. Pure: takes the lockfile and the
+ * generated files, returns every violation (never throws on a violation).
+ */
+export function evaluatePolicy(
+	policy: StackPolicy,
+	lock: StackLockfile,
+	files: Record<string, string>,
+	input: GenerationInput = lock.input,
+): PolicyOutcome {
+	const v: string[] = [];
+	const ids = lock.services.map((s) => s.id);
+
+	// Services
+	if (policy.services.allow) {
+		const allowed = new Set(policy.services.allow);
+		for (const id of ids) if (!allowed.has(id)) v.push(`service "${id}" is not on the allow list`);
+	}
+	for (const id of ids) {
+		if (policy.services.deny.includes(id)) v.push(`service "${id}" is denied`);
+		if (!policy.services.allowCommunity && getSupportTier(id) === "community")
+			v.push(`service "${id}" is community tier, and the policy allows core services only`);
+	}
+
+	// Images
+	for (const s of lock.services) {
+		if (s.image.startsWith("build:")) {
+			if (!policy.images.allowSourceBuilds)
+				v.push(`service "${s.id}" is built from source, which the policy does not allow`);
+			continue;
+		}
+		const full = qualifyImage(s.image);
+		if (
+			policy.images.allowedRegistries &&
+			!policy.images.allowedRegistries.some((prefix) => full.startsWith(prefix))
+		)
+			v.push(`image ${s.image} (${s.id}) is not from an allowed registry`);
+		if (policy.images.requireDigest && !s.image.includes("@sha256:"))
+			v.push(`image ${s.image} (${s.id}) is not pinned to a digest`);
+		const tag = tagOf(s.image);
+		if (
+			policy.images.denyFloatingTags &&
+			!s.image.includes("@sha256:") &&
+			(!tag || FLOATING_TAGS.has(tag))
+		)
+			v.push(`image ${s.image} (${s.id}) uses a moving tag`);
+	}
+
+	// Network and runtime, read from the compose files themselves
+	const compose = composeServices(files);
+	if (policy.network.requireProxy && input.proxy === "none")
+		v.push("the policy requires a reverse proxy, and the stack has none");
+	for (const [name, svc] of compose) {
+		const ports = publishedPorts(svc);
+		if (ports.length > 0) {
+			if (!policy.network.allowHostPorts)
+				v.push(`service "${name}" publishes host ports ${ports.join(", ")}`);
+			else if (policy.network.allowedHostPorts.length > 0) {
+				for (const port of ports)
+					if (!policy.network.allowedHostPorts.includes(port))
+						v.push(`service "${name}" publishes host port ${port}, which is not allowed`);
+			}
+		}
+		if (policy.runtime.denyPrivileged && svc.privileged)
+			v.push(`service "${name}" runs privileged`);
+		if (
+			policy.runtime.denyDockerSocket &&
+			(svc.volumes ?? []).some((vol) =>
+				(typeof vol === "string" ? vol : (vol.source ?? "")).includes("docker.sock"),
+			)
+		)
+			v.push(`service "${name}" mounts the Docker socket`);
+		if (
+			policy.runtime.requireResourceLimits &&
+			!svc.mem_limit &&
+			!svc.deploy?.resources?.limits?.memory
+		)
+			v.push(`service "${name}" has no memory limit`);
+	}
+	if (policy.runtime.requireHardened && input.hardened === false)
+		v.push("the policy requires hardened containers, and the stack turns hardening off");
+
+	if (!policy.telemetry.allowAnalytics && process.env.DISABLE_ANALYTICS !== "true")
+		v.push("the policy forbids usage analytics; set DISABLE_ANALYTICS=true");
+
+	return { policyHash: sha256(canonicalJson(policy)), passed: v.length === 0, violations: v };
+}
+
+/** A strict starting policy for regulated teams, as YAML. */
+export const STRICT_POLICY_TEMPLATE = `# better-openclaw organisation policy. Checked on every generate, add, remove,
+# fork and rollback; a violation stops the change before any file is written.
+version: 1
+name: strict
+services:
+  allowCommunity: false        # only services booted end to end in CI
+  deny: [watchtower]           # no unattended image updates
+images:
+  denyFloatingTags: true
+  requireDigest: false         # set true once every image is digest-pinned
+  allowSourceBuilds: false
+  maxSeverity: HIGH            # \`scan\` fails on CRITICAL findings
+network:
+  allowHostPorts: true
+  allowedHostPorts: [80, 443]
+  requireProxy: true
+runtime:
+  requireHardened: true
+  requireResourceLimits: true
+  denyPrivileged: true
+  denyDockerSocket: true
+telemetry:
+  allowAnalytics: false
+`;

@@ -39,6 +39,30 @@ export function resolveActor(): string {
 	}
 }
 
+export const REVISIONS_DIR = ".boc/revisions";
+
+export interface Revision {
+	seq: number;
+	lock: StackLockfile;
+	/** Generated files at that revision, without env files (they hold secrets). */
+	files: Record<string, string>;
+}
+
+function isEnvFile(path: string): boolean {
+	const name = path.split("/").pop() ?? path;
+	return name === ".env" || name.startsWith(".env.");
+}
+
+export function revisionPath(dir: string, seq: number): string {
+	return join(dir, REVISIONS_DIR, `${String(seq).padStart(5, "0")}.json`);
+}
+
+export function readRevision(dir: string, seq: number): Revision | undefined {
+	const path = revisionPath(dir, seq);
+	if (!existsSync(path)) return undefined;
+	return JSON.parse(readFileSync(path, "utf8")) as Revision;
+}
+
 export function readLock(dir: string): StackLockfile | undefined {
 	const path = join(dir, LOCKFILE_NAME);
 	if (!existsSync(path)) return undefined;
@@ -60,7 +84,7 @@ export function recordStack(
 	input: GenerationInput,
 	result: GenerationResult,
 	action: StackAction,
-	opts: { ref?: string; policy?: PolicyOutcome; timestamp?: string } = {},
+	opts: { ref?: string; policy?: PolicyOutcome; timestamp?: string; lock?: StackLockfile } = {},
 ): { lock: StackLockfile; entry: LedgerEntry } {
 	const previous = (() => {
 		try {
@@ -69,7 +93,7 @@ export function recordStack(
 			return undefined;
 		}
 	})();
-	const lock = buildLockfile(input, result);
+	const lock = opts.lock ?? buildLockfile(input, result);
 	writeFileSync(join(dir, LOCKFILE_NAME), serializeLockfile(lock));
 
 	const entries = readLedgerEntries(dir);
@@ -87,6 +111,14 @@ export function recordStack(
 	const ledgerPath = join(dir, LEDGER_PATH);
 	mkdirSync(dirname(ledgerPath), { recursive: true });
 	appendFileSync(ledgerPath, serializeLedgerEntry(entry));
+
+	// Keep this revision's files so rollback works even after a better-openclaw upgrade.
+	const files = Object.fromEntries(
+		Object.entries(result.files).filter(([path]) => !isEnvFile(path)),
+	);
+	const revPath = revisionPath(dir, entry.seq);
+	mkdirSync(dirname(revPath), { recursive: true });
+	writeFileSync(revPath, `${JSON.stringify({ seq: entry.seq, lock, files } satisfies Revision)}\n`);
 	return { lock, entry };
 }
 

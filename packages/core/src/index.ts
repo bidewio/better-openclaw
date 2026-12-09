@@ -99,6 +99,15 @@ export {
 	stackHashOf,
 	verifyLockfile,
 } from "./integrity/lockfile.js";
+export type { StackPolicy, StackPolicyInput } from "./integrity/policy.js";
+export {
+	evaluatePolicy,
+	POLICY_FILE_NAMES,
+	parsePolicy,
+	qualifyImage,
+	STRICT_POLICY_TEMPLATE,
+	StackPolicySchema,
+} from "./integrity/policy.js";
 export type {
 	LedgerEntry,
 	LedgerVerification,

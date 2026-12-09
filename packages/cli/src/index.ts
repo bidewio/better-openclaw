@@ -168,9 +168,8 @@ servicesCmd
 	.description("List all available services with descriptions")
 	.option("--category <cat>", "Filter by category (e.g., database, ai, proxy)")
 	.action(async (options: { category?: string }) => {
-		const { getAllServices, getServicesByCategory, SERVICE_CATEGORIES } = await import(
-			"@better-openclaw/core"
-		);
+		const { getAllServices, getServicesByCategory, getSupportTier, SERVICE_CATEGORIES } =
+			await import("@better-openclaw/core");
 		const parentJson = program.opts() as { json?: boolean };
 
 		const services = options.category
@@ -188,6 +187,7 @@ servicesCmd
 						icon: s.icon,
 						image: `${s.image}:${s.imageTag}`,
 						maturity: s.maturity,
+						support: getSupportTier(s.id),
 					})),
 					categories: SERVICE_CATEGORIES,
 					total: services.length,
@@ -197,6 +197,11 @@ servicesCmd
 		}
 
 		console.log(pc.bold(`\nAvailable Services (${services.length}):\n`));
+		console.log(
+			pc.dim(
+				"  Services without a tag are core: booted end to end in CI. [community] ones are pinned and schema-checked only.\n",
+			),
+		);
 
 		// Group by category
 		const grouped = new Map<string, typeof services>();
@@ -216,7 +221,9 @@ servicesCmd
 			const catInfo = SERVICE_CATEGORIES.find((c) => c.id === category);
 			console.log(pc.cyan(pc.bold(`  ${catInfo?.icon ?? ""} ${catInfo?.label ?? category}`)));
 			for (const s of categoryServices.sort((a, b) => a.id.localeCompare(b.id))) {
-				const tag = s.maturity !== "stable" ? pc.yellow(` [${s.maturity}]`) : "";
+				const tag =
+					(s.maturity !== "stable" ? pc.yellow(` [${s.maturity}]`) : "") +
+					(getSupportTier(s.id) === "community" ? pc.dim(" [community]") : "");
 				console.log(`    ${pc.green(s.id.padEnd(24))} ${pc.dim(s.description.slice(0, 60))}${tag}`);
 			}
 			console.log("");
@@ -475,18 +482,15 @@ program
 // ─── add command ────────────────────────────────────────────────────────────
 program
 	.command("add")
-	.description("Add a service to an existing stack")
+	.description("Add a service to an existing stack (keeps existing secrets)")
 	.argument("<service-id>", "The service ID to add")
 	.option("--dir <path>", "Project directory (default: current directory)", ".")
 	.option("--force", "Overwrite existing files")
 	.action(async (serviceId: string, options: { dir: string; force?: boolean }) => {
-		const { existsSync, readFileSync } = await import("node:fs");
-		const { join } = await import("node:path");
-		const { getServiceById, getAllServices, generate } = await import("@better-openclaw/core");
-		const { writeProject } = await import("./writer.js");
+		const { getServiceById, getAllServices } = await import("@better-openclaw/core");
+		const { currentStack, regenerate } = await import("./stack-ops.js");
 		const parentJson = program.opts() as { json?: boolean };
 
-		// Validate the service ID
 		if (!getServiceById(serviceId)) {
 			const available = getAllServices()
 				.map((s) => s.id)
@@ -495,68 +499,26 @@ program
 			process.exit(1);
 		}
 
-		// Read existing docker-compose.yml to detect current services
-		const composePath = join(options.dir, "docker-compose.yml");
-		if (!existsSync(composePath)) {
-			console.error(
-				pc.red(`No docker-compose.yml found in "${options.dir}". Run "generate" first.`),
-			);
+		let stack: ReturnType<typeof currentStack>;
+		try {
+			stack = currentStack(options.dir);
+		} catch (err) {
+			console.error(pc.red(err instanceof Error ? err.message : String(err)));
 			process.exit(1);
 		}
 
-		// Parse existing compose to find current services
-		const composeContent = readFileSync(composePath, "utf-8");
-		const serviceIds: string[] = [];
-		const allServices = getAllServices();
-		for (const svc of allServices) {
-			// Check if the service container name appears in the compose file
-			if (
-				composeContent.includes(`${svc.id}:`) ||
-				composeContent.includes(`container_name: ${svc.id}`)
-			) {
-				serviceIds.push(svc.id);
-			}
-		}
-
-		if (serviceIds.includes(serviceId)) {
+		if (stack.serviceIds.includes(serviceId)) {
 			if (parentJson.json) {
-				console.log(
-					JSON.stringify({
-						error: `Service "${serviceId}" is already in the stack`,
-					}),
-				);
+				console.log(JSON.stringify({ error: `Service "${serviceId}" is already in the stack` }));
 			} else {
 				console.log(pc.yellow(`Service "${serviceId}" is already in the stack.`));
 			}
 			return;
 		}
 
-		serviceIds.push(serviceId);
-
-		console.log(pc.cyan(`Adding ${serviceId} to stack...`));
-
-		const result = generate({
-			projectName: options.dir === "." ? "my-openclaw-stack" : options.dir,
-			services: serviceIds,
-			skillPacks: [],
-			aiProviders: [],
-			gsdRuntimes: [],
-			notificationProviders: [],
-			proxy: "none",
-			gpu: false,
-			platform: "linux/amd64",
-			deployment: "local",
-			deploymentType: "docker",
-			generateSecrets: true,
-			openclawVersion: "latest",
-			monitoring: false,
-			openclawImage: "official",
-			openclawInstallMethod: "docker",
-			deployTarget: "local",
-			hardened: true,
-		});
-
-		await writeProject(options.dir, result.files, { force: true });
+		if (!parentJson.json) console.log(pc.cyan(`Adding ${serviceId} to stack...`));
+		const input = { ...stack.input, services: [...stack.input.services, serviceId] };
+		const { result, lock } = await regenerate(options.dir, input, "add", { ref: serviceId });
 
 		if (parentJson.json) {
 			console.log(
@@ -564,6 +526,7 @@ program
 					added: serviceId,
 					serviceCount: result.metadata.serviceCount,
 					estimatedMemoryMB: result.metadata.estimatedMemoryMB,
+					stackHash: lock.stackHash,
 				}),
 			);
 		} else {
@@ -576,89 +539,49 @@ program
 // ─── remove command ─────────────────────────────────────────────────────────
 program
 	.command("remove")
-	.description("Remove a service from an existing stack")
+	.description("Remove a service from an existing stack (keeps existing secrets)")
 	.argument("<service-id>", "The service ID to remove")
 	.option("--dir <path>", "Project directory (default: current directory)", ".")
 	.action(async (serviceId: string, options: { dir: string }) => {
-		const { existsSync, readFileSync } = await import("node:fs");
-		const { join } = await import("node:path");
-		const { getServiceById, getAllServices, generate } = await import("@better-openclaw/core");
-		const { writeProject } = await import("./writer.js");
+		const { getServiceById } = await import("@better-openclaw/core");
+		const { currentStack, regenerate } = await import("./stack-ops.js");
 		const parentJson = program.opts() as { json?: boolean };
 
-		const composePath = join(options.dir, "docker-compose.yml");
-		if (!existsSync(composePath)) {
-			console.error(
-				pc.red(`No docker-compose.yml found in "${options.dir}". Nothing to remove from.`),
-			);
+		let stack: ReturnType<typeof currentStack>;
+		try {
+			stack = currentStack(options.dir);
+		} catch (err) {
+			console.error(pc.red(err instanceof Error ? err.message : String(err)));
 			process.exit(1);
 		}
 
-		// Parse existing compose to find current services
-		const composeContent = readFileSync(composePath, "utf-8");
-		const serviceIds: string[] = [];
-		const allServices = getAllServices();
-		for (const svc of allServices) {
-			if (
-				composeContent.includes(`${svc.id}:`) ||
-				composeContent.includes(`container_name: ${svc.id}`)
-			) {
-				serviceIds.push(svc.id);
-			}
-		}
-
-		if (!serviceIds.includes(serviceId)) {
-			if (parentJson.json) {
-				console.log(
-					JSON.stringify({
-						error: `Service "${serviceId}" is not in the stack`,
-					}),
-				);
-			} else {
-				console.log(pc.yellow(`Service "${serviceId}" is not in the stack.`));
-			}
+		if (!stack.input.services.includes(serviceId)) {
+			const reason = stack.serviceIds.includes(serviceId)
+				? `Service "${serviceId}" was added as a dependency of another service; remove that service instead`
+				: `Service "${serviceId}" is not in the stack`;
+			if (parentJson.json) console.log(JSON.stringify({ error: reason }));
+			else console.log(pc.yellow(`${reason}.`));
 			return;
 		}
 
-		// Check for removal warning
-		const svcDef = getServiceById(serviceId);
-		if (svcDef?.mandatory) {
+		if (getServiceById(serviceId)?.mandatory) {
 			console.error(pc.red(`Cannot remove "${serviceId}": it is mandatory.`));
 			process.exit(1);
 		}
 
-		const remaining = serviceIds.filter((id) => id !== serviceId);
-
-		console.log(pc.cyan(`Removing ${serviceId} from stack...`));
-
-		const result = generate({
-			projectName: options.dir === "." ? "my-openclaw-stack" : options.dir,
-			services: remaining,
-			skillPacks: [],
-			aiProviders: [],
-			gsdRuntimes: [],
-			notificationProviders: [],
-			proxy: "none",
-			gpu: false,
-			platform: "linux/amd64",
-			deployment: "local",
-			deploymentType: "docker",
-			generateSecrets: true,
-			openclawVersion: "latest",
-			monitoring: false,
-			openclawImage: "official",
-			openclawInstallMethod: "docker",
-			deployTarget: "local",
-			hardened: true,
-		});
-
-		await writeProject(options.dir, result.files, { force: true });
+		if (!parentJson.json) console.log(pc.cyan(`Removing ${serviceId} from stack...`));
+		const input = {
+			...stack.input,
+			services: stack.input.services.filter((id) => id !== serviceId),
+		};
+		const { result, lock } = await regenerate(options.dir, input, "remove", { ref: serviceId });
 
 		if (parentJson.json) {
 			console.log(
 				JSON.stringify({
 					removed: serviceId,
 					serviceCount: result.metadata.serviceCount,
+					stackHash: lock.stackHash,
 				}),
 			);
 		} else {
@@ -769,6 +692,40 @@ const deployCmd = new Command("deploy")
 	});
 
 program.addCommand(deployCmd);
+
+// ─── verify / history / audit ───────────────────────────────────────────────
+program
+	.command("verify")
+	.description(
+		"Check that the stack still matches stack.lock.json: regenerates it, compares files on disk and checks the ledger",
+	)
+	.option("--dir <path>", "Project directory", ".")
+	.option("--runtime", "Also check that running containers use the locked images")
+	.action(async (options: { dir: string; runtime?: boolean }) => {
+		const { runVerify } = await import("./integrity-commands.js");
+		runVerify(options.dir, { runtime: options.runtime, json: program.opts().json });
+	});
+
+program
+	.command("history")
+	.description("List every recorded change to the stack (from .boc/ledger.jsonl)")
+	.option("--dir <path>", "Project directory", ".")
+	.action(async (options: { dir: string }) => {
+		const { runHistory } = await import("./integrity-commands.js");
+		runHistory(options.dir, { json: program.opts().json });
+	});
+
+const audit = program.command("audit").description("Audit trail tools");
+audit
+	.command("export")
+	.description("Export the provenance ledger as JSON or CSV, for a SIEM or an auditor")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--format <format>", "json or csv", "json")
+	.option("-o, --output <file>", "Write to a file instead of stdout")
+	.action(async (options: { dir: string; format?: string; output?: string }) => {
+		const { runAuditExport } = await import("./integrity-commands.js");
+		runAuditExport(options.dir, { ...options, json: program.opts().json });
+	});
 
 // ─── completion command ─────────────────────────────────────────────────────
 program

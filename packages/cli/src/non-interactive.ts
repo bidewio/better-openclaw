@@ -31,6 +31,7 @@ import {
 import { FileSink } from "@better-openclaw/core/logger/sinks/file-sink";
 import pc from "picocolors";
 import { planPorts, runsElsewhere } from "./ports.js";
+import { recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
 
 export interface NonInteractiveOptions {
@@ -327,6 +328,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 				outputFormat: options.outputFormat,
 				logger,
 			});
+			recordStack(projectDir, input, result, "generate");
 		}
 		return;
 	}
@@ -338,6 +340,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		outputFormat: options.outputFormat,
 		logger,
 	});
+	if (!options.dryRun) recordStack(projectDir, input, result, "generate");
 
 	// Summary
 	if (!options.dryRun) {

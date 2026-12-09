@@ -39,6 +39,7 @@ import {
 } from "@clack/prompts";
 import pc from "picocolors";
 import { planPorts } from "./ports.js";
+import { recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
 
 /**
@@ -784,6 +785,7 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 		outputFormat: String(outputFormat),
 		logger,
 	});
+	recordStack(String(projectDir), input, result, "generate");
 
 	s.stop("Stack generated successfully!");
 

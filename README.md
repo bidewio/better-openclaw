@@ -159,6 +159,24 @@ The same command and options produce the same `docker-compose.yml` on any machin
 - **Host ports.** For a local stack, ports already in use on the generating machine are moved to free ones by default, so the stack starts here. Pass `--reproducible` to keep every defined port; busy ones are reported instead. Stacks for `--deploy vps` or `sandbox` never look at local ports.
 - **Secrets.** `.env` gets fresh secrets for every stack, so no two deployments share credentials.
 
+### Lockfile, verification and audit trail
+
+Every stack you generate gets a `stack.lock.json` and a provenance ledger in `.boc/ledger.jsonl`.
+
+- **`stack.lock.json`** records the exact input, each service's image, and a hash of every generated file. Timestamps and secret values are left out, so the same input always gives the same `stackHash`. Secrets are never written to it.
+- **`.boc/ledger.jsonl`** gets one entry per `generate`, `add` or `remove`: who ran it, on which host, when, and the stack hash before and after. Each entry is an [in-toto](https://in-toto.io) statement and includes the hash of the one before it, so an edited or deleted entry is detected.
+
+```bash
+npx create-better-openclaw verify --dir my-stack            # regenerate from the lockfile, compare files on disk, check the ledger
+npx create-better-openclaw verify --dir my-stack --runtime  # also check running containers use the locked images
+npx create-better-openclaw history --dir my-stack           # list recorded changes
+npx create-better-openclaw audit export --dir my-stack --format csv -o audit.csv
+```
+
+`add` and `remove` now read the lockfile and keep the secrets already in `.env`, instead of regenerating them.
+
+**Support tiers.** Services used by a preset are *core*: the [Preset boot](.github/workflows/preset-boot.yml) workflow boots each preset nightly and runs `verify --runtime`. Every other service is *community*: image-pinned and schema-checked, not booted end to end. `services list` shows the tier.
+
 ## Service Catalog
 
 202 services across 37 categories, ready to compose. The table below is a selection;

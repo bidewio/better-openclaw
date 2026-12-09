@@ -84,8 +84,34 @@ function buildGatewayServices(
 	const framework = resolveFramework(options);
 	const fwOptions = toFrameworkComposeOptions(options);
 	const result = framework.buildGatewayService(resolved, fwOptions, dependsOn);
+	if (options.hardened) {
+		withMemoryLimit(result.gatewayService, "AGENT_GATEWAY_MEMORY_LIMIT", "4g");
+		if (result.cliService) withMemoryLimit(result.cliService, "AGENT_CLI_MEMORY_LIMIT", "1g");
+	}
 	return { ...result, framework };
 }
+
+/**
+ * Give an agent container a memory ceiling unless its framework set one, so a
+ * runaway agent cannot take the whole host down. Overridable from .env.
+ */
+function withMemoryLimit(svc: Record<string, unknown>, envKey: string, fallback: string): void {
+	const deploy = (svc.deploy ?? {}) as Record<string, unknown>;
+	const resources = (deploy.resources ?? {}) as Record<string, unknown>;
+	const limits = (resources.limits ?? {}) as Record<string, unknown>;
+	if (limits.memory || svc.mem_limit) return;
+	svc.deploy = {
+		...deploy,
+		resources: { ...resources, limits: { ...limits, memory: `\${${envKey}:-${fallback}}` } },
+	};
+}
+
+/** Categories whose ports carry data: published on the host's loopback only by default. */
+const DATA_PORT_CATEGORIES = new Set(["database", "vector-db", "search"]);
+/** App backends in those categories that browsers reach directly; their ports stay public. */
+const BROWSER_FACING_DATA_SERVICES = new Set(["convex", "supabase", "pocketbase", "searxng"]);
+/** Unauthenticated model APIs: anyone who reaches the port can run (and pull) models. */
+const LOOPBACK_SERVICES = new Set(["ollama", "local-ai"]);
 
 // ── Shared Companion Service Builder ────────────────────────────────────────
 
@@ -161,7 +187,18 @@ export function buildCompanionService(
 			// internal Docker networking), while these are host port mappings (e.g. 3150).
 			// Without this, GRAFANA_PORT=3000 from .env would override the default
 			// 3150 in ${GRAFANA_PORT:-3150}:3000, mapping host port 3000 instead.
-			return `\${${prefix}_EXTERNAL_PORT${suffix}:-${defaultPort}}:${p.container}`;
+			const mapping = `\${${prefix}_EXTERNAL_PORT${suffix}:-${defaultPort}}:${p.container}`;
+			// Databases, vector stores and search engines answer to anyone who reaches the
+			// port, and Docker's published ports bypass host firewalls such as ufw. Bind
+			// them to loopback unless <ID>_BIND_ADDRESS says otherwise.
+			if (
+				options.loopbackDataPorts !== false &&
+				((DATA_PORT_CATEGORIES.has(def.category) && !BROWSER_FACING_DATA_SERVICES.has(def.id)) ||
+					LOOPBACK_SERVICES.has(def.id))
+			) {
+				return `\${${prefix}_BIND_ADDRESS:-127.0.0.1}:${mapping}`;
+			}
+			return mapping;
 		});
 	}
 

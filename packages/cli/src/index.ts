@@ -74,6 +74,10 @@ const generateCmd = new Command("generate")
 		"LLM provider shortcut (anthropic, openai, ollama, google, etc.) — auto-configures AI provider",
 	)
 	.option("--no-hardened", "Disable security hardening (cap_drop, no-new-privileges)")
+	.option(
+		"--proxy-only-ports",
+		"With --proxy, publish only the proxy's ports; every service is reached through it",
+	)
 	.option("--force", "Overwrite existing project directory")
 	.option("--dry-run", "Show what would be generated without writing files")
 	.option("--open", "Open web UI stack builder in browser")
@@ -140,6 +144,7 @@ const generateCmd = new Command("generate")
 					image: options.image as string | undefined,
 					llm: options.llm as string | undefined,
 					hardened: options.hardened as boolean | undefined,
+					proxyOnlyPorts: options.proxyOnlyPorts as boolean | undefined,
 					deployTarget: options.deploy as string | undefined,
 					vpsProvider: options.vpsProvider as string | undefined,
 					sandboxProvider: options.sandboxProvider as string | undefined,

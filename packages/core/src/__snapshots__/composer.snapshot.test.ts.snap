@@ -139,7 +139,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
     environment:
       REDIS_PASSWORD: \${REDIS_PASSWORD}
     ports:
-      - \${REDIS_EXTERNAL_PORT:-6379}:6379
+      - \${REDIS_BIND_ADDRESS:-127.0.0.1}:\${REDIS_EXTERNAL_PORT:-6379}:6379
     volumes:
       - redis-data:/data
     healthcheck:
@@ -353,7 +353,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       POSTGRES_DB: openclaw
       N8N_DB_PASSWORD: \${N8N_DB_PASSWORD}
     ports:
-      - \${POSTGRESQL_EXTERNAL_PORT:-5432}:5432
+      - \${POSTGRESQL_BIND_ADDRESS:-127.0.0.1}:\${POSTGRESQL_EXTERNAL_PORT:-5432}:5432
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
@@ -373,7 +373,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
     environment:
       REDIS_PASSWORD: \${REDIS_PASSWORD}
     ports:
-      - \${REDIS_EXTERNAL_PORT:-6379}:6379
+      - \${REDIS_BIND_ADDRESS:-127.0.0.1}:\${REDIS_EXTERNAL_PORT:-6379}:6379
     volumes:
       - redis-data:/data
     healthcheck:
@@ -777,7 +777,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     environment:
       MEILI_MASTER_KEY: \${MEILI_MASTER_KEY}
     ports:
-      - \${MEILISEARCH_EXTERNAL_PORT:-7700}:7700
+      - \${MEILISEARCH_BIND_ADDRESS:-127.0.0.1}:\${MEILISEARCH_EXTERNAL_PORT:-7700}:7700
     volumes:
       - meilisearch-data:/meili_data
     healthcheck:
@@ -821,7 +821,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       POSTGRES_DB: openclaw
       N8N_DB_PASSWORD: \${N8N_DB_PASSWORD}
     ports:
-      - \${POSTGRESQL_EXTERNAL_PORT:-5432}:5432
+      - \${POSTGRESQL_BIND_ADDRESS:-127.0.0.1}:\${POSTGRESQL_EXTERNAL_PORT:-5432}:5432
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
@@ -841,7 +841,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     environment:
       QDRANT__SERVICE__GRPC_PORT: "6334"
     ports:
-      - \${QDRANT_EXTERNAL_PORT:-6333}:6333
+      - \${QDRANT_BIND_ADDRESS:-127.0.0.1}:\${QDRANT_EXTERNAL_PORT:-6333}:6333
     volumes:
       - qdrant-data:/qdrant/storage
     healthcheck:
@@ -860,7 +860,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     environment:
       REDIS_PASSWORD: \${REDIS_PASSWORD}
     ports:
-      - \${REDIS_EXTERNAL_PORT:-6379}:6379
+      - \${REDIS_BIND_ADDRESS:-127.0.0.1}:\${REDIS_EXTERNAL_PORT:-6379}:6379
     volumes:
       - redis-data:/data
     healthcheck:
@@ -1131,7 +1131,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
     environment:
       REDIS_PASSWORD: \${REDIS_PASSWORD}
     ports:
-      - \${REDIS_EXTERNAL_PORT:-6379}:6379
+      - \${REDIS_BIND_ADDRESS:-127.0.0.1}:\${REDIS_EXTERNAL_PORT:-6379}:6379
     volumes:
       - redis-data:/data
     healthcheck:
@@ -1331,7 +1331,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
     environment:
       QDRANT__SERVICE__GRPC_PORT: "6334"
     ports:
-      - \${QDRANT_EXTERNAL_PORT:-6333}:6333
+      - \${QDRANT_BIND_ADDRESS:-127.0.0.1}:\${QDRANT_EXTERNAL_PORT:-6333}:6333
     volumes:
       - qdrant-data:/qdrant/storage
     healthcheck:
@@ -1350,7 +1350,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
     environment:
       REDIS_PASSWORD: \${REDIS_PASSWORD}
     ports:
-      - \${REDIS_EXTERNAL_PORT:-6379}:6379
+      - \${REDIS_BIND_ADDRESS:-127.0.0.1}:\${REDIS_EXTERNAL_PORT:-6379}:6379
     volumes:
       - redis-data:/data
     healthcheck:

@@ -209,6 +209,8 @@ function buildAddonComposeOptions(projectName: string, input: AddonStackInput): 
 		openclawImage: "official",
 		hardened: false, // Clawexa default: no cap_drop/security_opt
 		openclawInstallMethod: "docker",
+		// Clawexa's compose output is a published contract: keep data ports as they were.
+		loopbackDataPorts: false,
 	};
 }
 

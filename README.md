@@ -159,6 +159,12 @@ The same command and options produce the same `docker-compose.yml` on any machin
 - **Host ports.** For a local stack, ports already in use on the generating machine are moved to free ones by default, so the stack starts here. Pass `--reproducible` to keep every defined port; busy ones are reported instead. Stacks for `--deploy vps` or `sandbox` never look at local ports.
 - **Secrets.** `.env` gets fresh secrets for every stack, so no two deployments share credentials.
 
+### Network exposure
+
+- Databases, vector stores, search engines and unauthenticated model APIs (Ollama, LocalAI) publish their ports on `127.0.0.1` only. Docker's published ports bypass host firewalls such as ufw, so these would otherwise be open to the internet on a VPS. Set `<SERVICE>_BIND_ADDRESS=0.0.0.0` in `.env` to open one up, or generate with `loopbackDataPorts: false`.
+- `--proxy-only-ports` (with `--proxy`) publishes only the reverse proxy's ports; every other service is reached through it.
+- When hardened, agent gateways get a memory limit (`AGENT_GATEWAY_MEMORY_LIMIT`, default `4g`).
+
 ### Lockfile, verification and audit trail
 
 Every stack you generate gets a `stack.lock.json` and a provenance ledger in `.boc/ledger.jsonl`.

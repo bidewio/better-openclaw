@@ -1,9 +1,10 @@
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import {
 	partitionBareMetal,
 	platformToNativePlatform,
 	resolvedWithOnlyServices,
 } from "./bare-metal-partition.js";
-import { composeMultiFile } from "./composer.js";
+import { composeMultiFile, YAML_OPTIONS } from "./composer.js";
 import { StackConfigError, ValidationError } from "./errors.js";
 import { getFrameworkById } from "./frameworks/index.js";
 import { generateBareMetalInstall } from "./generators/bare-metal-install.js";
@@ -27,7 +28,7 @@ import { generateScripts } from "./generators/scripts.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { generateStackManifest } from "./generators/stack-manifest.js";
 import { generateTraefikConfig } from "./generators/traefik.js";
-import { buildStackIR } from "./ir/build.js";
+import { buildStackIR, parseComposePort } from "./ir/build.js";
 import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
@@ -149,6 +150,7 @@ export function generate(
 		traefikLabels: traefikOutput?.serviceLabels,
 		openclawImage: input.openclawImage ?? "official",
 		hardened: input.hardened ?? true,
+		loopbackDataPorts: input.loopbackDataPorts,
 		openclawInstallMethod: input.openclawInstallMethod ?? "docker",
 	};
 	const composeResult = composeMultiFile(resolvedForCompose, composeOptions);
@@ -170,8 +172,9 @@ export function generate(
 	const files: GeneratedFiles = {};
 
 	// Docker Compose (multi-file output)
+	const proxyOnly = input.proxyOnlyPorts === true && input.proxy !== "none";
 	for (const [filename, content] of Object.entries(composeResult.files)) {
-		files[filename] = content;
+		files[filename] = proxyOnly ? keepOnlyProxyPorts(content) : content;
 	}
 
 	// Environment files (when bare-metal with native services, host vars use host.docker.internal)
@@ -292,7 +295,11 @@ export function generate(
 
 	// Caddy config
 	if (input.proxy === "caddy" && input.domain) {
-		files["caddy/Caddyfile"] = generateCaddyfile(resolved, input.domain);
+		files["caddy/Caddyfile"] = generateCaddyfile(
+			resolved,
+			input.domain,
+			gatewayUpstream(composeResult.files["docker-compose.yml"] ?? "", input.primaryFramework),
+		);
 	}
 
 	// Traefik config (labels are already injected via composeOptions.traefikLabels)
@@ -436,6 +443,36 @@ export function generate(
 			generatedAt: new Date().toISOString(),
 		},
 	};
+}
+
+/** Drop host port mappings from every service except the reverse proxy. */
+function keepOnlyProxyPorts(compose: string): string {
+	const doc = parseYaml(compose) as { services?: Record<string, { ports?: unknown }> } | null;
+	if (!doc?.services) return compose;
+	let changed = false;
+	for (const [name, svc] of Object.entries(doc.services)) {
+		if (name === "caddy" || name === "traefik" || !svc?.ports) continue;
+		delete svc.ports;
+		changed = true;
+	}
+	return changed ? stringifyYaml(doc, YAML_OPTIONS) : compose;
+}
+
+/**
+ * `host:port` of the agent gateway as compose names it (e.g. openclaw-gateway:18789),
+ * for the proxy's root route. Falls back to the OpenClaw default.
+ */
+function gatewayUpstream(compose: string, framework = "openclaw"): string {
+	const key = `${framework}-gateway`;
+	try {
+		const doc = parseYaml(compose) as { services?: Record<string, { ports?: unknown[] }> };
+		const first = doc?.services?.[key]?.ports?.[0];
+		const port = typeof first === "string" ? parseComposePort(first)?.container : undefined;
+		if (port) return `${key}:${port}`;
+	} catch {
+		// fall through
+	}
+	return `${key}:18789`;
 }
 
 /** Generated files a Linux server needs at runtime; drops docs, templates and Windows scripts. */

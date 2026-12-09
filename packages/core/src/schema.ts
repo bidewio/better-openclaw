@@ -381,6 +381,10 @@ export const GenerationInputSchema = z.object({
 	/** With deployTarget "sandbox": emit only this provider's launcher (default: all). */
 	sandboxProvider: SandboxProviderSchema.optional(),
 	hardened: z.boolean().default(true),
+	/** Publish database, vector-db and search ports on 127.0.0.1 only (default true). */
+	loopbackDataPorts: z.boolean().optional(),
+	/** With a proxy: publish only the proxy's ports; every other service is reached through it. */
+	proxyOnlyPorts: z.boolean().optional(),
 	notificationProviders: NotificationProviderSchema.array().default([]),
 });
 
@@ -451,6 +455,8 @@ export const ComposeOptionsSchema = z.object({
 	openclawImage: OpenclawImageVariantSchema.default("official"),
 	/** Whether to apply security hardening (cap_drop, no-new-privileges, etc.) */
 	hardened: z.boolean().default(true),
+	/** Publish database, vector-db and search ports on 127.0.0.1 only (default true). */
+	loopbackDataPorts: z.boolean().optional(),
 	/** How to install OpenClaw itself: docker (in container) or direct (host install). */
 	openclawInstallMethod: OpenclawInstallMethodSchema.default("docker"),
 });

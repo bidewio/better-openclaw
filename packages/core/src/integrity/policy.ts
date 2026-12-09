@@ -106,6 +106,7 @@ function tagOf(ref: string): string | undefined {
 
 interface ComposeService {
 	image?: string;
+	restart?: string;
 	ports?: (string | { published?: string | number })[];
 	privileged?: boolean;
 	volumes?: (string | { source?: string })[];
@@ -131,20 +132,28 @@ function composeServices(files: Record<string, string>): Map<string, ComposeServ
 	return out;
 }
 
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+/** Host ports reachable from outside the machine. Loopback-bound ports are not. */
 function publishedPorts(svc: ComposeService): number[] {
 	const ports: number[] = [];
 	for (const p of svc.ports ?? []) {
 		if (typeof p === "object") {
+			const host = (p as { host_ip?: string }).host_ip;
 			const n = Number(p.published);
-			if (Number.isFinite(n)) ports.push(n);
+			if (Number.isFinite(n) && !(host && LOOPBACK.has(host))) ports.push(n);
 			continue;
 		}
-		// "host:container", "ip:host:container", "${VAR:-8080}:80"
-		const parts = String(p).split(":");
+		// "host:container", "ip:host:container", "${VAR:-8080}:80", "${BIND:-127.0.0.1}:${PORT:-80}:80"
+		const expanded = String(p).replace(
+			/\$\{[^}:]+(?::-([^}]*))?\}/g,
+			(_m, d: string | undefined) => d ?? "",
+		);
+		const parts = expanded.split(":");
 		if (parts.length < 2) continue;
-		const host = parts[parts.length - 2] ?? "";
-		const m = /(\d+)\}?$/.exec(host);
-		if (m?.[1]) ports.push(Number(m[1]));
+		if (parts.length >= 3 && LOOPBACK.has(parts[0] ?? "")) continue;
+		const host = Number(parts[parts.length - 2]);
+		if (Number.isFinite(host) && host > 0) ports.push(host);
 	}
 	return ports;
 }
@@ -223,6 +232,7 @@ export function evaluatePolicy(
 			v.push(`service "${name}" mounts the Docker socket`);
 		if (
 			policy.runtime.requireResourceLimits &&
+			svc.restart !== "no" &&
 			!svc.mem_limit &&
 			!svc.deploy?.resources?.limits?.memory
 		)
@@ -248,11 +258,11 @@ services:
 images:
   denyFloatingTags: true
   requireDigest: false         # set true once every image is digest-pinned
-  allowSourceBuilds: false
+  allowSourceBuilds: true      # Mission Control, mandatory for OpenClaw, builds from source
   maxSeverity: HIGH            # \`scan\` fails on CRITICAL findings
 network:
   allowHostPorts: true
-  allowedHostPorts: [80, 443]
+  allowedHostPorts: [80, 443]  # generate with --proxy-only-ports so only the proxy publishes
   requireProxy: true
 runtime:
   requireHardened: true

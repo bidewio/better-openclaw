@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { generateOpenClawConfig } from "../generators/openclaw-json.js";
+import { getPacksWithEnv } from "../skills/registry.js";
 import type { DeploymentType, ResolverOutput } from "../types.js";
 import type {
 	AgentFrameworkDefinition,
@@ -128,6 +129,13 @@ export const openclawFramework: AgentFrameworkDefinition = {
 					}
 					gatewayVolumes.push(`${vol.name}:${vol.containerPath}`);
 				}
+			}
+		}
+
+		// Settings for outside services that selected skill packs call
+		for (const pack of getPacksWithEnv(resolved.skillPacks)) {
+			for (const env of pack.envVars ?? []) {
+				gatewayEnv[env.key] = `\${${env.key}:-}`;
 			}
 		}
 

@@ -30,6 +30,7 @@ import {
 } from "@better-openclaw/core";
 import { FileSink } from "@better-openclaw/core/logger/sinks/file-sink";
 import pc from "picocolors";
+import { adoptPolicy, enforcePolicy, PolicyViolationError, printViolations } from "./policy-cli.js";
 import { planPorts, runsElsewhere } from "./ports.js";
 import { recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
@@ -57,12 +58,16 @@ export interface NonInteractiveOptions {
 	image?: string;
 	llm?: string;
 	hardened?: boolean;
+	/** With a proxy, publish only the proxy's ports. */
+	proxyOnlyPorts?: boolean;
 	deployTarget?: string;
 	vpsProvider?: string;
 	sandboxProvider?: string;
 	openclawInstall?: string;
 	/** Keep every defined host port, even ones busy on this machine. */
 	reproducible?: boolean;
+	/** Policy file to enforce; defaults to BOC_POLICY or <project>/.boc/policy.yml. */
+	policy?: string;
 }
 
 /**
@@ -269,6 +274,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		openclawImage: imageVariant as "official" | "coolify" | "alpine",
 		openclawInstallMethod,
 		hardened: options.hardened ?? true,
+		proxyOnlyPorts: options.proxyOnlyPorts,
 		deployTarget: DeployTargetSchema.parse(options.deployTarget ?? "local"),
 		vpsProvider: options.vpsProvider ? VpsProviderSchema.parse(options.vpsProvider) : undefined,
 		sandboxProvider: options.sandboxProvider
@@ -309,6 +315,19 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 	// Generate
 	const result = generate(input, { logger });
 
+	// Organisation policy: checked before anything is written.
+	let policyOutcome: ReturnType<typeof enforcePolicy>;
+	try {
+		policyOutcome = enforcePolicy(projectDir, input, result, options.policy);
+	} catch (err) {
+		if (err instanceof PolicyViolationError) {
+			if (options.json) console.log(JSON.stringify({ error: err.message, policy: err.outcome }));
+			else printViolations(err.outcome, { blocked: true });
+			process.exit(1);
+		}
+		throw err;
+	}
+
 	// Fire-and-forget analytics tracking
 	const analyticsPayload = buildAnalyticsPayload(input, result.metadata, "cli", options.preset);
 	trackAnalytics(analyticsPayload);
@@ -328,7 +347,8 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 				outputFormat: options.outputFormat,
 				logger,
 			});
-			recordStack(projectDir, input, result, "generate");
+			adoptPolicy(projectDir, options.policy);
+			recordStack(projectDir, input, result, "generate", { policy: policyOutcome });
 		}
 		return;
 	}
@@ -340,7 +360,8 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		outputFormat: options.outputFormat,
 		logger,
 	});
-	if (!options.dryRun) recordStack(projectDir, input, result, "generate");
+	if (!options.dryRun)
+		recordStack(projectDir, input, result, "generate", { policy: policyOutcome });
 
 	// Summary
 	if (!options.dryRun) {

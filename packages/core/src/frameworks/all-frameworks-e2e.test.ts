@@ -690,8 +690,8 @@ describe("Hermes end-to-end (via all-frameworks)", () => {
 describe("Cross-framework validation", () => {
 	const allFw = getAllFrameworks();
 
-	it("all 9 frameworks are registered", () => {
-		expect(allFw.length).toBe(9);
+	it("all 15 frameworks are registered", () => {
+		expect(allFw.length).toBe(15);
 	});
 
 	it("all primary frameworks generate valid docker-compose", () => {

@@ -1,0 +1,72 @@
+import type { ServiceDefinition } from "../../types.js";
+
+export const omnaraPostgresDefinition: ServiceDefinition = {
+	id: "omnara-postgres",
+	name: "Omnara PostgreSQL",
+	description:
+		"PostgreSQL 18 for Omnara (Omnara requires 18 or newer; the shared postgresql service is 17).",
+	category: "database",
+	icon: "🐘",
+	image: "postgres",
+	imageTag: "18-alpine",
+	ports: [],
+	volumes: [
+		{
+			name: "omnara-postgres-data",
+			containerPath: "/var/lib/postgresql",
+			description: "Omnara database files",
+		},
+	],
+	environment: [
+		{
+			key: "POSTGRES_USER",
+			defaultValue: "omnara",
+			secret: false,
+			description: "Database user",
+			required: true,
+		},
+		{
+			key: "POSTGRES_DB",
+			defaultValue: "omnara",
+			secret: false,
+			description: "Database name",
+			required: true,
+		},
+		{
+			key: "POSTGRES_PASSWORD",
+			defaultValue: "${OMNARA_DB_PASSWORD}",
+			secret: false,
+			description: "Database password (from OMNARA_DB_PASSWORD)",
+			required: true,
+		},
+		{
+			key: "OMNARA_DB_PASSWORD",
+			defaultValue: "",
+			secret: true,
+			description: "Password for Omnara's database",
+			required: true,
+		},
+	],
+	command: "postgres -c max_connections=250",
+	healthcheck: {
+		test: "pg_isready -U omnara -d omnara",
+		interval: "10s",
+		timeout: "5s",
+		retries: 10,
+		startPeriod: "20s",
+	},
+	dependsOn: [],
+	restartPolicy: "unless-stopped",
+	networks: ["openclaw-network"],
+	skills: [],
+	openclawEnvVars: [],
+	docsUrl: "https://docs.omnara.com/self-hosting/deployment",
+	tags: ["omnara", "managed-agents"],
+	maturity: "experimental",
+	requires: [],
+	recommends: [],
+	conflictsWith: [],
+	minMemoryMB: 256,
+	gpuRequired: false,
+	capDropCompatible: false,
+};

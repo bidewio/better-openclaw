@@ -38,6 +38,7 @@ import {
 	text,
 } from "@clack/prompts";
 import pc from "picocolors";
+import { enforcePolicy, PolicyViolationError, printViolations } from "./policy-cli.js";
 import { planPorts } from "./ports.js";
 import { recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
@@ -781,11 +782,23 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 	const analyticsPayload = buildAnalyticsPayload(input, result.metadata, "cli", preset?.id);
 	trackAnalytics(analyticsPayload);
 
+	let policyOutcome: ReturnType<typeof enforcePolicy>;
+	try {
+		policyOutcome = enforcePolicy(String(projectDir), input, result);
+	} catch (err) {
+		if (err instanceof PolicyViolationError) {
+			s.stop("Policy check failed.");
+			printViolations(err.outcome, { blocked: true });
+			process.exit(1);
+		}
+		throw err;
+	}
+
 	await writeProject(String(projectDir), result.files, {
 		outputFormat: String(outputFormat),
 		logger,
 	});
-	recordStack(String(projectDir), input, result, "generate");
+	recordStack(String(projectDir), input, result, "generate", { policy: policyOutcome });
 
 	s.stop("Stack generated successfully!");
 

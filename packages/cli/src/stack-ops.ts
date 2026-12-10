@@ -9,6 +9,7 @@ import {
 	type StackAction,
 	type StackLockfile,
 } from "@better-openclaw/core";
+import { enforcePolicy, PolicyViolationError, printViolations } from "./policy-cli.js";
 import { preserveEnvValues, readLock, recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
 
@@ -72,8 +73,18 @@ export async function regenerate(
 	opts: { ref?: string; policy?: PolicyOutcome } = {},
 ): Promise<{ result: GenerationResult; lock: StackLockfile }> {
 	const result = generate(input);
+	let policy = opts.policy;
+	try {
+		policy = enforcePolicy(dir, input, result) ?? policy;
+	} catch (err) {
+		if (err instanceof PolicyViolationError) {
+			printViolations(err.outcome, { blocked: true });
+			process.exit(1);
+		}
+		throw err;
+	}
 	preserveEnvValues(dir, result.files);
 	await writeProject(dir, result.files, { force: true });
-	const { lock } = recordStack(dir, input, result, action, opts);
+	const { lock } = recordStack(dir, input, result, action, { ...opts, policy });
 	return { result, lock };
 }

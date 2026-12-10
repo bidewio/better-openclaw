@@ -56,10 +56,18 @@ function checkPortConflicts(resolved: ResolverOutput, errors: ResolverError[]): 
 	}
 }
 
+/** True when every service mounting this volume marks it shared. */
+function sharedEverywhere(resolved: ResolverOutput, name: string): boolean {
+	return resolved.services.every((s) =>
+		s.definition.volumes.every((v) => v.name !== name || v.shared === true),
+	);
+}
+
 function checkVolumeUniqueness(resolved: ResolverOutput, errors: ResolverError[]): void {
 	const volumeNames = new Map<string, string>();
 	for (const svc of resolved.services) {
 		for (const vol of svc.definition.volumes) {
+			if (vol.shared && sharedEverywhere(resolved, vol.name)) continue;
 			const existing = volumeNames.get(vol.name);
 			if (existing && existing !== svc.definition.id) {
 				errors.push({

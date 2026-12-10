@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { getFrameworkById } from "../frameworks/index.js";
 import type { AgentFrameworkId } from "../frameworks/types.js";
+import { getPacksWithEnv } from "../skills/registry.js";
 import type { ResolverOutput } from "../types.js";
 import { getDbRequirements } from "./postgres-init.js";
+import { dotenvValue, generateSecretValue } from "./secret-format.js";
 
 /**
  * Options for environment file generation.
@@ -21,6 +23,8 @@ export interface EnvGeneratorOptions {
 	openclawImage?: "official" | "coolify" | "alpine";
 	/** Primary agent framework (defaults to "openclaw"). */
 	primaryFramework?: AgentFrameworkId;
+	/** Agent frameworks running beside the primary; their variables are added too. */
+	companionFrameworks?: AgentFrameworkId[];
 	/** Deploy target (e.g. "nemoclaw" for NVIDIA hardened sandbox). */
 	deployTarget?: string;
 	/** Selected notification providers for task completion/error alerts. */
@@ -114,12 +118,17 @@ export function generateEnvFiles(
 	// ── Framework-Specific Base Variables ────────────────────────────────────
 
 	const framework = getFrameworkById(options.primaryFramework ?? "openclaw");
-	if (framework) {
-		const sectionName = framework.getEnvSectionName();
-		const fwEnvVars = framework.getBaseEnvVars({
+	const companions = (options.companionFrameworks ?? [])
+		.filter((id) => id !== framework?.id)
+		.map((id) => getFrameworkById(id))
+		.filter((fw): fw is NonNullable<typeof fw> => !!fw);
+	for (const fw of [framework, ...companions]) {
+		if (!fw) continue;
+		const sectionName = fw.getEnvSectionName();
+		const fwEnvVars = fw.getBaseEnvVars({
 			generateSecrets: options.generateSecrets,
 			domain: options.domain,
-			frameworkVersion: version,
+			frameworkVersion: fw === framework ? version : "latest",
 			frameworkImageVariant: options.openclawImage ?? "official",
 		});
 
@@ -490,7 +499,7 @@ export function generateEnvFiles(
 			if (seenKeys.has(envVar.key)) continue;
 			seenKeys.add(envVar.key);
 
-			const secretValue = options.generateSecrets ? randomBytes(24).toString("hex") : "";
+			const secretValue = options.generateSecrets ? generateSecretValue(envVar.generate) : "";
 
 			// For native services, host-like vars must point to host so gateway (in Docker) can reach them
 			const isHostVar = envVar.key.endsWith("_HOST");
@@ -529,6 +538,28 @@ export function generateEnvFiles(
 		}
 	}
 
+	// ── Outside services used by selected skill packs ──────────────────────
+	// The user fills these in (an account's URL and keys); nothing is generated.
+
+	for (const pack of getPacksWithEnv(resolved.skillPacks)) {
+		lines.push({
+			comment: `\n# ═══════════════════════════════════════════════════════════════════════════════\n# ${pack.icon ?? ""} ${pack.name}\n# ═══════════════════════════════════════════════════════════════════════════════`,
+			key: "",
+			exampleValue: "",
+			actualValue: "",
+		});
+		for (const envVar of pack.envVars ?? []) {
+			if (seenKeys.has(envVar.key)) continue;
+			seenKeys.add(envVar.key);
+			lines.push({
+				comment: formatComment(envVar.description, pack.name, envVar.required, envVar.secret),
+				key: envVar.key,
+				exampleValue: envVar.secret ? `your_${envVar.key.toLowerCase()}_here` : envVar.defaultValue,
+				actualValue: envVar.secret ? "" : envVar.defaultValue,
+			});
+		}
+	}
+
 	// ── Build output strings ────────────────────────────────────────────────
 
 	const header = [
@@ -550,7 +581,7 @@ export function generateEnvFiles(
 			env += `${line.comment}\n`;
 		} else {
 			envExample += `${line.comment}\n${line.key}=${line.exampleValue}\n\n`;
-			env += `${line.comment}\n${line.key}=${line.actualValue}\n\n`;
+			env += `${line.comment}\n${line.key}=${dotenvValue(line.actualValue)}\n\n`;
 		}
 	}
 

@@ -10,7 +10,12 @@ import type { ResolverOutput } from "../types.js";
  * @param domain - The main domain for routing (e.g. "example.com")
  * @returns The Caddyfile content as a string
  */
-export function generateCaddyfile(resolved: ResolverOutput, domain: string): string {
+export function generateCaddyfile(
+	resolved: ResolverOutput,
+	domain: string,
+	/** The agent gateway as compose names it. */
+	gatewayUpstream = "openclaw-gateway:18789",
+): string {
 	const sections: string[] = [];
 
 	// ── Global Options ──────────────────────────────────────────────────────
@@ -100,9 +105,9 @@ export function generateCaddyfile(resolved: ResolverOutput, domain: string): str
 
 	// ── Fallback / Root Domain ──────────────────────────────────────────────
 
-	sections.push(`# Root domain — serves the OpenClaw gateway
+	sections.push(`# Root domain — serves the agent gateway
 ${domain} {
-	reverse_proxy openclaw:18789 {
+	reverse_proxy ${gatewayUpstream} {
 		header_up Host {host}
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}

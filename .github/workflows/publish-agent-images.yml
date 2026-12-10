@@ -1,0 +1,67 @@
+name: Publish agent images
+
+# Builds images for agents that publish none (images/README.md) and pushes
+# them to ghcr.io/bidewio/<name>:<upstream version>. Pull requests build
+# without pushing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "images/**"
+      - ".github/workflows/publish-agent-images.yml"
+  pull_request:
+    paths:
+      - "images/**"
+      - ".github/workflows/publish-agent-images.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: pi-agent
+            context: images/pi
+            version: "1.9.0"
+            platforms: linux/amd64,linux/arm64
+          - name: the-harness
+            context: images/the-harness
+            version: "0.90.0"
+            platforms: linux/amd64,linux/arm64
+          - name: octopus
+            context: images/octopus
+            version: "0.1.1"
+            platforms: linux/amd64
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || matrix.platforms }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ghcr.io/bidewio/${{ matrix.name }}:${{ matrix.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/bidewio/better-openclaw
+      - name: Smoke test
+        if: github.event_name == 'pull_request'
+        run: |
+          docker buildx build --load -t smoke ${{ matrix.context }} >/dev/null
+          case "${{ matrix.name }}" in
+            pi-agent) docker run --rm smoke pi --version ;;
+            the-harness) docker run --rm smoke the-harness --version ;;
+            octopus) docker run --rm --entrypoint octopus smoke --version ;;
+          esac

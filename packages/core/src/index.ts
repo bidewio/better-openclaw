@@ -1,5 +1,5 @@
 // ─── Addon Stack (Clawexa) ──────────────────────────────────────────────────
-export { generateAddonStack, updateAddonStack } from "./addon-stack.js";
+export { generateAddonStack, isAddonAgent, updateAddonStack } from "./addon-stack.js";
 // ─── Core Engines ───────────────────────────────────────────────────────────
 export {
 	partitionBareMetal,

@@ -27,12 +27,18 @@ const EXPECTED_FRAMEWORK_IDS = [
 	"claude-code",
 	"codex",
 	"hermes",
+	"moltis",
+	"ironclaw",
+	"agent-zero",
+	"pi",
+	"the-harness",
+	"octopus",
 ];
 
 describe("framework registry", () => {
-	it("has all 9 frameworks registered", () => {
+	it("has all 15 frameworks registered", () => {
 		const all = getAllFrameworks();
-		expect(all.length).toBe(9);
+		expect(all.length).toBe(15);
 		const ids = all.map((fw) => fw.id);
 		for (const id of EXPECTED_FRAMEWORK_IDS) {
 			expect(ids).toContain(id);

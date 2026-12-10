@@ -11,7 +11,13 @@ export type AgentFrameworkId =
 	| "memu"
 	| "claude-code"
 	| "codex"
-	| "hermes";
+	| "hermes"
+	| "moltis"
+	| "ironclaw"
+	| "agent-zero"
+	| "pi"
+	| "the-harness"
+	| "octopus";
 
 // ─── Gateway Build Types ────────────────────────────────────────────────────
 

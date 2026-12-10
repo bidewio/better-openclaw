@@ -614,6 +614,25 @@ const skillPacks: SkillPack[] = [
 		tags: ["database", "sql", "mcp", "google"],
 	},
 	{
+		id: "cloud-sandboxes",
+		name: "Cloud Sandboxes (ComputeSDK)",
+		description:
+			"Run untrusted code in disposable cloud sandboxes through ComputeSDK's router (Modal, E2B, Daytona, Blaxel and more), instead of on your own server",
+		requiredServices: [],
+		skills: ["computesdk"],
+		icon: "☁️",
+		tags: ["sandbox", "code-execution", "computesdk", "cloud"],
+		envVars: [
+			{
+				key: "COMPUTE_API_KEY",
+				defaultValue: "",
+				secret: true,
+				description: "ComputeSDK API key (computesdk.com); billed pay-as-you-go by ComputeSDK",
+				required: true,
+			},
+		],
+	},
+	{
 		id: "business-messaging",
 		name: "Business Messaging (OpenBSP)",
 		description:

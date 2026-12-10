@@ -1702,6 +1702,20 @@
       "services": [
         "sculta"
       ]
+    },
+    {
+      "id": "openuse",
+      "path": "openuse/SKILL.md",
+      "emoji": "🖱️",
+      "services": [
+        "openuse"
+      ]
+    },
+    {
+      "id": "computesdk",
+      "path": "computesdk/SKILL.md",
+      "emoji": "☁️",
+      "services": []
     }
   ]
 }

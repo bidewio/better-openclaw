@@ -143,6 +143,7 @@ export { openhandsDefinition } from "./openhands.js";
 export { openpanelDefinition } from "./openpanel.js";
 export { opensandboxDefinition } from "./opensandbox.js";
 export { opensearchDefinition } from "./opensearch.js";
+export { openuseDefinition } from "./openuse.js";
 export { outlineDefinition } from "./outline.js";
 export { paperlessNgxDefinition } from "./paperless-ngx.js";
 export { pentagiDefinition } from "./pentagi.js";
@@ -361,6 +362,7 @@ import { openhandsDefinition } from "./openhands.js";
 import { openpanelDefinition } from "./openpanel.js";
 import { opensandboxDefinition } from "./opensandbox.js";
 import { opensearchDefinition } from "./opensearch.js";
+import { openuseDefinition } from "./openuse.js";
 import { outlineDefinition } from "./outline.js";
 import { paperlessNgxDefinition } from "./paperless-ngx.js";
 import { pentagiDefinition } from "./pentagi.js";
@@ -631,6 +633,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	burnlinkDefinition,
 	opensandboxDefinition,
 	aioSandboxDefinition,
+	openuseDefinition,
 	scultaDefinition,
 	mcpToolboxDefinition,
 	playwrightMcpDefinition,

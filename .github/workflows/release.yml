@@ -69,7 +69,7 @@ jobs:
       - uses: pnpm/action-setup@v6
         if: steps.check-version.outputs.exists == 'false'
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         if: steps.check-version.outputs.exists == 'false'
         with:
           node-version: 22

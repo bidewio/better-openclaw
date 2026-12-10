@@ -38,6 +38,10 @@ jobs:
             context: images/octopus
             version: "0.1.1"
             platforms: linux/amd64
+          - name: openuse-relay
+            context: images/openuse-relay
+            version: "0.1.0"
+            platforms: linux/amd64,linux/arm64
           - name: sculta-server
             context: images/sculta
             version: "0.4.6"
@@ -68,5 +72,6 @@ jobs:
             pi-agent) docker run --rm smoke pi --version ;;
             the-harness) docker run --rm smoke the-harness --version ;;
             octopus) docker run --rm --entrypoint octopus smoke --version ;;
+            openuse-relay) docker run --rm --entrypoint node smoke -e "require('/app/src/relay.js')" ;;
             sculta-server) docker run --rm --entrypoint sculta smoke --version ;;
           esac

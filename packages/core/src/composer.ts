@@ -352,11 +352,16 @@ export function buildCompanionService(
 		};
 	}
 	if (deploy) svc.deploy = deploy;
+	if (def.shmSize) svc.shm_size = def.shmSize;
+	if (def.securityOpt?.length) svc.security_opt = [...def.securityOpt];
 
 	// Security hardening (when enabled)
 	if (options.hardened) {
 		svc.cap_drop = ["ALL"];
-		svc.security_opt = ["no-new-privileges:true"];
+		svc.security_opt = [
+			...((svc.security_opt as string[] | undefined) ?? []),
+			"no-new-privileges:true",
+		];
 
 		// Services that need specific capabilities
 		const capAddMap: Record<string, string[]> = {

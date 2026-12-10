@@ -1,6 +1,7 @@
 export { adguardHomeDefinition } from "./adguard-home.js";
 export { agentBrowserDefinition } from "./agent-browser.js";
 export { agentrunDefinition } from "./agentrun.js";
+export { aioSandboxDefinition } from "./aio-sandbox.js";
 export { airflowDefinition } from "./airflow.js";
 export { anythingLlmDefinition } from "./anything-llm.js";
 export { appflowyDefinition } from "./appflowy.js";
@@ -213,6 +214,7 @@ import type { ServiceDefinition } from "../../types.js";
 import { adguardHomeDefinition } from "./adguard-home.js";
 import { agentBrowserDefinition } from "./agent-browser.js";
 import { agentrunDefinition } from "./agentrun.js";
+import { aioSandboxDefinition } from "./aio-sandbox.js";
 import { airflowDefinition } from "./airflow.js";
 import { anythingLlmDefinition } from "./anything-llm.js";
 import { appflowyDefinition } from "./appflowy.js";
@@ -618,6 +620,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	hindsightDefinition,
 	burnlinkDefinition,
 	opensandboxDefinition,
+	aioSandboxDefinition,
 	// ── AI-Native Browser ──────────────────────────────────────────────────
 	agentBrowserDefinition,
 	// ── Stack Management ────────────────────────────────────────────────────

@@ -287,6 +287,10 @@ export const ServiceDefinitionSchema = z.object({
 	networks: z.array(z.string()).default(["openclaw-network"]),
 	labels: z.record(z.string(), z.string()).optional(),
 	deploy: DeploySchema.optional(),
+	/** Extra `security_opt` entries the service cannot run without (e.g. "seccomp:unconfined"). */
+	securityOpt: z.array(z.string()).optional(),
+	/** `shm_size` for services running Chromium (e.g. "2gb"). */
+	shmSize: z.string().optional(),
 
 	// Framework Integration (gatewayEnvVars/gatewayVolumeMounts are framework-agnostic aliases)
 	skills: z.array(SkillBindingSchema).default([]),

@@ -93,10 +93,11 @@ export function recordStack(
 			return undefined;
 		}
 	})();
+	// Read the ledger first: if it is unreadable, fail before touching the lockfile.
+	const entries = readLedgerEntries(dir);
 	const lock = opts.lock ?? buildLockfile(input, result);
 	writeFileSync(join(dir, LOCKFILE_NAME), serializeLockfile(lock));
 
-	const entries = readLedgerEntries(dir);
 	const statement = buildProvenanceStatement({
 		action,
 		lock,
@@ -122,6 +123,9 @@ export function recordStack(
 	return { lock, entry };
 }
 
+/** Values the generator owns: always take the new ones (they track the stack's compose files). */
+const GENERATOR_OWNED_ENV = new Set(["COMPOSE_FILE", "COMPOSE_PROFILES"]);
+
 /**
  * Keep the values already in the project's .env for every key the new .env
  * also has, so regenerating a stack (add, remove, rollback) never rotates
@@ -131,15 +135,35 @@ export function preserveEnvValues(dir: string, files: Record<string, string>): v
 	const envPath = join(dir, ".env");
 	if (!existsSync(envPath) || files[".env"] === undefined) return;
 	const existing = new Map<string, string>();
-	for (const line of readFileSync(envPath, "utf8").split("\n")) {
+	for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
 		const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
 		if (m?.[1] !== undefined) existing.set(m[1], m[2] ?? "");
 	}
+	const kept = (key: string | undefined) =>
+		key !== undefined && existing.has(key) && !GENERATOR_OWNED_ENV.has(key);
+	// Fresh values replaced by kept ones, so bundles that embed the .env can follow.
+	const swapped = new Map<string, string>();
 	files[".env"] = files[".env"]
 		.split("\n")
 		.map((line) => {
-			const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(line);
-			return m?.[1] && existing.has(m[1]) ? `${m[1]}=${existing.get(m[1])}` : line;
+			const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
+			if (!m?.[1] || !kept(m[1])) return line;
+			if (m[2] !== existing.get(m[1]))
+				swapped.set(`${m[1]}=${m[2]}`, `${m[1]}=${existing.get(m[1])}`);
+			return `${m[1]}=${existing.get(m[1])}`;
 		})
 		.join("\n");
+	if (swapped.size === 0) return;
+	// Deployment bundles (cloud-init.yml) embed the .env generated with them, indented.
+	for (const [path, content] of Object.entries(files)) {
+		if (path === ".env" || !content.includes("=")) continue;
+		files[path] = content
+			.split("\n")
+			.map((line) => {
+				const m = /^(\s*)(\S.*)$/.exec(line);
+				const to = m?.[2] !== undefined ? swapped.get(m[2]) : undefined;
+				return to === undefined ? line : `${m?.[1] ?? ""}${to}`;
+			})
+			.join("\n");
+	}
 }

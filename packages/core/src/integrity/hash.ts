@@ -20,9 +20,23 @@ function sortKeys(value: unknown): unknown {
 		const out: Record<string, unknown> = {};
 		for (const key of Object.keys(value as Record<string, unknown>).sort()) {
 			const v = (value as Record<string, unknown>)[key];
-			if (v !== undefined) out[key] = sortKeys(v);
+			if (v !== undefined) setOwn(out, key, sortKeys(v));
 		}
 		return out;
 	}
 	return value;
+}
+
+/**
+ * Set a member as an own property. Plain assignment of "__proto__" would call
+ * the prototype setter and drop the member, so an added "__proto__" in hashed
+ * data would leave the hash unchanged.
+ */
+export function setOwn(target: Record<string, unknown>, key: string, value: unknown): void {
+	Object.defineProperty(target, key, {
+		value,
+		enumerable: true,
+		writable: true,
+		configurable: true,
+	});
 }

@@ -18,7 +18,14 @@ import pc from "picocolors";
 export async function writeProject(
 	projectDir: string,
 	files: Record<string, string>,
-	options?: { dryRun?: boolean; outputFormat?: string; force?: boolean; logger?: OperationsLogger },
+	options?: {
+		dryRun?: boolean;
+		outputFormat?: string;
+		force?: boolean;
+		logger?: OperationsLogger;
+		/** Runs after the files are written and before any archive, so its files go in the archive. */
+		afterWrite?: () => void;
+	},
 ): Promise<void> {
 	const sortedPaths = Object.keys(files).sort();
 
@@ -90,6 +97,8 @@ export async function writeProject(
 		outcome: "success",
 		filesAffected: { created: sortedPaths },
 	});
+
+	options?.afterWrite?.();
 
 	// Create archive if requested
 	const fmt = options?.outputFormat;

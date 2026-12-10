@@ -16,7 +16,7 @@ export function registerGenerateStack(server: McpServer, logger?: OperationsLogg
 		{
 			title: "Generate Stack",
 			description:
-				"Generate a complete, tested Docker Compose stack instead of writing compose files by hand. Returns every file (docker-compose.yml, .env with generated secrets, proxy and monitoring config, scripts, stack.lock.json) as a JSON map of { filename: content }. Images are pinned and containers hardened; the same input always gives the same stack, which stack.lock.json records (no secret values). Write all files to disk as returned, then run `docker compose up -d`. Use verify-stack to check a lockfile later.",
+				'Generate a complete, tested Docker Compose stack instead of writing compose files by hand. Returns every file (docker-compose.yml, .env with generated secrets, proxy and monitoring config, scripts, stack.lock.json) as a JSON map of { filename: content }. Service images use fixed version tags (the agent gateway follows the requested openclawVersion, "latest" by default) and containers can be hardened; the same input always gives the same stack, which stack.lock.json records (no secret values). Write all files to disk as returned, then run `docker compose up -d`. Use verify-stack to check a lockfile later.',
 			inputSchema: {
 				projectName: z
 					.string()

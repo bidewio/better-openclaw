@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { canonicalJson, sha256 } from "./hash.js";
 import type { StackLockfile } from "./lockfile.js";
 
@@ -48,6 +49,43 @@ export interface LedgerEntry {
 	/** Detached signatures or anchors added later; not covered by `hash`. */
 	attachments?: { kind: string; ref: string }[];
 }
+
+const HEX64 = /^[0-9a-f]{64}$/;
+
+/**
+ * Shape check for a parsed ledger line. Used only to validate: the hash is taken
+ * over the line as written, so unknown members are kept (passthrough).
+ */
+export const LedgerEntrySchema = z
+	.object({
+		seq: z.number().int().nonnegative(),
+		prev: z.string().regex(HEX64),
+		hash: z.string().regex(HEX64),
+		statement: z
+			.object({
+				_type: z.literal(IN_TOTO_STATEMENT_TYPE),
+				subject: z.array(
+					z
+						.object({ name: z.string(), digest: z.object({ sha256: z.string() }).passthrough() })
+						.passthrough(),
+				),
+				predicateType: z.literal(PROVENANCE_PREDICATE_TYPE),
+				predicate: z
+					.object({
+						action: z.string(),
+						stackHash: z.string(),
+						coreVersion: z.string(),
+						registryHash: z.string(),
+						services: z.array(z.string()),
+						actor: z.string(),
+						host: z.string(),
+						timestamp: z.string(),
+					})
+					.passthrough(),
+			})
+			.passthrough(),
+	})
+	.passthrough();
 
 export function buildProvenanceStatement(opts: {
 	action: StackAction;
@@ -111,7 +149,13 @@ export function verifyLedger(entries: LedgerEntry[]): LedgerVerification {
 	let prev = GENESIS;
 	for (let i = 0; i < entries.length; i++) {
 		const e = entries[i];
-		if (!e) break;
+		if (!LedgerEntrySchema.safeParse(e).success || !e)
+			return {
+				ok: false,
+				entries: entries.length,
+				brokenAt: i,
+				reason: "entry is not a valid ledger entry",
+			};
 		if (e.seq !== i)
 			return { ok: false, entries: entries.length, brokenAt: i, reason: "sequence gap" };
 		if (e.prev !== prev)

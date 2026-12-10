@@ -169,7 +169,7 @@ export function evaluatePolicy(
 	input: GenerationInput = lock.input,
 ): PolicyOutcome {
 	const v: string[] = [];
-	const ids = lock.services.map((s) => s.id);
+	const ids = lock.services.filter((s) => s.source !== "generator").map((s) => s.id);
 
 	// Services
 	if (policy.services.allow) {
@@ -183,7 +183,8 @@ export function evaluatePolicy(
 	}
 
 	// Images
-	for (const s of lock.services) {
+	// Generator-added containers (agent gateways) follow the chosen framework version.
+	for (const s of lock.services.filter((x) => x.source !== "generator")) {
 		if (s.image.startsWith("build:")) {
 			if (!policy.images.allowSourceBuilds)
 				v.push(`service "${s.id}" is built from source, which the policy does not allow`);

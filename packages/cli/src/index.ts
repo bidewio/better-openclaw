@@ -553,7 +553,7 @@ program
 	.argument("<service-id>", "The service ID to remove")
 	.option("--dir <path>", "Project directory (default: current directory)", ".")
 	.action(async (serviceId: string, options: { dir: string }) => {
-		const { getServiceById } = await import("@better-openclaw/core");
+		const { getServiceById, resolve } = await import("@better-openclaw/core");
 		const { currentStack, regenerate } = await import("./stack-ops.js");
 		const parentJson = program.opts() as { json?: boolean };
 
@@ -579,11 +579,32 @@ program
 			process.exit(1);
 		}
 
-		if (!parentJson.json) console.log(pc.cyan(`Removing ${serviceId} from stack...`));
 		const input = {
 			...stack.input,
 			services: stack.input.services.filter((id) => id !== serviceId),
 		};
+		// Other settings (proxy, monitoring, skill packs, other services) may still pull it in.
+		const after = resolve({
+			services: input.services,
+			skillPacks: input.skillPacks,
+			aiProviders: input.aiProviders,
+			primaryFramework: input.primaryFramework,
+			proxy: input.proxy,
+			gpu: input.gpu,
+			monitoring: input.monitoring,
+		});
+		const still = after.services.find((s) => s.definition.id === serviceId);
+		if (still) {
+			const why =
+				after.addedDependencies.find((d) => d.service === serviceId)?.reason ??
+				`added by ${still.addedBy}`;
+			const reason = `Cannot remove "${serviceId}": the stack still needs it (${why}). Change that setting first.`;
+			if (parentJson.json) console.log(JSON.stringify({ error: reason }));
+			else console.error(pc.red(reason));
+			process.exit(1);
+		}
+
+		if (!parentJson.json) console.log(pc.cyan(`Removing ${serviceId} from stack...`));
 		const { result, lock } = await regenerate(options.dir, input, "remove", { ref: serviceId });
 
 		if (parentJson.json) {

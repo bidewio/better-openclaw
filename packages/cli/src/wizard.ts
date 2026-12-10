@@ -797,8 +797,9 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 	await writeProject(String(projectDir), result.files, {
 		outputFormat: String(outputFormat),
 		logger,
+		afterWrite: () =>
+			recordStack(String(projectDir), input, result, "generate", { policy: policyOutcome }),
 	});
-	recordStack(String(projectDir), input, result, "generate", { policy: policyOutcome });
 
 	s.stop("Stack generated successfully!");
 

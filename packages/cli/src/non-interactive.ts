@@ -346,9 +346,11 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 				force: options.force,
 				outputFormat: options.outputFormat,
 				logger,
+				afterWrite: () => {
+					adoptPolicy(projectDir, options.policy);
+					recordStack(projectDir, input, result, "generate", { policy: policyOutcome });
+				},
 			});
-			adoptPolicy(projectDir, options.policy);
-			recordStack(projectDir, input, result, "generate", { policy: policyOutcome });
 		}
 		return;
 	}
@@ -359,9 +361,8 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		force: options.force,
 		outputFormat: options.outputFormat,
 		logger,
+		afterWrite: () => recordStack(projectDir, input, result, "generate", { policy: policyOutcome }),
 	});
-	if (!options.dryRun)
-		recordStack(projectDir, input, result, "generate", { policy: policyOutcome });
 
 	// Summary
 	if (!options.dryRun) {

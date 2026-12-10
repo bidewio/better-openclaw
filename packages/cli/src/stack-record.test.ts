@@ -56,3 +56,43 @@ describe("preserveEnvValues", () => {
 		expect(readFileSync(join(dir, ".env"), "utf8")).toContain("keepme");
 	});
 });
+
+describe("preserveEnvValues review fixes", () => {
+	it("reads CRLF files, refreshes COMPOSE_FILE and updates embedded bundles", () => {
+		const dir = mkdtempSync(join(tmpdir(), "boc-env2-"));
+		writeFileSync(
+			join(dir, ".env"),
+			"POSTGRES_PASSWORD=keepme\r\nCOMPOSE_FILE=docker-compose.yml\r\n",
+		);
+		const env = "POSTGRES_PASSWORD=fresh\nCOMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml\n";
+		const files = {
+			".env": env,
+			"cloud-init.yml":
+				"      POSTGRES_PASSWORD=fresh\n      COMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml\n",
+		};
+		preserveEnvValues(dir, files);
+		expect(files[".env"]).toBe(
+			"POSTGRES_PASSWORD=keepme\nCOMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml\n",
+		);
+		expect(files["cloud-init.yml"]).toContain("      POSTGRES_PASSWORD=keepme\n");
+		expect(files["cloud-init.yml"]).toContain(
+			"COMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml",
+		);
+	});
+
+	it("leaves the lockfile alone when the ledger is unreadable", () => {
+		const dir = mkdtempSync(join(tmpdir(), "boc-rec2-"));
+		const i = input();
+		const first = recordStack(dir, i, generate(i), "generate");
+		writeFileSync(join(dir, ".boc/ledger.jsonl"), "{not json\n");
+		expect(() =>
+			recordStack(
+				dir,
+				{ ...i, projectName: "other" },
+				generate({ ...i, projectName: "other" }),
+				"update",
+			),
+		).toThrow();
+		expect(readLock(dir)?.stackHash).toBe(first.lock.stackHash);
+	});
+});

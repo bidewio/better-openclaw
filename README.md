@@ -2,7 +2,7 @@
   <h1 align="center">better-openclaw</h1>
   <p align="center">
     <strong>Build your AI agent superstack in seconds.</strong><br/>
-    210 services. 15 agent frameworks. 45 skill packs. 25 presets. One command.
+    212 services. 15 agent frameworks. 48 skill packs. 25 presets. One command.
   </p>
 </p>
 
@@ -209,7 +209,7 @@ A config-only rollback is refused when a service that stores data would run a di
 
 ## Service Catalog
 
-210 services across 37 categories, ready to compose. The table below is a selection;
+212 services across 37 categories, ready to compose. The table below is a selection;
 run `npx create-better-openclaw services list` for the full catalog:
 
 | Category | Services |

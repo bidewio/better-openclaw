@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { getFrameworkById } from "../frameworks/index.js";
 import type { AgentFrameworkId } from "../frameworks/types.js";
+import { getPacksWithEnv } from "../skills/registry.js";
 import type { ResolverOutput } from "../types.js";
 import { getDbRequirements } from "./postgres-init.js";
 import { dotenvValue, generateSecretValue } from "./secret-format.js";
@@ -533,6 +534,28 @@ export function generateEnvFiles(
 				key: envVar.key,
 				exampleValue,
 				actualValue,
+			});
+		}
+	}
+
+	// ── Outside services used by selected skill packs ──────────────────────
+	// The user fills these in (an account's URL and keys); nothing is generated.
+
+	for (const pack of getPacksWithEnv(resolved.skillPacks)) {
+		lines.push({
+			comment: `\n# ═══════════════════════════════════════════════════════════════════════════════\n# ${pack.icon ?? ""} ${pack.name}\n# ═══════════════════════════════════════════════════════════════════════════════`,
+			key: "",
+			exampleValue: "",
+			actualValue: "",
+		});
+		for (const envVar of pack.envVars ?? []) {
+			if (seenKeys.has(envVar.key)) continue;
+			seenKeys.add(envVar.key);
+			lines.push({
+				comment: formatComment(envVar.description, pack.name, envVar.required, envVar.secret),
+				key: envVar.key,
+				exampleValue: envVar.secret ? `your_${envVar.key.toLowerCase()}_here` : envVar.defaultValue,
+				actualValue: envVar.secret ? "" : envVar.defaultValue,
 			});
 		}
 	}

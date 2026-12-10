@@ -12,7 +12,7 @@ export const aioSandboxDefinition: ServiceDefinition = {
 	imageTag: "1.11.0",
 	ports: [
 		{
-			host: 8090,
+			host: 8095,
 			container: 8080,
 			description: "API, MCP (/mcp), VNC (/vnc), VS Code (/code-server) and docs (/v1/docs)",
 			exposed: true,

@@ -347,6 +347,11 @@ export const SkillPackSchema = z.object({
 	skills: z.array(z.string()),
 	icon: z.string().optional(),
 	tags: z.array(z.string()).default([]),
+	/**
+	 * Settings for an outside service the pack's skills call (an API, not a container).
+	 * They go into `.env` and the agent's environment when the pack is selected.
+	 */
+	envVars: z.array(EnvVariableSchema).optional(),
 });
 
 // ─── Preset ─────────────────────────────────────────────────────────────────
@@ -447,6 +452,8 @@ export const ResolverOutputSchema = z.object({
 	aiProviders: z.array(AiProviderSchema).default([]),
 	gsdRuntimes: z.array(GsdRuntimeSchema).default([]),
 	primaryFramework: AgentFrameworkSchema.optional(),
+	/** Selected skill packs that exist (set only when there are some). */
+	skillPacks: z.array(z.string()).optional(),
 });
 
 // ─── Compose Options ────────────────────────────────────────────────────────

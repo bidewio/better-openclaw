@@ -77,6 +77,7 @@ export { influxdbDefinition } from "./influxdb.js";
 export { invokeAiDefinition } from "./invoke-ai.js";
 export { ixartzSaasDefinition } from "./ixartz-saas.js";
 export { jaegerDefinition } from "./jaeger.js";
+export { jeanDefinition } from "./jean.js";
 export { jellyfinDefinition } from "./jellyfin.js";
 export { jenkinsDefinition } from "./jenkins.js";
 export { jitsiMeetDefinition } from "./jitsi-meet.js";
@@ -191,6 +192,7 @@ export { temporalDefinition } from "./temporal.js";
 export { textGenWebuiDefinition } from "./text-gen-webui.js";
 export { timescaledbDefinition } from "./timescaledb.js";
 export { traefikDefinition } from "./traefik.js";
+export { trailbaseDefinition } from "./trailbase.js";
 export { twentyDefinition } from "./twenty.js";
 export { twentyWorkerDefinition } from "./twenty-worker.js";
 export { umamiDefinition } from "./umami.js";
@@ -290,6 +292,7 @@ import { influxdbDefinition } from "./influxdb.js";
 import { invokeAiDefinition } from "./invoke-ai.js";
 import { ixartzSaasDefinition } from "./ixartz-saas.js";
 import { jaegerDefinition } from "./jaeger.js";
+import { jeanDefinition } from "./jean.js";
 import { jellyfinDefinition } from "./jellyfin.js";
 import { jenkinsDefinition } from "./jenkins.js";
 import { jitsiMeetDefinition } from "./jitsi-meet.js";
@@ -404,6 +407,7 @@ import { temporalDefinition } from "./temporal.js";
 import { textGenWebuiDefinition } from "./text-gen-webui.js";
 import { timescaledbDefinition } from "./timescaledb.js";
 import { traefikDefinition } from "./traefik.js";
+import { trailbaseDefinition } from "./trailbase.js";
 import { twentyDefinition } from "./twenty.js";
 import { twentyWorkerDefinition } from "./twenty-worker.js";
 import { umamiDefinition } from "./umami.js";
@@ -621,6 +625,8 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	burnlinkDefinition,
 	opensandboxDefinition,
 	aioSandboxDefinition,
+	jeanDefinition,
+	trailbaseDefinition,
 	// ── AI-Native Browser ──────────────────────────────────────────────────
 	agentBrowserDefinition,
 	// ── Stack Management ────────────────────────────────────────────────────

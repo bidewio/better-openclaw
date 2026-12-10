@@ -1672,6 +1672,12 @@
       "services": [
         "saleor"
       ]
+    },
+    {
+      "id": "openbsp-messaging",
+      "path": "openbsp-messaging/SKILL.md",
+      "emoji": "💬",
+      "services": []
     }
   ]
 }

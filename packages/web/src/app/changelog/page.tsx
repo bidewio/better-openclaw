@@ -22,6 +22,63 @@ interface Release {
 
 const RELEASES: Release[] = [
 	{
+		version: "v1.6.0",
+		date: "December 2026",
+		title: "Verifiable Stacks and Autonomous Agents",
+		changes: [
+			{
+				type: "feature",
+				description:
+					"Every stack gets a stack.lock.json that pins its input, its images and a hash of every generated file. A hash-chained provenance ledger records each change, and verify, history and audit export read it back. Ships in @better-openclaw/core and create-better-openclaw 1.1.0.",
+			},
+			{
+				type: "feature",
+				description:
+					"Organisation policy (policy init / policy check / --policy) blocks a stack before it is written: unpinned or untrusted images, source builds, open host ports, privileged containers, the Docker socket and more.",
+			},
+			{
+				type: "feature",
+				description:
+					"Trivy scanning with SBOMs, HashiCorp Vault for secrets, cosign signing, and anchoring through OpenTimestamps or Solana.",
+			},
+			{
+				type: "feature",
+				description:
+					"Rollback to an earlier revision (with or without a volume snapshot), fork a stack with fresh secrets, and snapshot or restore named volumes.",
+			},
+			{
+				type: "feature",
+				description:
+					"Six autonomous agents join the frameworks: Moltis, IronClaw, Agent Zero, Pi with bettermemory, The Harness and Octopus. That makes 15 in total.",
+			},
+			{
+				type: "feature",
+				description:
+					"New services: the openuse relay (agents use shared Macs over MCP), AIO Sandbox, Playwright MCP, Google MCP Toolbox for Databases, Sculta for headless 3D, Omnara, TrailBase, Jean and AgentRun. The catalog now has 216 services.",
+			},
+			{
+				type: "feature",
+				description:
+					"New skill packs: Cloud Sandboxes (ComputeSDK), Business Messaging (OpenBSP), 3D Modeling and Database Agent, plus installable Impeccable, Google Workspace and Google Agent Skills packs. There are now 51 packs.",
+			},
+			{
+				type: "improvement",
+				description:
+					"Databases, vector stores and search engines bind to 127.0.0.1 by default, and --proxy-only-ports publishes only the reverse proxy. Hardened stacks put memory limits and no-new-privileges on the agent gateway.",
+			},
+			{
+				type: "improvement",
+				description:
+					"Every published image is pinned to a tag that exists. Native bare-metal PostgreSQL and Qdrant join Redis.",
+			},
+			{
+				type: "fix",
+				description:
+					"Cloud-init now ships the whole stack, Caddy's root route points at the real gateway, and Mission Control no longer allows unauthenticated access.",
+			},
+		],
+	},
+	{
 		version: "v1.5.0",
 		date: "March 2026",
 		title: "Bridge Sidecar",

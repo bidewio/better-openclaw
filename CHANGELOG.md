@@ -1,0 +1,60 @@
+# Changelog
+
+Release notes for `@better-openclaw/core` and `create-better-openclaw`, which are
+published together with the same version. The web changelog
+(better-openclaw.dev/changelog) tells the same story for people using the site.
+
+## 1.1.0 (2026-12-10)
+
+### Verifiable, governed stacks
+- `stack.lock.json` pins the input, image refs and a hash of every generated file
+  (timestamps and secret values excluded); every preset hashes identically across runs.
+- Provenance ledger: in-toto statements in a hash-chained ledger, with `history`,
+  `audit export` (CSV) and `verify` (regenerate, disk drift, ledger, `--runtime` image check).
+- Organisation policy (`policy init` / `policy check`, `--policy`): services, registries,
+  digests, moving tags, source builds, host ports, proxy, hardening, memory limits,
+  privileged containers, Docker socket, analytics. Enforced before anything is written.
+- `scan` with Trivy (severity gate, CycloneDX SBOMs), `secrets push/pull` to HashiCorp
+  Vault KV v2, `sign` / `sign verify` with cosign, `anchor` through OpenTimestamps or a
+  Solana memo transaction.
+- Revisions per ledger entry, `rollback` (config, or with a volume snapshot; refuses
+  data-unsafe image changes), `fork` with fresh secrets, `snapshot create/list`, `restore`.
+- Databases, vector stores, search engines and local model servers bind to 127.0.0.1 by
+  default; `--proxy-only-ports` publishes only the reverse proxy; hardened gateways get
+  memory limits and `no-new-privileges`.
+- Every published image is pinned; `--reproducible` in the CLI.
+
+### Agents
+- Six autonomous agents as frameworks: Moltis, IronClaw, Agent Zero, Pi (with
+  bettermemory), The Harness and Octopus (15 frameworks in total).
+- Companion frameworks now get their env vars, network and volumes.
+
+### Services (216 in total)
+- New: openuse relay (agents use shared Macs over MCP), AIO Sandbox, Playwright MCP,
+  Google MCP Toolbox for Databases, Sculta (headless 3D), Omnara, TrailBase, Jean, AgentRun.
+- Native bare-metal PostgreSQL and Qdrant; native Redis fixed.
+- Sandbox provider registry (Tensorlake, Northflank and more), target-neutral Stack IR
+  and VPS provisioning.
+- Services that pointed at images that don't exist were replaced or removed.
+
+### Skills (51 packs)
+- New packs: Cloud Sandboxes (ComputeSDK), Business Messaging (OpenBSP), 3D Modeling,
+  Database Agent, plus domain presets for regulated teams and agencies.
+- Installable external packs: Impeccable, Google Workspace (gws) and Google Agent Skills.
+- Skill packs can carry settings for an outside service (`envVars`); a selected pack's
+  service-less skills are now installed.
+
+### clawexa
+- `generateAddonStack()` accepts the autonomous agents, and `updateAddonStack()` keeps them.
+- `addonStackHash()` for drift detection; `imagesToPull` and `additionalFiles` on updates.
+- Secrets can declare their format (hex, base64, base64url, length, template).
+  Existing definitions keep generating the same values as before.
+- No breaking changes to the addon contract.
+
+### Fixes
+- Cloud-init ships the whole stack, not only compose and `.env`.
+- The Caddy root route pointed at a host no stack defines; it now targets the
+  framework's gateway.
+- Mission Control: unauthenticated access closed, tenancy fixed, gateway device key
+  non-extractable.
+- CoPaw, Nanobot and MemU health checks run through a shell.

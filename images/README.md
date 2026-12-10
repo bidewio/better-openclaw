@@ -9,6 +9,7 @@ tags, so cloud-init never builds anything.
 |---|---|---|
 | `pi-agent` | [earendil-works/pi](https://github.com/earendil-works/pi) + [bettermemory](https://github.com/better-memory/bettermemory) Pi extension | 1.9.0 |
 | `the-harness` | [EvolvingLMMs-Lab/the-harness](https://github.com/EvolvingLMMs-Lab/the-harness) | 0.90.0 |
+| `sculta-server` | [wrong-nebula/sculta](https://github.com/wrong-nebula/sculta) HTTP server (GPL-3.0) | 0.4.6 |
 | `octopus` | [miuuyy/Octopus-SI-OS](https://github.com/miuuyy/Octopus-SI-OS) headless Linux runtime (amd64 only) | 0.1.1 |
 
 To move a version: change the `ARG` default in the Dockerfile, the matching

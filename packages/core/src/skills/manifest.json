@@ -1678,6 +1678,30 @@
       "path": "openbsp-messaging/SKILL.md",
       "emoji": "💬",
       "services": []
+    },
+    {
+      "id": "playwright-mcp",
+      "path": "playwright-mcp/SKILL.md",
+      "emoji": "🎭",
+      "services": [
+        "playwright-mcp"
+      ]
+    },
+    {
+      "id": "mcp-toolbox",
+      "path": "mcp-toolbox/SKILL.md",
+      "emoji": "🧮",
+      "services": [
+        "mcp-toolbox"
+      ]
+    },
+    {
+      "id": "sculta-3d",
+      "path": "sculta-3d/SKILL.md",
+      "emoji": "🗿",
+      "services": [
+        "sculta"
+      ]
     }
   ]
 }

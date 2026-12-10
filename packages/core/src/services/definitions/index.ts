@@ -102,6 +102,7 @@ export { matomoDefinition } from "./matomo.js";
 export { matrixSynapseDefinition } from "./matrix-synapse.js";
 export { mattermostDefinition } from "./mattermost.js";
 export { mauticDefinition } from "./mautic.js";
+export { mcpToolboxDefinition } from "./mcp-toolbox.js";
 export { meilisearchDefinition } from "./meilisearch.js";
 export { mem0Definition } from "./mem0.js";
 export { memuDefinition } from "./memu.js";
@@ -151,6 +152,7 @@ export { piholeDefinition } from "./pihole.js";
 export { piperTtsDefinition } from "./piper-tts.js";
 export { planeDefinition } from "./plane.js";
 export { plausibleDefinition } from "./plausible.js";
+export { playwrightMcpDefinition } from "./playwright-mcp.js";
 export { playwrightServerDefinition } from "./playwright-server.js";
 export { pocketIdDefinition } from "./pocket-id.js";
 export { pocketbaseDefinition } from "./pocketbase.js";
@@ -172,6 +174,7 @@ export { revoltDefinition } from "./revolt.js";
 export { rocketchatDefinition } from "./rocketchat.js";
 export { saleorDefinition } from "./saleor.js";
 export { scraplingDefinition } from "./scrapling.js";
+export { scultaDefinition } from "./sculta.js";
 export { searxngDefinition } from "./searxng.js";
 export { sentryDefinition } from "./sentry.js";
 export { signozDefinition } from "./signoz.js";
@@ -317,6 +320,7 @@ import { matomoDefinition } from "./matomo.js";
 import { matrixSynapseDefinition } from "./matrix-synapse.js";
 import { mattermostDefinition } from "./mattermost.js";
 import { mauticDefinition } from "./mautic.js";
+import { mcpToolboxDefinition } from "./mcp-toolbox.js";
 import { meilisearchDefinition } from "./meilisearch.js";
 import { mem0Definition } from "./mem0.js";
 import { memuDefinition } from "./memu.js";
@@ -366,6 +370,7 @@ import { piholeDefinition } from "./pihole.js";
 import { piperTtsDefinition } from "./piper-tts.js";
 import { planeDefinition } from "./plane.js";
 import { plausibleDefinition } from "./plausible.js";
+import { playwrightMcpDefinition } from "./playwright-mcp.js";
 import { playwrightServerDefinition } from "./playwright-server.js";
 import { pocketIdDefinition } from "./pocket-id.js";
 import { pocketbaseDefinition } from "./pocketbase.js";
@@ -387,6 +392,7 @@ import { revoltDefinition } from "./revolt.js";
 import { rocketchatDefinition } from "./rocketchat.js";
 import { saleorDefinition } from "./saleor.js";
 import { scraplingDefinition } from "./scrapling.js";
+import { scultaDefinition } from "./sculta.js";
 import { searxngDefinition } from "./searxng.js";
 import { sentryDefinition } from "./sentry.js";
 import { signozDefinition } from "./signoz.js";
@@ -625,6 +631,9 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	burnlinkDefinition,
 	opensandboxDefinition,
 	aioSandboxDefinition,
+	scultaDefinition,
+	mcpToolboxDefinition,
+	playwrightMcpDefinition,
 	jeanDefinition,
 	trailbaseDefinition,
 	// ── AI-Native Browser ──────────────────────────────────────────────────

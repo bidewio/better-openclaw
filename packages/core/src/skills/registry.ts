@@ -594,6 +594,26 @@ const skillPacks: SkillPack[] = [
 		tags: ["marketing", "growth", "seo", "research", "email", "analytics"],
 	},
 	{
+		id: "3d-modeling",
+		name: "3D Modeling",
+		description:
+			"Model printable parts and 3D assets with Sculta: watertight solids exported as STL, STEP, 3MF, GLB or PNG previews",
+		requiredServices: ["sculta"],
+		skills: ["sculta-3d"],
+		icon: "🗿",
+		tags: ["3d", "cad", "3d-printing", "mesh"],
+	},
+	{
+		id: "database-agent",
+		name: "Database Agent (Google MCP Toolbox)",
+		description:
+			"Let the agent explore and query PostgreSQL through Google's MCP Toolbox for Databases",
+		requiredServices: ["mcp-toolbox", "postgresql"],
+		skills: ["mcp-toolbox"],
+		icon: "🧮",
+		tags: ["database", "sql", "mcp", "google"],
+	},
+	{
 		id: "business-messaging",
 		name: "Business Messaging (OpenBSP)",
 		description:

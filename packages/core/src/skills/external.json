@@ -66,7 +66,9 @@
 			"license": "MIT",
 			"pack": "research",
 			"description": "Research any topic across Reddit, X, YouTube, Hacker News and the web from the last 30 days.",
-			"skills": ["skills/last30days"]
+			"skills": [
+				"skills/last30days"
+			]
 		},
 		{
 			"id": "anthropic-documents",
@@ -114,6 +116,67 @@
 				"skills/security-and-hardening",
 				"skills/performance-optimization",
 				"skills/shipping-and-launch"
+			]
+		},
+		{
+			"id": "impeccable",
+			"repo": "pbakaus/impeccable",
+			"commit": "6b31da1dc1b88259f599e00dd33099cf17b0dda2",
+			"license": "Apache-2.0",
+			"pack": "design",
+			"description": "Paul Bakaus' Impeccable: design, critique, audit, polish and animate frontends, with an anti-generic design vocabulary.",
+			"skills": [
+				"plugin/skills/impeccable"
+			]
+		},
+		{
+			"id": "google-workspace",
+			"repo": "googleworkspace/cli",
+			"commit": "8e945eed02a8230af122ec6247cc218d28c1f1ce",
+			"license": "Apache-2.0",
+			"pack": "google",
+			"description": "Google's gws CLI skills for Gmail, Calendar, Drive, Docs, Sheets and Tasks, plus meeting-prep and digest workflows. Needs the gws CLI (npm i -g @googleworkspace/cli) and a Google sign-in or service account.",
+			"skills": [
+				"skills/gws-shared",
+				"skills/gws-gmail",
+				"skills/gws-gmail-triage",
+				"skills/gws-gmail-read",
+				"skills/gws-gmail-send",
+				"skills/gws-gmail-reply",
+				"skills/gws-calendar",
+				"skills/gws-calendar-agenda",
+				"skills/gws-calendar-insert",
+				"skills/gws-drive",
+				"skills/gws-docs",
+				"skills/gws-sheets",
+				"skills/gws-tasks",
+				"skills/gws-workflow-meeting-prep",
+				"skills/gws-workflow-standup-report",
+				"skills/gws-workflow-weekly-digest",
+				"skills/persona-exec-assistant"
+			]
+		},
+		{
+			"id": "google-skills",
+			"repo": "google/skills",
+			"commit": "a801ec6c56435a667ef5bba7d505ca44240bc071",
+			"license": "Apache-2.0",
+			"pack": "google",
+			"description": "Google's official agent skills: Gemini API, Firebase, Cloud Run, BigQuery, Cloud SQL, GKE and Google Cloud auth and onboarding.",
+			"skills": [
+				"skills/cloud/gemini-api",
+				"skills/cloud/gemini-live-api",
+				"skills/cloud/gemini-agents-api",
+				"skills/cloud/firebase-basics",
+				"skills/cloud/cloud-run-basics",
+				"skills/cloud/bigquery-basics",
+				"skills/cloud/cloud-sql-basics",
+				"skills/cloud/gke-manifest-generation",
+				"skills/cloud/google-cloud-storage-basics",
+				"skills/cloud/google-cloud-recipe-auth",
+				"skills/cloud/google-cloud-recipe-onboarding",
+				"skills/developers/finding-google-skills",
+				"skills/developers/retrieving-developer-knowledge"
 			]
 		}
 	]

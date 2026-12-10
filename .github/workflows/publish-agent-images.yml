@@ -38,6 +38,10 @@ jobs:
             context: images/octopus
             version: "0.1.1"
             platforms: linux/amd64
+          - name: sculta-server
+            context: images/sculta
+            version: "0.4.6"
+            platforms: linux/amd64,linux/arm64
     steps:
       - uses: actions/checkout@v6
       - uses: docker/setup-qemu-action@v3
@@ -64,4 +68,5 @@ jobs:
             pi-agent) docker run --rm smoke pi --version ;;
             the-harness) docker run --rm smoke the-harness --version ;;
             octopus) docker run --rm --entrypoint octopus smoke --version ;;
+            sculta-server) docker run --rm --entrypoint sculta smoke --version ;;
           esac

@@ -287,6 +287,10 @@ export const ServiceDefinitionSchema = z.object({
 	networks: z.array(z.string()).default(["openclaw-network"]),
 	labels: z.record(z.string(), z.string()).optional(),
 	deploy: DeploySchema.optional(),
+	/** Extra `security_opt` entries the service cannot run without (e.g. "seccomp:unconfined"). */
+	securityOpt: z.array(z.string()).optional(),
+	/** `shm_size` for services running Chromium (e.g. "2gb"). */
+	shmSize: z.string().optional(),
 
 	// Framework Integration (gatewayEnvVars/gatewayVolumeMounts are framework-agnostic aliases)
 	skills: z.array(SkillBindingSchema).default([]),
@@ -343,6 +347,11 @@ export const SkillPackSchema = z.object({
 	skills: z.array(z.string()),
 	icon: z.string().optional(),
 	tags: z.array(z.string()).default([]),
+	/**
+	 * Settings for an outside service the pack's skills call (an API, not a container).
+	 * They go into `.env` and the agent's environment when the pack is selected.
+	 */
+	envVars: z.array(EnvVariableSchema).optional(),
 });
 
 // ─── Preset ─────────────────────────────────────────────────────────────────
@@ -443,6 +452,8 @@ export const ResolverOutputSchema = z.object({
 	aiProviders: z.array(AiProviderSchema).default([]),
 	gsdRuntimes: z.array(GsdRuntimeSchema).default([]),
 	primaryFramework: AgentFrameworkSchema.optional(),
+	/** Selected skill packs that exist (set only when there are some). */
+	skillPacks: z.array(z.string()).optional(),
 });
 
 // ─── Compose Options ────────────────────────────────────────────────────────

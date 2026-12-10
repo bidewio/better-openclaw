@@ -50,10 +50,11 @@ const ROADMAP: { quarter: string; items: RoadmapItem[] }[] = [
 			{
 				title: "Multi-Agent Framework Support",
 				description:
-					"Users can choose from 8 agent frameworks as their primary orchestrator, with optional companion frameworks for hybrid stacks.",
+					"Users can choose from 15 agent frameworks as their primary orchestrator, including autonomous agents, with optional companion frameworks for hybrid stacks.",
 				status: "completed",
 				features: [
-					"8 pluggable frameworks (OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex)",
+					"15 pluggable frameworks, from OpenClaw, Claude Code and Codex to Hermes",
+					"Autonomous agents: Moltis, IronClaw, Agent Zero, Pi, The Harness and Octopus",
 					"Companion framework multi-select for hybrid stacks",
 					"Framework-aware CLI wizard, Web UI, MCP tools, and API",
 					"Per-framework gateway containers, configs, env vars, and network names",
@@ -63,12 +64,13 @@ const ROADMAP: { quarter: string; items: RoadmapItem[] }[] = [
 				title: "Sandboxed AI Code Execution",
 				description:
 					"Enabling AI agents to execute code safely in isolated containers with OpenSandbox integration, supporting multi-language runtimes and VNC desktop preview.",
-				status: "current",
+				status: "completed",
 				features: [
 					"OpenSandbox service with gVisor secure runtime and Docker socket management",
 					"Multi-language sandboxes (Python, JS/TS, Java, Go, Bash) with resource limits",
 					"VNC desktop preview for live GUI sandboxes (XFCE, Chrome, VS Code Web)",
 					"Pre-pull image system with 3-tier priority for optimized deployment",
+					"AIO Sandbox, a sandbox provider registry and ComputeSDK cloud sandboxes",
 				],
 			},
 			{
@@ -105,9 +107,10 @@ const ROADMAP: { quarter: string; items: RoadmapItem[] }[] = [
 				title: "Enterprise Deployments",
 				description:
 					"Bridging the gap between homelabs and enterprise production with advanced deployment targets and native execution.",
-				status: "upcoming",
+				status: "current",
 				features: [
-					"Native Bare-Metal Recipes (PostgreSQL, Caddy, Redis)",
+					"Native bare-metal PostgreSQL, Redis and Qdrant (shipped)",
+					"VPS provisioning and a target-neutral stack format (shipped)",
 					"Team Collaboration (Organization Stacks)",
 					"Advanced Deployment Targets (AWS ECS, Kubernetes)",
 					"Distributed Environment Variables UI",
@@ -117,6 +120,35 @@ const ROADMAP: { quarter: string; items: RoadmapItem[] }[] = [
 	},
 	{
 		quarter: "Q4 2026",
+		items: [
+			{
+				title: "Verifiable, Governed Stacks",
+				description:
+					"Stacks you can prove and control: every file and image pinned and hashed, every change on a tamper-evident ledger, and an organisation policy checked before anything is written.",
+				status: "completed",
+				features: [
+					"stack.lock.json, verify and a hash-chained provenance ledger",
+					"Organisation policy, Trivy scanning and SBOMs",
+					"Vault secrets, cosign signing, OpenTimestamps and Solana anchoring",
+					"Rollback, fork, volume snapshots and restore",
+				],
+			},
+			{
+				title: "Agents That Use Computers",
+				description:
+					"Give agents a real desktop, browser and tools: sandboxes, browser automation and shared Macs, wired into the stack with their skills.",
+				status: "completed",
+				features: [
+					"openuse relay for agents to use shared Macs over MCP",
+					"AIO Sandbox and Playwright MCP",
+					"Google MCP Toolbox for Databases and Google Workspace skills",
+					"Managed hosting through clawexa add-on stacks",
+				],
+			},
+		],
+	},
+	{
+		quarter: "Q1 2027",
 		items: [
 			{
 				title: "Platform Extensibility",

@@ -1,6 +1,6 @@
 {
   "name": "@better-openclaw/mcp",
-  "version": "1.0.31",
+  "version": "1.1.0",
   "private": false,
   "description": "MCP server for OpenClaw — exposes Docker Compose stack generation capabilities to AI agents via the Model Context Protocol",
   "author": "bidew.io <bachir@bidew.io>",

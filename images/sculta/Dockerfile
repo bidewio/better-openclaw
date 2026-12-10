@@ -1,9 +1,13 @@
-# Sculta's HTTP server (headless 3D modeling), built from the pinned upstream tag.
-# Upstream ships a Dockerfile but no published image.
+# Sculta's HTTP server (headless 3D modeling), built from a pinned upstream commit.
+# Upstream ships a Dockerfile but no published image. Its v0.4.6 tag predates the
+# rename from "forma", so the commit that carries the Sculta crates at 0.4.6 is used.
 FROM rust:1.83-alpine AS builder
 ARG SCULTA_VERSION=0.4.6
+ARG SCULTA_COMMIT=00e82449f6bc806a746f0d839e329c84250fed1c
 RUN apk add --no-cache git musl-dev
-RUN git clone --depth 1 --branch "v${SCULTA_VERSION}" https://github.com/wrong-nebula/sculta /src
+RUN git init /src && cd /src \
+    && git fetch --depth 1 https://github.com/wrong-nebula/sculta "${SCULTA_COMMIT}" \
+    && git checkout FETCH_HEAD
 WORKDIR /src
 RUN RUSTFLAGS="-C target-feature=+crt-static" \
     cargo build --locked --profile static-release -p sculta-server -p sculta-cli

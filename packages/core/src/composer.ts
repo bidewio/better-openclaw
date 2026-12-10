@@ -92,6 +92,38 @@ function buildGatewayServices(
 }
 
 /**
+ * Containers for companion agent frameworks. They join the primary's network
+ * (the only one the stack declares) and their named volumes are declared with
+ * the rest, so a companion's own network or volume names never dangle.
+ */
+function buildCompanionFrameworks(
+	resolved: ResolverOutput,
+	options: ComposeOptions,
+	framework: AgentFrameworkDefinition,
+	allVolumes: Set<string>,
+): Record<string, Record<string, unknown>> {
+	const out: Record<string, Record<string, unknown>> = {};
+	if (!options.companionFrameworks?.length) return out;
+	// The version option names the primary's release; companions use their own pinned one.
+	const fwOptions = { ...toFrameworkComposeOptions(options), frameworkVersion: "latest" };
+	for (const companionId of options.companionFrameworks) {
+		const companionFw = getFrameworkById(companionId);
+		if (!companionFw || companionFw.id === framework.id) continue;
+		const entry =
+			companionFw.buildCompanionService?.(resolved, fwOptions) ??
+			companionFw.buildGatewayService(resolved, fwOptions).gatewayService;
+		if (!entry) continue;
+		entry.networks = [framework.networkName];
+		for (const v of (entry.volumes as string[] | undefined) ?? []) {
+			const name = v.split(":")[0] ?? "";
+			if (name && !/^[.$/~]/.test(name)) allVolumes.add(name);
+		}
+		out[`${companionFw.id}-companion`] = entry;
+	}
+	return out;
+}
+
+/**
  * Give an agent container a memory ceiling unless its framework set one, so a
  * runaway agent cannot take the whole host down. Overridable from .env.
  */
@@ -491,23 +523,7 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 		}
 
 		// Add companion framework containers
-		if (options.companionFrameworks && options.companionFrameworks.length > 0) {
-			const fwOptions = toFrameworkComposeOptions(options);
-			for (const companionId of options.companionFrameworks) {
-				const companionFw = getFrameworkById(companionId);
-				if (!companionFw || companionFw.id === framework.id) continue;
-				if (companionFw.buildCompanionService) {
-					const companionEntry = companionFw.buildCompanionService(resolved, fwOptions);
-					if (companionEntry) {
-						services[`${companionFw.id}-companion`] = companionEntry;
-					}
-				} else {
-					// Fallback: build a gateway-style container for the companion
-					const companionResult = companionFw.buildGatewayService(resolved, fwOptions);
-					services[`${companionFw.id}-companion`] = companionResult.gatewayService;
-				}
-			}
-		}
+		Object.assign(services, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
 			services[cliKey] = cliService;
@@ -684,22 +700,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		}
 
 		// Add companion framework containers
-		if (options.companionFrameworks && options.companionFrameworks.length > 0) {
-			const fwOptions = toFrameworkComposeOptions(options);
-			for (const companionId of options.companionFrameworks) {
-				const companionFw = getFrameworkById(companionId);
-				if (!companionFw || companionFw.id === framework.id) continue;
-				if (companionFw.buildCompanionService) {
-					const companionEntry = companionFw.buildCompanionService(resolved, fwOptions);
-					if (companionEntry) {
-						baseServices[`${companionFw.id}-companion`] = companionEntry;
-					}
-				} else {
-					const companionResult = companionFw.buildGatewayService(resolved, fwOptions);
-					baseServices[`${companionFw.id}-companion`] = companionResult.gatewayService;
-				}
-			}
-		}
+		Object.assign(baseServices, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
 			baseServices[cliKey] = cliService;

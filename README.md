@@ -2,7 +2,7 @@
   <h1 align="center">better-openclaw</h1>
   <p align="center">
     <strong>Build your AI agent superstack in seconds.</strong><br/>
-    209 services. 9 agent frameworks. 45 skill packs. 25 presets. One command.
+    209 services. 15 agent frameworks. 45 skill packs. 25 presets. One command.
   </p>
 </p>
 
@@ -27,7 +27,7 @@
 
 ---
 
-**better-openclaw** is a CLI tool, REST API, and web UI for scaffolding production-ready AI agent stacks with Docker Compose. Choose from **9 agent frameworks** (OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex, Hermes), pick your services, choose skill packs, and get a fully wired `docker-compose.yml`, `.env`, reverse proxy configs, monitoring dashboards, and agent skill files -- all in one command.
+**better-openclaw** is a CLI tool, REST API, and web UI for scaffolding production-ready AI agent stacks with Docker Compose. Choose from **15 agent frameworks** (OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex, Hermes, Moltis, IronClaw, Agent Zero, Pi, The Harness, Octopus), pick your services, choose skill packs, and get a fully wired `docker-compose.yml`, `.env`, reverse proxy configs, monitoring dashboards, and agent skill files -- all in one command.
 
 ## Quick Start
 
@@ -104,7 +104,7 @@ npx create-better-openclaw \
 
 ## Features
 
-- **9 agent frameworks** -- choose OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex, or Hermes as your primary orchestrator, with optional companion frameworks for hybrid stacks
+- **15 agent frameworks** -- choose OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex, Hermes, Moltis, IronClaw or Agent Zero as your primary orchestrator, with optional companions (including Pi with bettermemory, The Harness and Octopus) for hybrid stacks
 - **Interactive CLI wizard** -- guided service selection with dependency resolution
 - **Non-interactive mode** -- scriptable with presets and flags for CI/CD pipelines
 - **Automatic port conflict detection** -- scans your system for port conflicts and auto-reassigns services to available ports (interactive and non-interactive modes)

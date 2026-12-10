@@ -5,7 +5,7 @@ import { getFrameworkById } from "./frameworks/index.js";
 import type { AgentFrameworkDefinition } from "./frameworks/types.js";
 import { generateOmnaraGateway } from "./generators/omnara-gateway.js";
 import { getDbRequirements } from "./generators/postgres-init.js";
-import { generateSecretValue } from "./generators/secret-format.js";
+import { dotenvValue, generateSecretValue } from "./generators/secret-format.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { resolve } from "./resolver.js";
 import { AddonStackInputSchema, AddonStackUpdateInputSchema } from "./schema.js";
@@ -281,6 +281,170 @@ function resolvePortConflicts(
  * `metadata.skippedServices`.
  */
 export function generateAddonStack(rawInput: AddonStackInput): AddonStackResult {
+	// Agent frameworks (Moltis, Pi, ...) may be requested like services. They run
+	// beside the instance's OpenClaw gateway; services go through the usual path.
+	const requested = Array.isArray(rawInput?.services) ? rawInput.services : [];
+	const agentIds = requested.filter(isAddonAgent);
+	if (agentIds.length === 0) return generateAddonServices(rawInput);
+	const base = generateAddonServices({
+		...rawInput,
+		services: requested.filter((id) => !isAddonAgent(id)),
+	});
+	try {
+		return withAddonAgents(base, agentIds, rawInput);
+	} catch (err) {
+		return {
+			...base,
+			warnings: [
+				...base.warnings,
+				`Agents were not added: ${err instanceof Error ? err.message : String(err)}`,
+			],
+		};
+	}
+}
+
+/**
+ * An agent framework that clawexa can add beside OpenClaw: registered, able to
+ * run as a companion, and not a service id (claude-code, codex and others are
+ * services in addon stacks).
+ */
+export function isAddonAgent(id: string): boolean {
+	if (id === "openclaw" || getServiceById(id)) return false;
+	return getFrameworkById(id)?.canBeCompanion === true;
+}
+
+/** Add agent containers, their volumes, secrets and proxy routes to an addon result. */
+function withAddonAgents(
+	base: AddonStackResult,
+	agentIds: string[],
+	rawInput: AddonStackInput,
+): AddonStackResult {
+	const openclaw = getFrameworkById("openclaw");
+	if (!openclaw) return base;
+	const doc = (parseYaml(base.composeOverride) as Record<string, unknown> | null) ?? {};
+	const services = (doc.services as Record<string, Record<string, unknown>> | undefined) ?? {};
+	const volumes = (doc.volumes as Record<string, null> | undefined) ?? {};
+	const envLines = base.envFile ? [base.envFile.replace(/\n*$/, ""), ""] : [];
+	const generated = [...base.metadata.generatedSecretKeys];
+	const envVars = [...base.envVars];
+	const proxyRoutes = [...base.proxyRoutes];
+	const resolved = [...base.metadata.resolvedServices];
+	const skipped = [...base.metadata.skippedServices];
+	const reserved = new Set([
+		...(rawInput.reservedPorts ?? []),
+		...Object.values(base.metadata.portAssignments),
+	]);
+	const portAssignments = { ...base.metadata.portAssignments };
+	const prePullImages = [...(base.metadata.prePullImages ?? [])];
+	const fwOptions = {
+		projectName: sanitizeProjectName(rawInput.instanceId),
+		proxy: "none",
+		gpu: rawInput.gpu ?? false,
+		platform: rawInput.platform ?? "linux/amd64",
+		deployment: "vps",
+		frameworkVersion: "latest",
+		frameworkImageVariant: "official",
+		hardened: false,
+		frameworkInstallMethod: "docker",
+	};
+	const emptyResolved = {
+		services: [],
+		addedDependencies: [],
+		skillPacks: [],
+		warnings: [],
+		errors: [],
+		isValid: true,
+		estimatedMemoryMB: 0,
+	} as unknown as ResolverOutput;
+
+	for (const id of agentIds) {
+		const fw = getFrameworkById(id);
+		if (!fw) continue;
+		if (fw.id === "octopus" && (rawInput.platform ?? "linux/amd64") !== "linux/amd64") {
+			skipped.push({
+				serviceId: id,
+				reason: "platform_unsupported",
+				details: "Octopus publishes linux/amd64 only.",
+			});
+			continue;
+		}
+		const entry =
+			fw.buildCompanionService?.(emptyResolved, fwOptions) ??
+			fw.buildGatewayService(emptyResolved, fwOptions).gatewayService;
+		if (!entry) continue;
+		entry.networks = [openclaw.networkName];
+		entry.container_name = `${fwOptions.projectName}-${id}`;
+
+		// Host port: keep the default unless taken, then the next free one.
+		const ports = (entry.ports as string[] | undefined) ?? [];
+		if (ports.length > 0) {
+			const container = Number(ports[0]?.split(":").pop());
+			let host = Number(/:-(\d+)\}/.exec(ports[0] ?? "")?.[1] ?? container);
+			while (reserved.has(host)) host++;
+			reserved.add(host);
+			portAssignments[id] = host;
+			entry.ports = [`${host}:${container}`];
+			proxyRoutes.push({
+				serviceId: id,
+				path: `/${id}`,
+				port: container,
+				protocol: "http",
+				stripPrefix: true,
+			});
+		}
+		for (const v of (entry.volumes as string[] | undefined) ?? []) {
+			const name = v.split(":")[0] ?? "";
+			if (name && !/^[.$/~]/.test(name)) volumes[name] = null;
+		}
+		services[id] = entry;
+		const image = /:-([^}]+)\}$/.exec(String(entry.image ?? ""))?.[1];
+		if (image) prePullImages.push({ image, priority: 1 });
+
+		const vars: AddonStackResult["envVars"][number]["vars"] = [];
+		envLines.push(`# ── ${fw.name} ──`);
+		for (const line of fw.getBaseEnvVars({
+			generateSecrets: rawInput.generateSecrets ?? true,
+			frameworkVersion: "latest",
+			frameworkImageVariant: "official",
+		})) {
+			const secret = line.actualValue !== "" && /PASSWORD|TOKEN|KEY|SECRET/.test(line.key);
+			envLines.push(`# ${line.comment}`, `${line.key}=${dotenvValue(line.actualValue)}`);
+			if (secret) generated.push(line.key);
+			vars.push({ key: line.key, description: line.comment, value: line.actualValue, secret });
+		}
+		envLines.push("");
+		envVars.push({ serviceName: fw.name, vars });
+		resolved.push(id);
+	}
+
+	doc.services = services;
+	if (Object.keys(volumes).length > 0) doc.volumes = volumes;
+	doc.networks = { [openclaw.networkName]: { external: true } };
+	const added = resolved.length > base.metadata.resolvedServices.length;
+	return {
+		...base,
+		// "No addon services" from the services-only pass is wrong once agents were added.
+		warnings: added
+			? base.warnings.filter((w) => !/^No (valid )?addon services/.test(w))
+			: base.warnings,
+		composeOverride: stringify(doc, YAML_OPTIONS),
+		envFile: envLines.join("\n"),
+		envVars,
+		proxyRoutes,
+		metadata: {
+			...base.metadata,
+			serviceCount: Object.keys(services).length,
+			resolvedServices: resolved,
+			skippedServices: skipped,
+			generatedSecretKeys: generated,
+			portAssignments,
+			prePullImages,
+		},
+	};
+}
+
+/** generateAddonStack for registry services only (agents are added by the wrapper). */
+function generateAddonServices(rawInput: AddonStackInput): AddonStackResult {
 	const warnings: string[] = [];
 	const skippedServices: SkippedService[] = [];
 	const generatedSecretKeys: string[] = [];

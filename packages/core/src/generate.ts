@@ -188,6 +188,7 @@ export function generate(
 		composeProfiles: composeResult.profiles,
 		openclawImage: input.openclawImage,
 		primaryFramework: input.primaryFramework,
+		companionFrameworks: input.companionFrameworks,
 		deployTarget: input.deployTarget,
 		notificationProviders: input.notificationProviders,
 	});

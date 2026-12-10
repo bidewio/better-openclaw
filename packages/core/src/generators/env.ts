@@ -22,6 +22,8 @@ export interface EnvGeneratorOptions {
 	openclawImage?: "official" | "coolify" | "alpine";
 	/** Primary agent framework (defaults to "openclaw"). */
 	primaryFramework?: AgentFrameworkId;
+	/** Agent frameworks running beside the primary; their variables are added too. */
+	companionFrameworks?: AgentFrameworkId[];
 	/** Deploy target (e.g. "nemoclaw" for NVIDIA hardened sandbox). */
 	deployTarget?: string;
 	/** Selected notification providers for task completion/error alerts. */
@@ -115,12 +117,17 @@ export function generateEnvFiles(
 	// ── Framework-Specific Base Variables ────────────────────────────────────
 
 	const framework = getFrameworkById(options.primaryFramework ?? "openclaw");
-	if (framework) {
-		const sectionName = framework.getEnvSectionName();
-		const fwEnvVars = framework.getBaseEnvVars({
+	const companions = (options.companionFrameworks ?? [])
+		.filter((id) => id !== framework?.id)
+		.map((id) => getFrameworkById(id))
+		.filter((fw): fw is NonNullable<typeof fw> => !!fw);
+	for (const fw of [framework, ...companions]) {
+		if (!fw) continue;
+		const sectionName = fw.getEnvSectionName();
+		const fwEnvVars = fw.getBaseEnvVars({
 			generateSecrets: options.generateSecrets,
 			domain: options.domain,
-			frameworkVersion: version,
+			frameworkVersion: fw === framework ? version : "latest",
 			frameworkImageVariant: options.openclawImage ?? "official",
 		});
 

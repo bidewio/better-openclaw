@@ -126,6 +126,12 @@ export const AgentFrameworkSchema = z.enum([
 	"claude-code",
 	"codex",
 	"hermes",
+	"moltis",
+	"ironclaw",
+	"agent-zero",
+	"pi",
+	"the-harness",
+	"octopus",
 ]);
 
 // ─── Sub-Schemas ────────────────────────────────────────────────────────────

@@ -9,8 +9,9 @@ RUN git init /src && cd /src \
     && git fetch --depth 1 https://github.com/wrong-nebula/sculta "${SCULTA_COMMIT}" \
     && git checkout FETCH_HEAD
 WORKDIR /src
-RUN RUSTFLAGS="-C target-feature=+crt-static" \
-    cargo build --locked --profile static-release -p sculta-server -p sculta-cli
+# Alpine's Rust targets musl and links statically by default; forcing crt-static
+# through RUSTFLAGS would also apply to proc-macros, which musl cannot build.
+RUN cargo build --locked --profile static-release -p sculta-server -p sculta-cli
 
 # Alpine instead of scratch: busybox wget serves the health check.
 FROM alpine:3.21

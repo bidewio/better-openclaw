@@ -9,7 +9,7 @@ export const trailbaseDefinition: ServiceDefinition = {
 	icon: "🛤️",
 
 	image: "trailbase/trailbase",
-	imageTag: "0.37.4",
+	imageTag: "0.37.5",
 	ports: [
 		{
 			host: 4010,

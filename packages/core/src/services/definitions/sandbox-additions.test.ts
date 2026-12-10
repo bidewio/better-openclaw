@@ -54,7 +54,7 @@ describe("business-messaging pack (OpenBSP)", () => {
 describe("trailbase and jean", () => {
 	it("pin images and generate Jean's token", () => {
 		const { files, services } = stack(["trailbase", "jean"]);
-		expect(services.trailbase?.image).toBe("trailbase/trailbase:0.37.4");
+		expect(services.trailbase?.image).toBe("trailbase/trailbase:0.37.5");
 		expect(services.jean?.image).toBe("ghcr.io/coollabsio/jean-server:v1.1.0");
 		expect(files[".env"]).toMatch(/^JEAN_TOKEN=.{32,}$/m);
 	});

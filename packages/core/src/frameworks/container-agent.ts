@@ -48,6 +48,8 @@ export interface ContainerAgentSpec {
 	workspace?: boolean;
 	canBePrimary: boolean;
 	memoryLimit?: string;
+	/** Platforms the image is published for; absent means every platform. */
+	platforms?: string[];
 }
 
 function envPrefix(id: string): string {
@@ -107,6 +109,7 @@ export function containerAgent(spec: ContainerAgentSpec): AgentFrameworkDefiniti
 		runtime: spec.runtime,
 		canBePrimary: spec.canBePrimary,
 		canBeCompanion: true,
+		platforms: spec.platforms,
 		networkName: `${spec.id}-network`,
 		imageVariants: { official: spec.image },
 		defaultImageVariant: "official",

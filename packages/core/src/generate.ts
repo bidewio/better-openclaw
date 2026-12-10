@@ -56,7 +56,15 @@ function getComposePlatform(platform: Platform): "linux/amd64" | "linux/arm64" {
  */
 export function generate(
 	rawInput: GenerationInput,
-	options?: { logger?: OperationsLogger },
+	options?: {
+		logger?: OperationsLogger;
+		/**
+		 * The stack's current .env. Its values are kept for every key the new .env
+		 * also has (secrets don't rotate on add, remove or rollback), and every
+		 * file that embeds the .env, such as cloud-init.yml, is built from the result.
+		 */
+		keepEnv?: string;
+	},
 ): GenerationResult {
 	const logger = options?.logger;
 
@@ -172,10 +180,35 @@ export function generate(
 	// 4. Generate all files
 	const files: GeneratedFiles = {};
 
+	for (const fwId of [input.primaryFramework ?? "openclaw", ...(input.companionFrameworks ?? [])]) {
+		const fw = getFrameworkById(fwId);
+		if (fw?.platforms && !fw.platforms.includes(composePlatform)) {
+			throw new StackConfigError(
+				`${fw.name} publishes images for ${fw.platforms.join(", ")} only, not ${composePlatform}.`,
+			);
+		}
+	}
+
+	if (input.proxyOnlyPorts === true && input.proxy !== "none" && !input.domain) {
+		// Without a domain no proxy routes are generated, so dropping ports would cut off every service.
+		throw new StackConfigError(
+			"proxyOnlyPorts needs a domain: proxy routes are generated per domain.",
+		);
+	}
+
 	// Docker Compose (multi-file output)
 	const proxyOnly = input.proxyOnlyPorts === true && input.proxy !== "none";
+	const agents = agentWebRoutes(
+		composeResult.files["docker-compose.yml"] ?? "",
+		input.primaryFramework,
+	);
 	for (const [filename, content] of Object.entries(composeResult.files)) {
-		files[filename] = proxyOnly ? keepOnlyProxyPorts(content) : content;
+		let out = content;
+		// Traefik labels for agent containers outside the registry (non-OpenClaw gateways, companions).
+		if (filename === "docker-compose.yml" && input.proxy === "traefik" && input.domain) {
+			out = withAgentTraefikLabels(out, agents, input.domain);
+		}
+		files[filename] = proxyOnly ? keepOnlyProxyPorts(out) : out;
 	}
 
 	// Environment files (when bare-metal with native services, host vars use host.docker.internal)
@@ -192,6 +225,7 @@ export function generate(
 		deployTarget: input.deployTarget,
 		notificationProviders: input.notificationProviders,
 	});
+	if (options?.keepEnv !== undefined) envFiles.env = keepEnvValues(envFiles.env, options.keepEnv);
 	files[".env.example"] = envFiles.envExample;
 	files[".env"] = envFiles.env;
 
@@ -305,6 +339,7 @@ export function generate(
 			resolved,
 			input.domain,
 			gatewayUpstream(composeResult.files["docker-compose.yml"] ?? "", input.primaryFramework),
+			agents.filter((a) => !a.root).map((a) => ({ name: a.name, upstream: `${a.key}:${a.port}` })),
 		);
 	}
 
@@ -479,6 +514,88 @@ function gatewayUpstream(compose: string, framework = "openclaw"): string {
 		// fall through
 	}
 	return `${key}:18789`;
+}
+
+/** Values the generator owns: always the new ones (they track the stack's compose files). */
+const GENERATOR_OWNED_ENV = new Set(["COMPOSE_FILE", "COMPOSE_PROFILES"]);
+
+/**
+ * `fresh` with the values `existing` has for the same keys (CRLF or LF),
+ * except generator-owned keys. Comments, order and new keys come from `fresh`.
+ */
+export function keepEnvValues(fresh: string, existing: string): string {
+	const kept = new Map<string, string>();
+	for (const line of existing.split(/\r?\n/)) {
+		const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
+		if (m?.[1] !== undefined) kept.set(m[1], m[2] ?? "");
+	}
+	return fresh
+		.split("\n")
+		.map((line) => {
+			const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(line);
+			const key = m?.[1];
+			return key && kept.has(key) && !GENERATOR_OWNED_ENV.has(key)
+				? `${key}=${kept.get(key)}`
+				: line;
+		})
+		.join("\n");
+}
+
+interface AgentRoute {
+	/** Compose service key. */
+	key: string;
+	/** Subdomain label (companions) or the root domain (the primary gateway). */
+	name: string;
+	port: number;
+	root: boolean;
+}
+
+/**
+ * Agent containers that serve HTTP but are not registry services: the primary
+ * gateway of a non-OpenClaw framework (root domain) and companions with a port.
+ */
+function agentWebRoutes(compose: string, framework = "openclaw"): AgentRoute[] {
+	const out: AgentRoute[] = [];
+	try {
+		const doc = parseYaml(compose) as { services?: Record<string, { ports?: unknown[] }> };
+		for (const [key, svc] of Object.entries(doc?.services ?? {})) {
+			const isGateway = key === `${framework}-gateway`;
+			if (!isGateway && !key.endsWith("-companion")) continue;
+			// OpenClaw's gateway already gets its labels from the Traefik generator.
+			if (isGateway && framework === "openclaw") continue;
+			const first = svc?.ports?.[0];
+			const port = typeof first === "string" ? parseComposePort(first)?.container : undefined;
+			if (!port) continue;
+			out.push({ key, name: key.replace(/-companion$/, ""), port, root: isGateway });
+		}
+	} catch {
+		// unparsable compose: no extra routes
+	}
+	return out;
+}
+
+function withAgentTraefikLabels(compose: string, routes: AgentRoute[], domain: string): string {
+	if (routes.length === 0) return compose;
+	const doc = parseYaml(compose) as { services?: Record<string, Record<string, unknown>> } | null;
+	if (!doc?.services) return compose;
+	for (const r of routes) {
+		const svc = doc.services[r.key];
+		if (!svc) continue;
+		const router = r.root ? "gateway" : r.key.replace(/[^a-z0-9]/gi, "");
+		const host = r.root ? domain : `${r.name}.${domain}`;
+		svc.labels = {
+			...((svc.labels as Record<string, string> | undefined) ?? {}),
+			"traefik.enable": "true",
+			[`traefik.http.routers.${router}.rule`]: `Host(\`${host}\`)`,
+			[`traefik.http.routers.${router}.entrypoints`]: "websecure",
+			[`traefik.http.routers.${router}.tls.certresolver`]: "letsencrypt",
+			[`traefik.http.services.${router}.loadbalancer.server.port`]: String(r.port),
+			[`traefik.http.routers.${router}-http.rule`]: `Host(\`${host}\`)`,
+			[`traefik.http.routers.${router}-http.entrypoints`]: "web",
+			[`traefik.http.routers.${router}-http.middlewares`]: "redirect-to-https",
+		};
+	}
+	return stringifyYaml(doc, YAML_OPTIONS);
 }
 
 /** Generated files a Linux server needs at runtime; drops docs, templates and Windows scripts. */

@@ -2,11 +2,14 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 import {
 	buildLockfile,
+	diffFileHashes,
 	evaluatePolicy,
 	type GenerationInput,
 	type GenerationResult,
+	hashFiles,
 	POLICY_FILE_NAMES,
 	type PolicyOutcome,
+	parseLockfile,
 	parsePolicy,
 	STRICT_POLICY_TEMPLATE,
 	type StackPolicy,
@@ -88,13 +91,28 @@ export function runPolicyCheck(dirArg: string, opts: { policy?: string; json?: b
 		console.error(pc.red(`No stack.lock.json in "${dir}".`));
 		process.exit(1);
 	}
-	const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+	let lock: ReturnType<typeof parseLockfile>;
+	try {
+		lock = parseLockfile(readFileSync(lockPath, "utf8"));
+	} catch (err) {
+		console.error(
+			pc.red(`stack.lock.json is not valid: ${err instanceof Error ? err.message : err}`),
+		);
+		process.exit(1);
+	}
 	const files: Record<string, string> = {};
 	for (const path of Object.keys(lock.files)) {
 		const full = join(dir, path);
 		if (existsSync(full)) files[path] = readFileSync(full, "utf8");
 	}
 	const outcome = evaluatePolicy(policy, lock, files);
+	// The lockfile describes the stack only if the files on disk are still the ones it recorded.
+	const drift = diffFileHashes(lock.files, hashFiles(files)).filter((d) => d.status !== "added");
+	for (const d of drift)
+		outcome.violations.push(
+			`${d.path} is ${d.status === "missing" ? "missing" : "changed since the lockfile was written"}; run verify, or regenerate`,
+		);
+	outcome.passed = outcome.violations.length === 0;
 	if (opts.json) console.log(JSON.stringify(outcome, null, 2));
 	else if (outcome.passed) console.log(pc.green(`Policy "${policy.name ?? "unnamed"}" passed.`));
 	else printViolations(outcome);
@@ -107,8 +125,8 @@ export function runPolicyCheck(dirArg: string, opts: { policy?: string; json?: b
  */
 export function adoptPolicy(dir: string, explicit?: string): void {
 	if (!explicit) return;
+	if (POLICY_FILE_NAMES.some((name) => existsSync(join(dir, name)))) return;
 	const target = join(dir, ".boc/policy.yml");
-	if (existsSync(target)) return;
 	mkdirSync(dirname(target), { recursive: true });
 	copyFileSync(resolve(explicit), target);
 }

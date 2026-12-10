@@ -138,6 +138,7 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 		projectName,
 		composeYaml,
 		envContent,
+		files: mountedProjectFiles(dir, composeYaml, readFileSync, existsSync),
 		logger,
 	});
 
@@ -253,4 +254,25 @@ export async function runDeployInteractive(options: {
 		dir: options.dir,
 		json: options.json,
 	});
+}
+
+/** Project files the compose mounts (`./path`), so a PaaS deploy can inline them. */
+function mountedProjectFiles(
+	dir: string,
+	composeYaml: string,
+	read: (p: string, enc: "utf-8") => string,
+	exists: (p: string) => boolean,
+): Record<string, string> {
+	const files: Record<string, string> = {};
+	for (const m of composeYaml.matchAll(/["'\s-]\.\/([^:"'\s]+):/g)) {
+		const rel = m[1];
+		if (!rel || rel in files) continue;
+		const path = `${dir}/${rel}`;
+		try {
+			if (exists(path)) files[rel] = read(path, "utf-8");
+		} catch {
+			// a directory or unreadable file: left to the PaaS sanitiser
+		}
+	}
+	return files;
 }

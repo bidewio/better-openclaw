@@ -162,7 +162,7 @@ The same command and options produce the same `docker-compose.yml` on any machin
 ### Network exposure
 
 - Databases, vector stores, search engines and unauthenticated model APIs (Ollama, LocalAI) publish their ports on `127.0.0.1` only. Docker's published ports bypass host firewalls such as ufw, so these would otherwise be open to the internet on a VPS. Set `<SERVICE>_BIND_ADDRESS=0.0.0.0` in `.env` to open one up, or generate with `loopbackDataPorts: false`.
-- `--proxy-only-ports` (with `--proxy`) publishes only the reverse proxy's ports; every other service is reached through it.
+- `--proxy-only-ports` (with `--proxy` and `--domain`) publishes only the reverse proxy's ports. Web services, agent gateways and agent UIs are reached through it on their own subdomains; data services (PostgreSQL, Redis and the like) stay reachable on the Docker network only, so reach them from the host another way (an SSH tunnel or `docker compose exec`).
 - When hardened, agent gateways get a memory limit (`AGENT_GATEWAY_MEMORY_LIMIT`, default `4g`).
 
 ### Lockfile, verification and audit trail
@@ -170,7 +170,7 @@ The same command and options produce the same `docker-compose.yml` on any machin
 Every stack you generate gets a `stack.lock.json` and a provenance ledger in `.boc/ledger.jsonl`.
 
 - **`stack.lock.json`** records the exact input, each service's image, and a hash of every generated file. Timestamps and secret values are left out, so the same input always gives the same `stackHash`. Secrets are never written to it.
-- **`.boc/ledger.jsonl`** gets one entry per `generate`, `add` or `remove`: who ran it, on which host, when, and the stack hash before and after. Each entry is an [in-toto](https://in-toto.io) statement and includes the hash of the one before it, so an edited, reordered or removed entry is detected. Removing the newest entries is the exception: the chain stays valid, so anchor or copy the ledger head elsewhere (signing and anchoring do this) if you need to catch that.
+- **`.boc/ledger.jsonl`** gets one entry per `generate`, `add` or `remove`: who ran it, on which host, when, and the stack hash before and after. Each entry is an [in-toto](https://in-toto.io) statement and includes the hash of the one before it, so an edited, reordered or removed entry is detected. Removing the newest entries is the exception: the chain stays valid, and per-entry signatures don't catch it either. Keep the expected ledger head somewhere else (an anchor, or a copy you control) and compare against it if you need to catch that.
 
 ```bash
 npx create-better-openclaw verify --dir my-stack            # regenerate from the lockfile, compare files on disk, check the ledger

@@ -27,8 +27,8 @@ curl -s -X POST {{AIO_SANDBOX_URL}}/v1/shell/exec -H "$H" \
   -d '{"command": "ls -la /home/gem/workspace"}'
 ```
 
-The response carries a session `id`; send it back as `"id"` to keep working in
-the same shell (same directory and environment).
+The response carries the shell's session id in `data.session_id`; send it back
+as `"id"` to keep working in the same shell (same directory and environment).
 
 ## Run Python
 
@@ -71,5 +71,5 @@ opening these in a browser.
 - The sandbox runs with Docker's seccomp filter turned off so Chromium can use
   its own sandbox. Treat it as the place for untrusted code, not as a place to
   keep secrets.
-- Long commands: pass `"async": true` and poll the session rather than holding
-  the request open.
+- Long commands: pass `"async_mode": true`, then poll with `/v1/shell/wait` or
+  `/v1/shell/view` and the session id rather than holding the request open.

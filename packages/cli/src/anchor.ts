@@ -3,7 +3,16 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from "node:path";
 import { verifyLedger } from "@better-openclaw/core";
 import pc from "picocolors";
-import { CLUSTERS, httpRpc, memoOf, type Rpc, readKeypair, sendMemo } from "./solana.js";
+import { z } from "zod";
+import {
+	CLUSTERS,
+	httpRpc,
+	memoOf,
+	type Rpc,
+	readKeypair,
+	sendMemo,
+	waitForConfirmation,
+} from "./solana.js";
 import { readLedgerEntries } from "./stack-record.js";
 
 export const ANCHORS_DIR = ".boc/anchors";
@@ -61,7 +70,10 @@ async function submit(
 				body: new Uint8Array(digest),
 			});
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			return { calendar, timestamp: Buffer.from(await res.arrayBuffer()) };
+			const timestamp = Buffer.from(await res.arrayBuffer());
+			// An empty body is no timestamp: try the next calendar instead of writing a hollow proof.
+			if (timestamp.length === 0) throw new Error("empty response");
+			return { calendar, timestamp };
 		} catch (err) {
 			errors.push(`${calendar}: ${err instanceof Error ? err.message : String(err)}`);
 		}
@@ -127,17 +139,67 @@ export async function runAnchor(
 	}
 }
 
-export function listAnchors(dirArg: string): { seq: number; ots: string }[] {
+export interface AnchorListing {
+	seq: number;
+	kind: "opentimestamps" | "solana";
+	path: string;
+	/** OpenTimestamps proof path (kept for older callers). */
+	ots?: string;
+	signature?: string;
+	cluster?: string;
+	pending?: boolean;
+}
+
+export function listAnchors(dirArg: string): AnchorListing[] {
 	const dir = join(resolve(dirArg), ANCHORS_DIR);
 	if (!existsSync(dir)) return [];
-	return readdirSync(dir)
-		.filter((f) => f.endsWith(".txt.ots"))
-		.map((f) => ({ seq: Number(f.slice(0, 5)), ots: join(dir, f) }));
+	const out: AnchorListing[] = [];
+	for (const f of readdirSync(dir).sort()) {
+		const path = join(dir, f);
+		if (f.endsWith(".txt.ots"))
+			out.push({ seq: Number(f.slice(0, 5)), kind: "opentimestamps", path, ots: path });
+		else if (f.endsWith(".solana.json")) {
+			const a = readAnchorRecord(path);
+			out.push({
+				seq: a?.seq ?? Number(f.slice(0, 5)),
+				kind: "solana",
+				path,
+				signature: a?.signature,
+				cluster: a?.cluster,
+				pending: a?.status === "pending",
+			});
+		}
+	}
+	return out;
+}
+
+const SolanaAnchorSchema = z.object({
+	status: z.literal("pending").optional(),
+	seq: z.number().int().nonnegative(),
+	entryHash: z.string(),
+	cluster: z.string(),
+	signature: z.string().min(1),
+	slot: z.number().optional(),
+	memo: z.string(),
+	payer: z.string(),
+});
+
+/** A Solana anchor record, or undefined when the file is missing or malformed. */
+function readAnchorRecord(path: string): SolanaAnchor | undefined {
+	if (!existsSync(path)) return undefined;
+	try {
+		const parsed = SolanaAnchorSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+		return parsed.success ? parsed.data : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 // ── Solana ──────────────────────────────────────────────────────────────────
 
 export interface SolanaAnchor {
+	/** "pending" while a sent transaction awaits confirmation; absent once confirmed. */
+	status?: "pending";
 	seq: number;
 	entryHash: string;
 	cluster: string;
@@ -194,7 +256,42 @@ export async function runAnchorSolana(
 	const rpc = opts.rpcImpl ?? httpRpc(url);
 	const keypair = readKeypair(opts.keypair);
 	const memo = solanaMemoFor(entry.seq, entry.hash);
-	const { signature, slot } = await sendMemo(rpc, keypair, memo);
+	mkdirSync(join(dir, ANCHORS_DIR), { recursive: true });
+	const path = join(dir, ANCHORS_DIR, `${String(entry.seq).padStart(5, "0")}.solana.json`);
+	const payer = (await import("./solana.js")).base58Encode(keypair.publicKey);
+	const save = (r: SolanaAnchor) => writeFileSync(path, `${JSON.stringify(r, null, 2)}\n`);
+
+	// A transaction sent earlier may have confirmed since: check it before paying for another.
+	const previous = readAnchorRecord(path);
+	let sent: { signature: string; slot?: number } | undefined;
+	if (previous?.status === "pending" && previous.memo === memo) {
+		sent = await waitForConfirmation(rpc, previous.signature, { timeoutMs: 15_000 });
+		if (!sent) {
+			const tx = await memoOf(rpc, previous.signature);
+			if (tx.memo === memo) sent = { signature: previous.signature, slot: tx.slot };
+		}
+		if (!sent)
+			throw new Error(
+				`Transaction ${previous.signature} for entry ${entry.seq} is still unconfirmed; run anchor verify later, or delete ${path} to send a new one.`,
+			);
+	} else if (previous && !previous.status) {
+		if (opts.json) console.log(JSON.stringify({ ...previous, existing: true }));
+		else console.log(pc.yellow(`Entry ${entry.seq} is already anchored on Solana: ${path}`));
+		return;
+	}
+	sent ??= await sendMemo(rpc, keypair, memo, {
+		onSubmitted: (signature) =>
+			save({
+				status: "pending",
+				seq: entry.seq,
+				entryHash: entry.hash,
+				cluster,
+				signature,
+				memo,
+				payer,
+			}),
+	});
+	const { signature, slot } = sent;
 
 	const record: SolanaAnchor = {
 		seq: entry.seq,
@@ -203,11 +300,9 @@ export async function runAnchorSolana(
 		signature,
 		slot,
 		memo,
-		payer: (await import("./solana.js")).base58Encode(keypair.publicKey),
+		payer,
 	};
-	mkdirSync(join(dir, ANCHORS_DIR), { recursive: true });
-	const path = join(dir, ANCHORS_DIR, `${String(entry.seq).padStart(5, "0")}.solana.json`);
-	writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
+	save(record);
 
 	if (opts.json) console.log(JSON.stringify(record));
 	else {
@@ -230,7 +325,9 @@ export async function runAnchorVerify(
 ): Promise<void> {
 	const dir = resolve(dirArg);
 	const entries = readLedgerEntries(dir);
-	const byHash = new Map(entries.map((e) => [e.hash, e.seq]));
+	// An anchor vouches for a hash; it means something only if the ledger still produces it.
+	const ledger = verifyLedger(entries);
+	const byHash = new Map(ledger.ok ? entries.map((e) => [e.hash, e.seq]) : []);
 	const root = join(dir, ANCHORS_DIR);
 	const results: {
 		seq: number;
@@ -241,7 +338,16 @@ export async function runAnchorVerify(
 	if (existsSync(root)) {
 		for (const f of readdirSync(root).sort()) {
 			if (f.endsWith(".solana.json")) {
-				const a = JSON.parse(readFileSync(join(root, f), "utf8")) as SolanaAnchor;
+				const a = readAnchorRecord(join(root, f));
+				if (!a) {
+					results.push({
+						seq: Number(f.slice(0, 5)),
+						kind: "solana",
+						status: "invalid",
+						detail: `${f} is not a valid anchor record`,
+					});
+					continue;
+				}
 				const rpc = opts.rpcImpl ?? httpRpc(opts.rpc ?? CLUSTERS[a.cluster] ?? "");
 				try {
 					const tx = await memoOf(rpc, a.signature);
@@ -251,13 +357,15 @@ export async function runAnchorVerify(
 						seq: a.seq,
 						kind: "solana",
 						status: memoOk && ledgerOk ? "valid" : "invalid",
-						detail: !tx.memo
-							? `transaction ${a.signature} not found on ${a.cluster}`
-							: !memoOk
-								? "memo does not match the entry"
-								: !ledgerOk
-									? "the ledger no longer holds this entry"
-									: `slot ${tx.slot}${tx.blockTime ? `, ${new Date(tx.blockTime * 1000).toISOString()}` : ""}`,
+						detail: !ledger.ok
+							? `the ledger is broken at entry ${ledger.brokenAt} (${ledger.reason})`
+							: !tx.memo
+								? `transaction ${a.signature} not found on ${a.cluster}`
+								: !memoOk
+									? "memo does not match the entry"
+									: !ledgerOk
+										? "the ledger no longer holds this entry"
+										: `slot ${tx.slot}${tx.blockTime ? `, ${new Date(tx.blockTime * 1000).toISOString()}` : ""}`,
 					});
 				} catch (err) {
 					results.push({
@@ -277,7 +385,7 @@ export async function runAnchorVerify(
 			}
 		}
 	}
-	const ok = results.every((r) => r.status !== "invalid");
+	const ok = ledger.ok && results.every((r) => r.status !== "invalid");
 	if (opts.json) console.log(JSON.stringify({ ok, results }, null, 2));
 	else if (results.length === 0) console.log(pc.yellow("No anchors yet."));
 	else {

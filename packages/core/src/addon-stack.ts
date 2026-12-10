@@ -152,8 +152,10 @@ function applyEnvQuirks(
 				if (!generateSecrets) break;
 				const current = envValues.get(quirk.key) || "";
 				const minBytes = quirk.fix.minBytes || 24;
-				const minHexLen = minBytes * 2;
-				if (current.length < minHexLen) {
+				// Shortest string carrying minBytes of entropy in the fix's encoding.
+				const minLen =
+					quirk.fix.type === "generate_base64url" ? Math.ceil((minBytes * 4) / 3) : minBytes * 2;
+				if (current.length < minLen) {
 					if (quirk.fix.type === "generate_hex") {
 						envValues.set(quirk.key, generateHexSecret(minBytes));
 					} else if (quirk.fix.type === "generate_base64url") {
@@ -283,15 +285,18 @@ function resolvePortConflicts(
 export function generateAddonStack(rawInput: AddonStackInput): AddonStackResult {
 	// Agent frameworks (Moltis, Pi, ...) may be requested like services. They run
 	// beside the instance's OpenClaw gateway; services go through the usual path.
-	const requested = Array.isArray(rawInput?.services) ? rawInput.services : [];
-	const agentIds = requested.filter(isAddonAgent);
+	// Validate the whole request first: a rejected request adds nothing.
+	const parsed = AddonStackInputSchema.safeParse(rawInput);
+	if (!parsed.success) return generateAddonServices(rawInput);
+	const requested = parsed.data.services;
+	const agentIds = [...new Set(requested.filter(isAddonAgent))];
 	if (agentIds.length === 0) return generateAddonServices(rawInput);
 	const base = generateAddonServices({
 		...rawInput,
 		services: requested.filter((id) => !isAddonAgent(id)),
 	});
 	try {
-		return withAddonAgents(base, agentIds, rawInput);
+		return withAddonAgents(base, agentIds, parsed.data);
 	} catch (err) {
 		return {
 			...base,
@@ -333,6 +338,13 @@ function withAddonAgents(
 	const reserved = new Set([
 		...(rawInput.reservedPorts ?? []),
 		...Object.values(base.metadata.portAssignments),
+		// Ports the instance's existing services already publish.
+		...(rawInput.existingServices ?? []).flatMap(
+			(id) =>
+				getServiceById(id)
+					?.ports.filter((p) => p.exposed)
+					.map((p) => p.host) ?? [],
+		),
 	]);
 	const portAssignments = { ...base.metadata.portAssignments };
 	const prePullImages = [...(base.metadata.prePullImages ?? [])];
@@ -360,11 +372,12 @@ function withAddonAgents(
 	for (const id of agentIds) {
 		const fw = getFrameworkById(id);
 		if (!fw) continue;
-		if (fw.id === "octopus" && (rawInput.platform ?? "linux/amd64") !== "linux/amd64") {
+		const platform = rawInput.platform ?? "linux/amd64";
+		if (fw.platforms && !fw.platforms.includes(platform)) {
 			skipped.push({
 				serviceId: id,
 				reason: "platform_unsupported",
-				details: "Octopus publishes linux/amd64 only.",
+				details: `${fw.name} publishes ${fw.platforms.join(", ")} only.`,
 			});
 			continue;
 		}
@@ -379,8 +392,11 @@ function withAddonAgents(
 		const ports = (entry.ports as string[] | undefined) ?? [];
 		if (ports.length > 0) {
 			const container = Number(ports[0]?.split(":").pop());
-			let host = Number(/:-(\d+)\}/.exec(ports[0] ?? "")?.[1] ?? container);
-			while (reserved.has(host)) host++;
+			const defaultHost = Number(/:-(\d+)\}/.exec(ports[0] ?? "")?.[1] ?? container);
+			const override = rawInput.portOverrides?.[id]?.[String(defaultHost)];
+			let host = override ?? defaultHost;
+			// An explicit override is used as given; only defaults move past taken ports.
+			if (override === undefined) while (reserved.has(host)) host++;
 			reserved.add(host);
 			portAssignments[id] = host;
 			entry.ports = [`${host}:${container}`];
@@ -407,10 +423,18 @@ function withAddonAgents(
 			frameworkVersion: "latest",
 			frameworkImageVariant: "official",
 		})) {
-			const secret = line.actualValue !== "" && /PASSWORD|TOKEN|KEY|SECRET/.test(line.key);
-			envLines.push(`# ${line.comment}`, `${line.key}=${dotenvValue(line.actualValue)}`);
-			if (secret) generated.push(line.key);
-			vars.push({ key: line.key, description: line.comment, value: line.actualValue, secret });
+			// A value the caller supplied wins over a generated one.
+			const supplied = rawInput.credentials?.[id]?.[line.key];
+			const value = supplied ?? line.actualValue;
+			const secretLike = /PASSWORD|TOKEN|KEY|SECRET/.test(line.key);
+			envLines.push(`# ${line.comment}`, `${line.key}=${dotenvValue(value)}`);
+			if (secretLike && supplied === undefined && line.actualValue !== "") generated.push(line.key);
+			vars.push({
+				key: line.key,
+				description: line.comment,
+				value,
+				secret: secretLike && value !== "",
+			});
 		}
 		envLines.push("");
 		envVars.push({ serviceName: fw.name, vars });
@@ -863,6 +887,23 @@ function generateAddonServices(rawInput: AddonStackInput): AddonStackResult {
 	// Apply env quirks after all values are generated
 	for (const svc of deployableServices) {
 		applyEnvQuirks(svc.definition, envValues, input.generateSecrets);
+	}
+	// Quirks can replace a value that an alias (${KEY}) already copied: re-resolve
+	// aliases and the structured credentials from the final values.
+	for (const svc of deployableServices) {
+		const def = svc.definition;
+		for (const envVar of [...def.environment, ...def.openclawEnvVars]) {
+			if (input.credentials[def.id]?.[envVar.key] !== undefined) continue;
+			const ref = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(envVar.defaultValue)?.[1];
+			const refValue = ref ? envValues.get(ref) : undefined;
+			if (refValue !== undefined) envValues.set(envVar.key, refValue);
+		}
+	}
+	for (const group of envVarGroups) {
+		for (const v of group.vars) {
+			const final = envValues.get(v.key);
+			if (final !== undefined) v.value = final;
+		}
 	}
 
 	// Rebuild env lines from envValues (quirks may have modified values or introduced new keys)

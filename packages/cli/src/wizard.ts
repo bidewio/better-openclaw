@@ -38,7 +38,7 @@ import {
 	text,
 } from "@clack/prompts";
 import pc from "picocolors";
-import { enforcePolicy, PolicyViolationError, printViolations } from "./policy-cli.js";
+import { adoptPolicy, enforcePolicy, PolicyViolationError, printViolations } from "./policy-cli.js";
 import { planPorts } from "./ports.js";
 import { recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
@@ -69,7 +69,10 @@ function ensureNotCancelled<T>(value: T): Exclude<T, symbol> {
  *  7. Generation with spinner
  *  8. Outro with next steps
  */
-export async function runWizard(initialProjectDir?: string): Promise<void> {
+export async function runWizard(
+	initialProjectDir?: string,
+	opts: { policy?: string } = {},
+): Promise<void> {
 	intro(pc.bgCyan(pc.black(" create-better-openclaw ")));
 
 	// ── Step 1: Project Setup ─────────────────────────────────────────────────
@@ -442,7 +445,7 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 				{ value: "vllm", label: "vLLM (Local)" },
 				{ value: "nvidia", label: "NVIDIA (Nemotron)", hint: "required for NemoClaw" },
 			],
-			initialValues: ["openai"],
+			initialValues: preset?.aiProviders ?? ["openai"],
 			required: false,
 		}),
 	);
@@ -778,13 +781,10 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 		process.exit(1);
 	}
 
-	// Fire-and-forget analytics tracking
-	const analyticsPayload = buildAnalyticsPayload(input, result.metadata, "cli", preset?.id);
-	trackAnalytics(analyticsPayload);
-
+	// Policy first: a policy can forbid analytics, so nothing is sent before it passes.
 	let policyOutcome: ReturnType<typeof enforcePolicy>;
 	try {
-		policyOutcome = enforcePolicy(String(projectDir), input, result);
+		policyOutcome = enforcePolicy(String(projectDir), input, result, opts.policy);
 	} catch (err) {
 		if (err instanceof PolicyViolationError) {
 			s.stop("Policy check failed.");
@@ -794,11 +794,17 @@ export async function runWizard(initialProjectDir?: string): Promise<void> {
 		throw err;
 	}
 
+	// Fire-and-forget analytics tracking
+	const analyticsPayload = buildAnalyticsPayload(input, result.metadata, "cli", preset?.id);
+	trackAnalytics(analyticsPayload);
+
 	await writeProject(String(projectDir), result.files, {
 		outputFormat: String(outputFormat),
 		logger,
-		afterWrite: () =>
-			recordStack(String(projectDir), input, result, "generate", { policy: policyOutcome }),
+		afterWrite: () => {
+			adoptPolicy(String(projectDir), opts.policy);
+			recordStack(String(projectDir), input, result, "generate", { policy: policyOutcome });
+		},
 	});
 
 	s.stop("Stack generated successfully!");

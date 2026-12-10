@@ -82,7 +82,15 @@ export function runSignVerify(
 	if (!opts.key && !(opts.identity && opts.issuer))
 		throw new Error("Pass --key, or --identity and --issuer for keyless signatures.");
 	const results: { seq: number; status: "valid" | "invalid" | "unsigned"; reason?: string }[] = [];
-	for (const e of readLedgerEntries(dir)) {
+	const entries = readLedgerEntries(dir);
+	// No ledger means nothing was checked: that is not a pass.
+	if (entries.length === 0) {
+		if (opts.json)
+			console.log(JSON.stringify({ ok: false, results, reason: "no ledger entries" }, null, 2));
+		else console.error(pc.red(`\nNo ledger entries in "${dir}"; nothing to verify.\n`));
+		process.exit(1);
+	}
+	for (const e of entries) {
 		const p = paths(dir, e.seq);
 		if (!existsSync(p.bundle)) {
 			results.push({ seq: e.seq, status: "unsigned" });

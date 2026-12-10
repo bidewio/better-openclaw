@@ -1,6 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
+import { z } from "zod";
 
 /** Image used to copy volume contents in and out. Pinned like every other image. */
 export const SNAPSHOT_IMAGE = "alpine:3.20";
@@ -15,22 +24,50 @@ export const defaultRunner: Runner = (cmd, args, opts) =>
 		stdio: ["ignore", "pipe", "pipe"],
 	});
 
-export interface SnapshotVolume {
+/** A snapshot id is one path component: letters, digits, dot, dash, underscore. */
+const SNAPSHOT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+/** An archive is a bare file name in the snapshot directory. */
+const ARCHIVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.tar\.gz$/;
+
+export const SnapshotVolumeSchema = z.object({
 	/** Volume key in the compose file, e.g. "postgres-data". */
-	key: string;
+	key: z.string().min(1),
 	/** Docker volume name at snapshot time, e.g. "mystack_postgres-data". */
-	name: string;
-	file: string;
+	name: z.string().min(1),
+	file: z.string().regex(ARCHIVE_NAME, "archive must be a bare .tar.gz file name"),
+});
+export type SnapshotVolume = z.infer<typeof SnapshotVolumeSchema>;
+
+export const SnapshotManifestSchema = z.object({
+	id: z.string().regex(SNAPSHOT_ID),
+	createdAt: z.string(),
+	project: z.string(),
+	stackHash: z.string().optional(),
+	/** Ledger seq of the revision that was running when the snapshot was taken. */
+	revision: z.number().int().optional(),
+	volumes: z.array(SnapshotVolumeSchema),
+});
+export type SnapshotManifest = z.infer<typeof SnapshotManifestSchema>;
+
+export function checkSnapshotId(id: string): string {
+	if (!SNAPSHOT_ID.test(id))
+		throw new Error(
+			`Invalid snapshot id "${id}": use letters, digits, ".", "-" and "_" (no slashes).`,
+		);
+	return id;
 }
 
-export interface SnapshotManifest {
-	id: string;
-	createdAt: string;
-	project: string;
-	stackHash?: string;
-	/** Ledger seq of the revision that was running when the snapshot was taken. */
-	revision?: number;
-	volumes: SnapshotVolume[];
+function parseManifest(path: string): SnapshotManifest {
+	let raw: unknown;
+	try {
+		raw = JSON.parse(readFileSync(path, "utf8"));
+	} catch {
+		throw new Error(`Snapshot manifest is not valid JSON: ${path}`);
+	}
+	const parsed = SnapshotManifestSchema.safeParse(raw);
+	if (!parsed.success)
+		throw new Error(`Snapshot manifest is malformed (${parsed.error.issues[0]?.message}): ${path}`);
+	return parsed.data;
 }
 
 /** Compose project name, as docker compose resolves it for `dir`. */
@@ -63,23 +100,42 @@ export function projectVolumes(
 }
 
 export function snapshotDir(dir: string, id: string): string {
-	return join(resolve(dir), SNAPSHOTS_DIR, id);
+	return join(resolve(dir), SNAPSHOTS_DIR, checkSnapshotId(id));
 }
 
 export function listSnapshots(dir: string): SnapshotManifest[] {
 	const root = join(resolve(dir), SNAPSHOTS_DIR);
 	if (!existsSync(root)) return [];
-	return readdirSync(root)
-		.map((id) => join(root, id, "manifest.json"))
-		.filter((p) => existsSync(p))
-		.map((p) => JSON.parse(readFileSync(p, "utf8")) as SnapshotManifest)
-		.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	const out: SnapshotManifest[] = [];
+	for (const id of readdirSync(root)) {
+		if (!SNAPSHOT_ID.test(id)) continue; // staging directories and stray files
+		const path = join(root, id, "manifest.json");
+		if (!existsSync(path)) continue;
+		try {
+			out.push(parseManifest(path));
+		} catch {
+			// a malformed manifest is skipped in listings; readSnapshot reports it
+		}
+	}
+	return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+/** Read and check a snapshot: the manifest is valid and every archive it names exists. */
 export function readSnapshot(dir: string, id: string): SnapshotManifest {
 	const path = join(snapshotDir(dir, id), "manifest.json");
 	if (!existsSync(path)) throw new Error(`No snapshot "${id}" in ${resolve(dir)}`);
-	return JSON.parse(readFileSync(path, "utf8")) as SnapshotManifest;
+	const manifest = parseManifest(path);
+	for (const v of manifest.volumes) {
+		if (!existsSync(join(snapshotDir(dir, id), v.file)))
+			throw new Error(`Snapshot "${id}" is incomplete: ${v.file} is missing`);
+	}
+	return manifest;
+}
+
+/** Compose volume keys a snapshot does not cover, out of `keys`. */
+export function uncoveredVolumes(manifest: SnapshotManifest, keys: string[]): string[] {
+	const have = new Set(manifest.volumes.map((v) => v.key));
+	return keys.filter((k) => !have.has(k));
 }
 
 /**
@@ -92,15 +148,26 @@ export function createSnapshot(
 ): SnapshotManifest {
 	const dir = resolve(dirArg);
 	const run = opts.run ?? defaultRunner;
+	const createdAt = new Date().toISOString();
+	const id = checkSnapshotId(opts.id ?? `snap-${createdAt.replace(/[:.]/g, "-").slice(0, 19)}`);
+	const published = snapshotDir(dir, id);
+	// A published snapshot is never overwritten; check before stopping anything.
+	if (existsSync(published)) throw new Error(`Snapshot "${id}" already exists; choose another id.`);
 	const project = composeProject(dir, run);
 	const volumes = projectVolumes(project, run);
-	const createdAt = new Date().toISOString();
-	const id = opts.id ?? `snap-${createdAt.replace(/[:.]/g, "-").slice(0, 19)}`;
-	const target = snapshotDir(dir, id);
+	// Write into a staging directory and publish it only when every archive is done.
+	const target = join(resolve(dir), SNAPSHOTS_DIR, `.staging-${id}-${process.pid}`);
+	rmSync(target, { recursive: true, force: true });
 	mkdirSync(target, { recursive: true });
 
-	const wasRunning = run("docker", ["compose", "ps", "-q"], { cwd: dir }).trim() !== "";
-	if (wasRunning) run("docker", ["compose", "stop"], { cwd: dir });
+	// Only the services running now are stopped, and only they are started again.
+	const running = run("docker", ["compose", "ps", "--services", "--status", "running"], {
+		cwd: dir,
+	})
+		.split("\n")
+		.map((l) => l.trim())
+		.filter(Boolean);
+	if (running.length > 0) run("docker", ["compose", "stop", ...running], { cwd: dir });
 	const saved: SnapshotVolume[] = [];
 	try {
 		for (const v of volumes) {
@@ -122,8 +189,11 @@ export function createSnapshot(
 			]);
 			saved.push({ key: v.key, name: v.name, file });
 		}
+	} catch (err) {
+		rmSync(target, { recursive: true, force: true });
+		throw err;
 	} finally {
-		if (wasRunning) run("docker", ["compose", "start"], { cwd: dir });
+		if (running.length > 0) run("docker", ["compose", "start", ...running], { cwd: dir });
 	}
 
 	const manifest: SnapshotManifest = {
@@ -135,8 +205,23 @@ export function createSnapshot(
 		volumes: saved,
 	};
 	writeFileSync(join(target, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+	renameSync(target, published);
 	return manifest;
 }
+
+/**
+ * Extract into a staging directory inside the volume first; the old contents
+ * are removed only after the archive extracted completely. The archive name
+ * arrives as $1, never as part of the script.
+ */
+const RESTORE_SCRIPT = [
+	"set -e",
+	'stage=/volume/.boc-restore; rm -rf "$stage"; mkdir "$stage"',
+	'tar xzf "/backup/$1" -C "$stage"',
+	"find /volume -mindepth 1 -maxdepth 1 ! -name .boc-restore -exec rm -rf {} +",
+	'find "$stage" -mindepth 1 -maxdepth 1 -exec mv {} /volume/ \\;',
+	'rmdir "$stage"',
+].join("\n");
 
 /**
  * Replace the stack's volume contents with a snapshot. The stack in `targetDir`
@@ -151,6 +236,7 @@ export function restoreSnapshot(
 	const targetDir = resolve(targetDirArg);
 	const run = opts.run ?? defaultRunner;
 	const source = resolve(opts.fromDir ?? targetDir);
+	// readSnapshot checks every archive exists before any volume is touched.
 	const manifest = readSnapshot(source, id);
 	const project = composeProject(targetDir, run);
 	const backup = snapshotDir(source, id);
@@ -175,7 +261,9 @@ export function restoreSnapshot(
 			SNAPSHOT_IMAGE,
 			"sh",
 			"-c",
-			`find /volume -mindepth 1 -delete && tar xzf /backup/${v.file} -C /volume`,
+			RESTORE_SCRIPT,
+			"restore",
+			v.file,
 		]);
 	}
 	return manifest;

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -128,30 +128,61 @@ describe("dataRisks", () => {
 });
 
 describe("snapshots", () => {
-	it("archives each project volume and restores by compose key", () => {
-		const dir = mkdtempSync(join(tmpdir(), "boc-snap-"));
+	/** A fake Docker: projects come from the directory, tar writes real archive files. */
+	function fakeDocker(projects: Record<string, string>, running: string[]) {
 		const calls: string[][] = [];
-		const run: Runner = (cmd, args) => {
+		const run: Runner = (cmd, args, opts) => {
 			calls.push([cmd, ...args]);
-			if (args[0] === "compose" && args[1] === "config")
-				return JSON.stringify({ name: calls.length > 6 ? "fork" : "src" });
-			if (args[0] === "volume" && args[1] === "ls")
-				return "src_pg-data\tpg-data\nsrc_cache\tcache\n";
-			if (args[0] === "compose" && args[1] === "ps") return "abc\n";
+			const joined = args.join(" ");
+			if (joined.startsWith("compose config"))
+				return JSON.stringify({ name: projects[opts?.cwd ?? ""] ?? "unknown" });
+			if (joined.startsWith("volume ls")) return "src_pg-data\tpg-data\nsrc_cache\tcache\n";
+			if (joined.startsWith("compose ps")) return `${running.join("\n")}\n`;
+			if (args.includes("czf")) {
+				const backup = args[args.indexOf("-v", args.indexOf("-v") + 1) + 1]?.split(":")[0] ?? "";
+				const file = args[args.indexOf("czf") + 1]?.replace("/backup/", "") ?? "";
+				writeFileSync(join(backup, file), "archive");
+			}
 			return "";
 		};
-		const m = createSnapshot(dir, { id: "s1", run });
-		expect(m.volumes.map((v) => v.key)).toEqual(["pg-data", "cache"]);
-		expect(calls.some((c) => c.join(" ").includes("compose stop"))).toBe(true);
-		expect(calls.some((c) => c.join(" ").includes("compose start"))).toBe(true);
-		expect(calls.filter((c) => c.includes("tar") && c.includes("czf"))).toHaveLength(2);
+		return { run, calls };
+	}
 
-		calls.length = 7;
-		restoreSnapshot(dir, "s1", { run });
+	it("restores a source stack's archives into the destination's volumes", () => {
+		const src = mkdtempSync(join(tmpdir(), "boc-snap-src-"));
+		const dest = mkdtempSync(join(tmpdir(), "boc-snap-dst-"));
+		const { run, calls } = fakeDocker({ [src]: "src", [dest]: "fork" }, ["postgres"]);
+		const m = createSnapshot(src, { id: "s1", run });
+		expect(m.volumes.map((v) => v.key)).toEqual(["pg-data", "cache"]);
+		// Only the running service is stopped and started again.
+		expect(calls.some((c) => c.join(" ") === "docker compose stop postgres")).toBe(true);
+		expect(calls.some((c) => c.join(" ") === "docker compose start postgres")).toBe(true);
+		expect(calls.some((c) => c.join(" ") === "docker compose start")).toBe(false);
+
+		calls.length = 0;
+		restoreSnapshot(dest, "s1", { fromDir: src, run });
 		const created = calls
 			.filter((c) => c[1] === "volume" && c[2] === "create")
 			.map((c) => c.at(-1));
 		expect(created).toEqual(["fork_pg-data", "fork_cache"]);
+		const restores = calls.filter((c) => c.includes("restore"));
+		expect(restores.map((c) => [c[c.indexOf("-v") + 1], c.at(-1)])).toEqual([
+			["fork_pg-data:/volume", "pg-data.tar.gz"],
+			["fork_cache:/volume", "cache.tar.gz"],
+		]);
+		expect(
+			restores.every((c) => c.some((a) => a.startsWith(`${src}/.boc/snapshots/s1:/backup`))),
+		).toBe(true);
+	});
+
+	it("refuses bad ids, existing ids and incomplete snapshots", () => {
+		const dir = mkdtempSync(join(tmpdir(), "boc-snap-x-"));
+		const { run } = fakeDocker({ [dir]: "src" }, []);
+		expect(() => createSnapshot(dir, { id: "../escape", run })).toThrow(/Invalid snapshot id/);
+		createSnapshot(dir, { id: "s1", run });
+		expect(() => createSnapshot(dir, { id: "s1", run })).toThrow(/already exists/);
+		rmSync(join(dir, ".boc/snapshots/s1/cache.tar.gz"));
+		expect(() => restoreSnapshot(dir, "s1", { run })).toThrow(/incomplete/);
 	});
 });
 

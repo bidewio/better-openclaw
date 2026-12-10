@@ -197,16 +197,17 @@ const presets: Preset[] = [
 		id: "private-knowledge",
 		name: "Private Knowledge Agent",
 		description:
-			"Regulated teams: a local model, private chat and vector search on your own server. Prompts and documents never leave it",
+			"Regulated teams: a local model (Ollama), private chat and vector search on your own server. Uses only the local model unless you add a cloud provider",
 		services: ["ollama", "open-webui", "qdrant", "postgresql", "redis", "caddy"],
 		skillPacks: [],
+		aiProviders: ["ollama"],
 		estimatedMemoryMB: 8192,
 	},
 	{
 		id: "compliance-baseline",
 		name: "Compliance Baseline",
 		description:
-			"Regulated teams: SSO, secrets in Vault, and logs and metrics kept on-site, as the base under any agent stack",
+			"Regulated teams: SSO, Vault, and logs and metrics kept on-site. Vault runs in dev mode (in memory, lost on restart): give it persistent storage and unsealing before production",
 		services: [
 			"keycloak",
 			"vault",

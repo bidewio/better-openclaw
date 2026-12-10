@@ -86,6 +86,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 	// Resolve project directory
 	const projectDir = options.projectDirectory ?? "my-openclaw-stack";
 
+	let presetProviders: string[] | undefined;
 	// If a preset is specified, load it
 	if (options.preset) {
 		const preset = getPresetById(options.preset);
@@ -97,6 +98,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		}
 		serviceIds = [...preset.services];
 		skillPackIds = [...preset.skillPacks];
+		presetProviders = preset.aiProviders;
 		console.log(pc.cyan(`Using preset: ${preset.name}`));
 		console.log(pc.dim(preset.description));
 	}
@@ -176,10 +178,10 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		);
 	}
 
-	// Parse AI providers - default to OpenAI like the wizard does
+	// Parse AI providers - the preset's, else OpenAI like the wizard does
 	let aiProvidersList = options.aiProviders
 		? options.aiProviders.split(",").map((p) => p.trim())
-		: ["openai"];
+		: (presetProviders ?? ["openai"]);
 
 	// --llm shortcut: sets the AI provider and auto-adds ollama service if needed
 	if (options.llm) {
@@ -361,7 +363,10 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		force: options.force,
 		outputFormat: options.outputFormat,
 		logger,
-		afterWrite: () => recordStack(projectDir, input, result, "generate", { policy: policyOutcome }),
+		afterWrite: () => {
+			adoptPolicy(projectDir, options.policy);
+			recordStack(projectDir, input, result, "generate", { policy: policyOutcome });
+		},
 	});
 
 	// Summary

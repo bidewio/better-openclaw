@@ -58,5 +58,6 @@ those three until the tags exist.
 
 1. Bump `@better-openclaw/core` to the release containing this change.
 2. Pass agent ids through `services` in `server/betterOpenclaw.ts` unchanged.
-3. Show agents in the service picker (`getFrameworks()` filtered with
-   `isAddonAgent`), with the notes above for Octopus and the workspace agents.
+3. Show agents in the service picker with
+   `getAllFrameworks().filter((f) => isAddonAgent(f.id))`, with the notes above
+   for Octopus and the workspace agents.

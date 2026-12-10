@@ -366,6 +366,8 @@ export const PresetSchema = z.object({
 	services: z.array(z.string()),
 	skillPacks: z.array(z.string()).default([]),
 	estimatedMemoryMB: z.number().int().min(0).optional(),
+	/** Model providers this preset is meant for (e.g. only local ones); defaults apply when absent. */
+	aiProviders: z.array(z.string()).optional(),
 });
 
 // ─── Generation Input ───────────────────────────────────────────────────────

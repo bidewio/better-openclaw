@@ -1082,6 +1082,8 @@ export function generateSkillFiles(
 
 		for (const skill of definition.skills) {
 			const template = skillTemplates[skill.skillId];
+			// The catalog has the full guide: let it write the file instead of generic notes.
+			if (!template && options.includeCatalog && SKILL_BODIES[skill.skillId]) continue;
 			if (!template) {
 				// Generate a generic skill file if no template exists
 				const generic = generateGenericSkill(

@@ -118,7 +118,7 @@ export const agentZeroFramework = containerAgent({
 /**
  * Pi (earendil-works/pi): minimal, self-extensible terminal coding agent. The
  * image ships bettermemory's Pi extension, so sessions keep SOUL.md, USER.md and
- * MEMORY.md between runs. Use it with `docker compose exec pi pi`.
+ * MEMORY.md between runs. Use it with `docker compose exec pi-companion pi` (in a clawexa addon stack the service is `pi`).
  */
 export const piFramework = containerAgent({
 	id: "pi",
@@ -140,7 +140,7 @@ export const piFramework = containerAgent({
 /**
  * The Harness / Ghost Bot (EvolvingLMMs-Lab/the-harness): autonomous agent with
  * a local behaviour tree and a headless browser. Use it with
- * `docker compose exec the-harness the-harness`.
+ * `docker compose exec the-harness-companion the-harness` (`the-harness` in a clawexa addon stack).
  */
 export const theHarnessFramework = containerAgent({
 	id: "the-harness",
@@ -162,7 +162,7 @@ export const theHarnessFramework = containerAgent({
 /**
  * Octopus Superintelligence OS (miuuyy/Octopus-SI-OS): research-preview agentic
  * OS for long-horizon autonomy, run as its headless Linux runtime. linux/amd64
- * only. Set it up once with `docker compose exec octopus octopus setup`.
+ * only. Set it up once with `docker compose exec octopus-companion octopus setup` (`octopus` in a clawexa addon stack).
  */
 export const octopusFramework = containerAgent({
 	id: "octopus",
@@ -173,6 +173,7 @@ export const octopusFramework = containerAgent({
 	runtime: "rust",
 	image: "ghcr.io/bidewio/octopus",
 	pinnedVersion: "0.1.1",
+	platforms: ["linux/amd64"],
 	volumes: { "octopus-home": "/home/agent/.octopus" },
 	env: [],
 	providerKeys: COMMON_PROVIDER_KEYS,

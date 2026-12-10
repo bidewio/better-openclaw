@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { type GenerationInput, generate, getPresetById, verifyLedger } from "@better-openclaw/core";
 import { describe, expect, it } from "vitest";
 import { preserveEnvValues, readLedgerEntries, readLock, recordStack } from "./stack-record.js";
@@ -58,26 +59,34 @@ describe("preserveEnvValues", () => {
 });
 
 describe("preserveEnvValues review fixes", () => {
-	it("reads CRLF files, refreshes COMPOSE_FILE and updates embedded bundles", () => {
+	it("reads CRLF files, refreshes COMPOSE_FILE and leaves other files alone", () => {
 		const dir = mkdtempSync(join(tmpdir(), "boc-env2-"));
 		writeFileSync(
 			join(dir, ".env"),
 			"POSTGRES_PASSWORD=keepme\r\nCOMPOSE_FILE=docker-compose.yml\r\n",
 		);
 		const env = "POSTGRES_PASSWORD=fresh\nCOMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml\n";
-		const files = {
-			".env": env,
-			"cloud-init.yml":
-				"      POSTGRES_PASSWORD=fresh\n      COMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml\n",
-		};
+		const files = { ".env": env, ".env.example": "POSTGRES_PASSWORD=\n" };
 		preserveEnvValues(dir, files);
 		expect(files[".env"]).toBe(
 			"POSTGRES_PASSWORD=keepme\nCOMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml\n",
 		);
-		expect(files["cloud-init.yml"]).toContain("      POSTGRES_PASSWORD=keepme\n");
-		expect(files["cloud-init.yml"]).toContain(
-			"COMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml",
-		);
+		expect(files[".env.example"]).toBe("POSTGRES_PASSWORD=\n");
+	});
+
+	it("builds cloud-init from the kept .env values", () => {
+		const i = { ...input(), deployTarget: "cloud-init" } as GenerationInput;
+		const first = generate(i);
+		const kept = first.files[".env"] ?? "";
+		const again = generate(i, { keepEnv: kept });
+		const assignments = (env: string) => env.split("\n").filter((l) => /^[A-Z_]+=/.test(l));
+		expect(assignments(again.files[".env"] ?? "")).toEqual(assignments(kept));
+		// The bundle embeds the kept .env: every generated secret value appears in it.
+		const secret = assignments(kept).find((l) => /PASSWORD=.{16,}/.test(l));
+		if (!secret) throw new Error("no generated password");
+		const bundle = again.files["cloud-init.yml"] ?? "";
+		const embedded = bundle.includes(secret) || decodedArchive(bundle).includes(secret);
+		expect(embedded).toBe(true);
 	});
 
 	it("leaves the lockfile alone when the ledger is unreadable", () => {
@@ -96,3 +105,10 @@ describe("preserveEnvValues review fixes", () => {
 		expect(readLock(dir)?.stackHash).toBe(first.lock.stackHash);
 	});
 });
+
+/** Text of the base64 tar archive in a cloud-init file (enough to search for a line). */
+function decodedArchive(cloudInit: string): string {
+	const b64 = /content: ([A-Za-z0-9+/=]{100,})/.exec(cloudInit)?.[1];
+	if (!b64) return "";
+	return gunzipSync(Buffer.from(b64, "base64")).toString("latin1");
+}

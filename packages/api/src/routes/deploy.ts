@@ -230,6 +230,12 @@ const deployPost = createRoute({
 						envContent: z.string().describe("Raw .env file content"),
 						description: z.string().optional().describe("Optional project description"),
 						serverId: z.string().optional().describe("Optional server ID to deploy to"),
+						files: z
+							.record(z.string(), z.string())
+							.optional()
+							.describe(
+								"Project files the compose mounts (e.g. omnara/gateway.nginx.conf), keyed by path; inlined as compose configs",
+							),
 					}),
 				},
 			},
@@ -281,6 +287,7 @@ route.openapi(deployPost, async (c: any) => {
 		envContent,
 		description,
 		serverId,
+		files,
 	} = c.req.valid("json");
 
 	const ssrfError = validateInstanceUrl(instanceUrl);
@@ -308,6 +315,7 @@ route.openapi(deployPost, async (c: any) => {
 		projectName,
 		composeYaml,
 		envContent,
+		files,
 		description,
 		serverId,
 		logger,

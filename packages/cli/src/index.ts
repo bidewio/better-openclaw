@@ -157,7 +157,7 @@ const generateCmd = new Command("generate")
 			}
 		} else {
 			try {
-				await runWizard(projectDirectory);
+				await runWizard(projectDirectory, { policy: options.policy as string | undefined });
 			} catch (err) {
 				if (err instanceof Error && err.message === "USER_CANCELLED") {
 					process.exit(0);
@@ -1015,7 +1015,13 @@ anchorCmd
 		const list = listAnchors(options.dir);
 		if (program.opts().json) console.log(JSON.stringify(list));
 		else if (list.length === 0) console.log(pc.yellow("No anchors yet."));
-		else for (const a of list) console.log(`entry ${a.seq}  ${a.ots}`);
+		else
+			for (const a of list)
+				console.log(
+					a.kind === "solana"
+						? `entry ${a.seq}  solana ${a.cluster ?? "?"} ${a.signature ?? "?"}${a.pending ? " (pending)" : ""}`
+						: `entry ${a.seq}  opentimestamps ${a.path}`,
+				);
 	});
 
 // ─── completion command ─────────────────────────────────────────────────────

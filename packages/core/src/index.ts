@@ -45,7 +45,7 @@ export {
 	getPrimaryFrameworks,
 	registerFramework,
 } from "./frameworks/index.js";
-export { generate, generateServicesDoc } from "./generate.js";
+export { generate, generateServicesDoc, keepEnvValues } from "./generate.js";
 export { generateCaddyfile } from "./generators/caddy.js";
 export { generateClaudeMd } from "./generators/claude-md.js";
 export { generateCloneScripts } from "./generators/clone-repos.js";

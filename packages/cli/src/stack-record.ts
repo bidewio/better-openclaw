@@ -7,6 +7,7 @@ import {
 	buildProvenanceStatement,
 	type GenerationInput,
 	type GenerationResult,
+	keepEnvValues,
 	LEDGER_PATH,
 	type LedgerEntry,
 	LOCKFILE_NAME,
@@ -19,6 +20,7 @@ import {
 	serializeLedgerEntry,
 	serializeLockfile,
 } from "@better-openclaw/core";
+import { z } from "zod";
 
 /** Who ran the command: BOC_ACTOR, then git user.email, then the OS user. */
 export function resolveActor(): string {
@@ -41,16 +43,33 @@ export function resolveActor(): string {
 
 export const REVISIONS_DIR = ".boc/revisions";
 
-export interface Revision {
-	seq: number;
-	lock: StackLockfile;
-	/** Generated files at that revision, without env files (they hold secrets). */
-	files: Record<string, string>;
-}
+/**
+ * A stored revision. The lock is checked the same way stack.lock.json is
+ * (parseLockfile), so a malformed file never reaches rollback.
+ */
+export const RevisionSchema = z.object({
+	seq: z.number().int().nonnegative(),
+	lock: z.unknown().transform((value, ctx) => {
+		try {
+			return parseLockfile(JSON.stringify(value));
+		} catch (err) {
+			ctx.addIssue({ code: "custom", message: err instanceof Error ? err.message : String(err) });
+			return z.NEVER;
+		}
+	}),
+	/** Generated files at that revision, without files that hold secrets. */
+	files: z.record(z.string(), z.string()),
+});
+export type Revision = z.output<typeof RevisionSchema>;
 
-function isEnvFile(path: string): boolean {
+/**
+ * Files never stored in revisions because they carry secret values: env files,
+ * and deployment bundles that embed the .env (cloud-init.yml). Rollback builds
+ * these again from the current .env.
+ */
+export function holdsSecrets(path: string): boolean {
 	const name = path.split("/").pop() ?? path;
-	return name === ".env" || name.startsWith(".env.");
+	return name === ".env" || name.startsWith(".env.") || name === "cloud-init.yml";
 }
 
 export function revisionPath(dir: string, seq: number): string {
@@ -60,7 +79,16 @@ export function revisionPath(dir: string, seq: number): string {
 export function readRevision(dir: string, seq: number): Revision | undefined {
 	const path = revisionPath(dir, seq);
 	if (!existsSync(path)) return undefined;
-	return JSON.parse(readFileSync(path, "utf8")) as Revision;
+	let raw: unknown;
+	try {
+		raw = JSON.parse(readFileSync(path, "utf8"));
+	} catch {
+		throw new Error(`Revision ${seq} is not valid JSON: ${path}`);
+	}
+	const parsed = RevisionSchema.safeParse(raw);
+	if (!parsed.success)
+		throw new Error(`Revision ${seq} is malformed: ${parsed.error.issues[0]?.message}`);
+	return parsed.data;
 }
 
 export function readLock(dir: string): StackLockfile | undefined {
@@ -115,7 +143,7 @@ export function recordStack(
 
 	// Keep this revision's files so rollback works even after a better-openclaw upgrade.
 	const files = Object.fromEntries(
-		Object.entries(result.files).filter(([path]) => !isEnvFile(path)),
+		Object.entries(result.files).filter(([path]) => !holdsSecrets(path)),
 	);
 	const revPath = revisionPath(dir, entry.seq);
 	mkdirSync(dirname(revPath), { recursive: true });
@@ -123,47 +151,15 @@ export function recordStack(
 	return { lock, entry };
 }
 
-/** Values the generator owns: always take the new ones (they track the stack's compose files). */
-const GENERATOR_OWNED_ENV = new Set(["COMPOSE_FILE", "COMPOSE_PROFILES"]);
-
 /**
  * Keep the values already in the project's .env for every key the new .env
  * also has, so regenerating a stack (add, remove, rollback) never rotates
- * secrets out from under running services and their stored data.
+ * secrets out from under running services and their stored data. Only `.env`
+ * is changed; bundles that embed it are built from the kept values by
+ * `generate(input, { keepEnv })`.
  */
 export function preserveEnvValues(dir: string, files: Record<string, string>): void {
 	const envPath = join(dir, ".env");
 	if (!existsSync(envPath) || files[".env"] === undefined) return;
-	const existing = new Map<string, string>();
-	for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
-		const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
-		if (m?.[1] !== undefined) existing.set(m[1], m[2] ?? "");
-	}
-	const kept = (key: string | undefined) =>
-		key !== undefined && existing.has(key) && !GENERATOR_OWNED_ENV.has(key);
-	// Fresh values replaced by kept ones, so bundles that embed the .env can follow.
-	const swapped = new Map<string, string>();
-	files[".env"] = files[".env"]
-		.split("\n")
-		.map((line) => {
-			const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
-			if (!m?.[1] || !kept(m[1])) return line;
-			if (m[2] !== existing.get(m[1]))
-				swapped.set(`${m[1]}=${m[2]}`, `${m[1]}=${existing.get(m[1])}`);
-			return `${m[1]}=${existing.get(m[1])}`;
-		})
-		.join("\n");
-	if (swapped.size === 0) return;
-	// Deployment bundles (cloud-init.yml) embed the .env generated with them, indented.
-	for (const [path, content] of Object.entries(files)) {
-		if (path === ".env" || !content.includes("=")) continue;
-		files[path] = content
-			.split("\n")
-			.map((line) => {
-				const m = /^(\s*)(\S.*)$/.exec(line);
-				const to = m?.[2] !== undefined ? swapped.get(m[2]) : undefined;
-				return to === undefined ? line : `${m?.[1] ?? ""}${to}`;
-			})
-			.join("\n");
-	}
+	files[".env"] = keepEnvValues(files[".env"], readFileSync(envPath, "utf8"));
 }

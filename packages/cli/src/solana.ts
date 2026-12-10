@@ -160,15 +160,17 @@ export function signedTransaction(
 
 // ── RPC ─────────────────────────────────────────────────────────────────────
 
-export type Rpc = (method: string, params: unknown[]) => Promise<unknown>;
+/** `signal` lets a caller abort a request whose time budget ran out. */
+export type Rpc = (method: string, params: unknown[], signal?: AbortSignal) => Promise<unknown>;
 
 export function httpRpc(url: string, fetchImpl: typeof fetch = fetch): Rpc {
 	let id = 0;
-	return async (method, params) => {
+	return async (method, params, signal) => {
 		const res = await fetchImpl(url, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+			signal,
 		});
 		if (!res.ok) throw new Error(`${method}: HTTP ${res.status}`);
 		const body = (await res.json()) as { result?: unknown; error?: { message?: string } };
@@ -183,7 +185,12 @@ export async function sendMemo(
 	rpc: Rpc,
 	keypair: Keypair,
 	memo: string,
-	opts: { timeoutMs?: number; pollMs?: number } = {},
+	opts: {
+		timeoutMs?: number;
+		pollMs?: number;
+		/** Called once the transaction is sent, before confirmation, so the signature can be saved. */
+		onSubmitted?: (signature: string) => void;
+	} = {},
 ): Promise<{ signature: string; slot?: number }> {
 	const latest = (await rpc("getLatestBlockhash", [{ commitment: "confirmed" }])) as {
 		value: { blockhash: string };
@@ -191,21 +198,50 @@ export async function sendMemo(
 	const message = memoMessage(keypair.publicKey, latest.value.blockhash, memo);
 	const { wire, signature } = signedTransaction(message, keypair.secretSeed);
 	await rpc("sendTransaction", [Buffer.from(wire).toString("base64"), { encoding: "base64" }]);
+	opts.onSubmitted?.(signature);
 
+	const confirmed = await waitForConfirmation(rpc, signature, opts);
+	if (confirmed) return confirmed;
+	throw new Error(
+		`Transaction ${signature} was not confirmed in time; check it later with anchor verify.`,
+	);
+}
+
+/**
+ * Poll until the signature is confirmed or the deadline passes. Every request
+ * gets only the time left, and is aborted when it runs out.
+ */
+export async function waitForConfirmation(
+	rpc: Rpc,
+	signature: string,
+	opts: { timeoutMs?: number; pollMs?: number } = {},
+): Promise<{ signature: string; slot?: number } | undefined> {
 	const deadline = Date.now() + (opts.timeoutMs ?? 60_000);
 	while (Date.now() < deadline) {
-		const status = (await rpc("getSignatureStatuses", [[signature]])) as {
-			value: ({ slot: number; confirmationStatus?: string; err: unknown } | null)[];
-		};
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()));
+		let status: { value: ({ slot: number; confirmationStatus?: string; err: unknown } | null)[] };
+		try {
+			status = (await Promise.race([
+				rpc("getSignatureStatuses", [[signature]], controller.signal),
+				new Promise((_, reject) =>
+					controller.signal.addEventListener("abort", () => reject(new Error("timed out"))),
+				),
+			])) as typeof status;
+		} catch (err) {
+			if (controller.signal.aborted) return undefined;
+			throw err;
+		} finally {
+			clearTimeout(timer);
+		}
 		const s = status.value[0];
 		if (s?.err) throw new Error(`Transaction ${signature} failed: ${JSON.stringify(s.err)}`);
 		if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized"))
 			return { signature, slot: s.slot };
-		await new Promise((r) => setTimeout(r, opts.pollMs ?? 1000));
+		const wait = Math.min(opts.pollMs ?? 1000, Math.max(0, deadline - Date.now()));
+		await new Promise((r) => setTimeout(r, wait));
 	}
-	throw new Error(
-		`Transaction ${signature} was not confirmed in time; check it later with anchor verify.`,
-	);
+	return undefined;
 }
 
 /** Fetch a transaction and return its memo text, or undefined if it has none. */
@@ -219,9 +255,10 @@ export async function memoOf(
 	])) as {
 		slot: number;
 		blockTime?: number;
-		meta?: { logMessages?: string[] };
+		meta?: { err?: unknown; logMessages?: string[] };
 	} | null;
-	if (!tx) return {};
+	// A failed transaction can still log its memo; it anchors nothing.
+	if (!tx || tx.meta?.err) return {};
 	// The memo program logs: `Program log: Memo (len N): "<text>"`
 	const line = tx.meta?.logMessages?.find((l) => l.includes("Memo (len"));
 	const memo = line ? /Memo \(len \d+\): "(.*)"$/.exec(line)?.[1] : undefined;

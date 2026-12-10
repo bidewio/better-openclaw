@@ -1,23 +1,9 @@
-import type { ResolverOutput } from "../types.js";
+import type { AgentFramework, ResolverOutput } from "../types.js";
 
 // ─── Framework Identifiers ──────────────────────────────────────────────────
 
-export type AgentFrameworkId =
-	| "openclaw"
-	| "copaw"
-	| "nanoclaw"
-	| "nanobot"
-	| "zeroclaw"
-	| "memu"
-	| "claude-code"
-	| "codex"
-	| "hermes"
-	| "moltis"
-	| "ironclaw"
-	| "agent-zero"
-	| "pi"
-	| "the-harness"
-	| "octopus";
+/** Framework ids, derived from AgentFrameworkSchema (the one list of ids). */
+export type AgentFrameworkId = AgentFramework;
 
 // ─── Gateway Build Types ────────────────────────────────────────────────────
 
@@ -100,6 +86,8 @@ export interface AgentFrameworkDefinition {
 
 	/** Whether this framework can run as a companion service alongside another primary. */
 	canBeCompanion: boolean;
+	/** Platforms its image is published for; absent means every platform. */
+	platforms?: string[];
 
 	/** Docker network name this framework uses (replaces hardcoded "openclaw-network"). */
 	networkName: string;

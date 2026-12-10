@@ -10,7 +10,7 @@ import {
 	type StackLockfile,
 } from "@better-openclaw/core";
 import { enforcePolicy, PolicyViolationError, printViolations } from "./policy-cli.js";
-import { preserveEnvValues, readLock, recordStack } from "./stack-record.js";
+import { readLock, recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
 
 /** Defaults used for stacks generated before lockfiles existed. */
@@ -66,13 +66,20 @@ export function currentStack(dir: string): {
  * Generate from `input`, keep the secrets already in `dir`, write the files and
  * record the change in the lockfile and ledger.
  */
+/** The project's .env, if it has one. */
+export function currentEnv(dir: string): string | undefined {
+	const path = join(dir, ".env");
+	return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+}
+
 export async function regenerate(
 	dir: string,
 	input: GenerationInput,
 	action: StackAction,
 	opts: { ref?: string; policy?: PolicyOutcome } = {},
 ): Promise<{ result: GenerationResult; lock: StackLockfile }> {
-	const result = generate(input);
+	// Keep the current .env values; bundles that embed the .env are built from them.
+	const result = generate(input, { keepEnv: currentEnv(dir) });
 	let policy = opts.policy;
 	try {
 		policy = enforcePolicy(dir, input, result) ?? policy;
@@ -83,7 +90,6 @@ export async function regenerate(
 		}
 		throw err;
 	}
-	preserveEnvValues(dir, result.files);
 	await writeProject(dir, result.files, { force: true });
 	const { lock } = recordStack(dir, input, result, action, { ...opts, policy });
 	return { result, lock };

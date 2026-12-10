@@ -13,14 +13,16 @@ import {
 	PolicyViolationError,
 	printViolations,
 } from "./policy-cli.js";
-import { defaultRunner, type Runner, restoreSnapshot } from "./snapshots.js";
 import {
-	preserveEnvValues,
-	readLedgerEntries,
-	readLock,
-	readRevision,
-	recordStack,
-} from "./stack-record.js";
+	composeProject,
+	defaultRunner,
+	type Runner,
+	readSnapshot,
+	restoreSnapshot,
+	uncoveredVolumes,
+} from "./snapshots.js";
+import { currentEnv } from "./stack-ops.js";
+import { readLedgerEntries, readLock, readRevision, recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
 
 export interface DataRisk {
@@ -34,21 +36,50 @@ export interface DataRisk {
  * change. Databases migrate their files forward only, so running an older image
  * on newer data can fail or corrupt it.
  */
-export function dataRisks(current: StackLockfile, target: StackLockfile): DataRisk[] {
+export function dataRisks(
+	current: StackLockfile,
+	target: StackLockfile,
+	/** Earlier locks, newest first: the image that last ran a service no longer in `current`. */
+	history: StackLockfile[] = [],
+): DataRisk[] {
 	const now = new Map(current.services.map((s) => [s.id, s]));
 	const risks: DataRisk[] = [];
 	for (const t of target.services) {
-		const c = now.get(t.id);
-		if (!c || c.image === t.image) continue;
+		const last =
+			now.get(t.id) ?? history.map((l) => l.services.find((s) => s.id === t.id)).find(Boolean);
+		if (!last || last.image === t.image) continue;
 		const hasData = t.volumes.length > 0 || (getServiceById(t.id)?.volumes.length ?? 0) > 0;
-		if (hasData) risks.push({ service: t.id, from: c.image, to: t.image });
+		if (hasData) risks.push({ service: t.id, from: last.image, to: t.image });
 	}
 	return risks;
 }
 
-function envFilesFor(lock: StackLockfile): GenerationResult {
-	// Regenerate only to get env files (and metadata) for this input; config files come from the revision.
-	return generate(lock.input);
+/** Compose volume keys a service uses in a lock ("name:path" entries). */
+function volumeKeys(lock: StackLockfile, serviceId: string): string[] {
+	const svc = lock.services.find((s) => s.id === serviceId);
+	return (svc?.volumes ?? [])
+		.map((v) => v.split(":")[0] ?? "")
+		.filter((name) => name && !/^[.$/~]/.test(name));
+}
+
+/** Locks of every stored revision, newest first. */
+function lockHistory(dir: string): StackLockfile[] {
+	const out: StackLockfile[] = [];
+	for (const e of readLedgerEntries(dir).reverse()) {
+		try {
+			const rev = readRevision(dir, e.seq);
+			if (rev) out.push(rev.lock);
+		} catch {
+			// a malformed revision adds no history
+		}
+	}
+	return out;
+}
+
+function envFilesFor(lock: StackLockfile, dir: string): GenerationResult {
+	// Regenerate for env files, metadata and secret-bearing bundles, built from the current
+	// .env values; the other config files come from the revision.
+	return generate(lock.input, { keepEnv: currentEnv(dir) });
 }
 
 export async function runRollback(
@@ -71,12 +102,10 @@ export async function runRollback(
 		throw new Error(`No revision "${opts.to}". Known revisions: ${known.join(", ") || "none"}`);
 	}
 	const current = readLock(dir);
-	if (current?.stackHash === rev.lock.stackHash) {
-		console.log(pc.yellow(`The stack already matches revision ${seq}.`));
-		return;
-	}
+	// A matching lock only means the config needs no rewrite; requested data and startup still happen.
+	const configMatches = current?.stackHash === rev.lock.stackHash;
 
-	const risks = current ? dataRisks(current, rev.lock) : [];
+	const risks = current ? dataRisks(current, rev.lock, lockHistory(dir)) : [];
 	if (risks.length > 0 && !opts.withData && !opts.force) {
 		console.error(pc.red("\nRolling back config alone could break these services' data:"));
 		for (const r of risks) console.error(pc.red(`  - ${r.service}: ${r.from} → ${r.to}`));
@@ -88,13 +117,37 @@ export async function runRollback(
 		process.exit(1);
 	}
 
-	const regenerated = envFilesFor(rev.lock);
-	const files: Record<string, string> = { ...rev.files };
-	for (const name of [".env", ".env.example"]) {
-		const content = regenerated.files[name];
-		if (content !== undefined) files[name] = content;
+	// Check the snapshot before anything is stopped: it exists, is complete, and covers the risks.
+	if (opts.withData) {
+		const snapshot = readSnapshot(dir, opts.withData);
+		const missing = risks.flatMap((r) =>
+			uncoveredVolumes(snapshot, volumeKeys(rev.lock, r.service)),
+		);
+		if (missing.length > 0 && !opts.force) {
+			console.error(
+				pc.red(
+					`\nSnapshot "${opts.withData}" has no copy of ${missing.join(", ")}, which the rollback changes. Choose a snapshot that does, or pass --force.\n`,
+				),
+			);
+			process.exit(1);
+		}
+		if (snapshot.stackHash && snapshot.stackHash !== rev.lock.stackHash && !opts.force) {
+			console.error(
+				pc.red(
+					`\nSnapshot "${opts.withData}" was taken from a different stack revision than ${seq}. Pass --force to restore it anyway.\n`,
+				),
+			);
+			process.exit(1);
+		}
 	}
-	preserveEnvValues(dir, files);
+
+	const regenerated = envFilesFor(rev.lock, dir);
+	const files: Record<string, string> = { ...rev.files };
+	// Env files and secret-bearing bundles are not stored in revisions; take them from the regeneration.
+	for (const [name, content] of Object.entries(regenerated.files)) {
+		if (!(name in files) && (name.startsWith(".env") || name === "cloud-init.yml"))
+			files[name] = content;
+	}
 
 	let policy: ReturnType<typeof enforcePolicy>;
 	try {
@@ -112,23 +165,28 @@ export async function runRollback(
 		restoreSnapshot(dir, opts.withData, { run });
 	}
 
-	// Remove generated files the target revision did not have.
-	for (const path of Object.keys(current?.files ?? {})) {
-		if (!(path in files)) rmSync(join(dir, path), { force: true });
+	let ledgerSeq: number | undefined;
+	if (!configMatches) {
+		// Remove generated files the target revision did not have.
+		for (const path of Object.keys(current?.files ?? {})) {
+			if (!(path in files)) rmSync(join(dir, path), { force: true });
+		}
+		await writeProject(dir, files, { force: true });
+		const { entry } = recordStack(dir, rev.lock.input, { ...regenerated, files }, "rollback", {
+			ref: `revision ${seq}${opts.withData ? ` with data ${opts.withData}` : ""}`,
+			lock: rev.lock,
+			policy,
+		});
+		ledgerSeq = entry.seq;
+	} else if (!opts.withData && !opts.up) {
+		console.log(pc.yellow(`The stack already matches revision ${seq}.`));
+		return;
 	}
-	await writeProject(dir, files, { force: true });
-	const { entry } = recordStack(dir, rev.lock.input, { ...regenerated, files }, "rollback", {
-		ref: `revision ${seq}${opts.withData ? ` with data ${opts.withData}` : ""}`,
-		lock: rev.lock,
-		policy,
-	});
 
 	if (opts.up) run("docker", ["compose", "up", "-d"], { cwd: dir });
 
 	if (opts.json) {
-		console.log(
-			JSON.stringify({ rolledBackTo: seq, stackHash: rev.lock.stackHash, ledgerSeq: entry.seq }),
-		);
+		console.log(JSON.stringify({ rolledBackTo: seq, stackHash: rev.lock.stackHash, ledgerSeq }));
 	} else {
 		console.log(
 			pc.green(`\nRolled back to revision ${seq} (stack ${rev.lock.stackHash.slice(0, 12)}).`),
@@ -162,11 +220,14 @@ export async function runFork(
 	const input = { ...base.input, projectName };
 	const result = generate(input);
 
-	// The fork carries the source's policy.
+	// The fork carries the source's policy, and must also satisfy one the destination already has.
 	const sourcePolicy = findPolicyPath(source);
+	const destPolicy = process.env.BOC_POLICY ? undefined : findPolicyPath(dest);
 	let policy: ReturnType<typeof enforcePolicy>;
 	try {
 		policy = enforcePolicy(dest, input, result, sourcePolicy);
+		if (destPolicy && destPolicy !== sourcePolicy)
+			policy = enforcePolicy(dest, input, result, destPolicy) ?? policy;
 	} catch (err) {
 		if (err instanceof PolicyViolationError) {
 			printViolations(err.outcome, { blocked: true });
@@ -175,18 +236,32 @@ export async function runFork(
 		throw err;
 	}
 
+	if (opts.withData) {
+		// Check the snapshot first, so a failed fork leaves nothing written.
+		readSnapshot(source, opts.withData);
+		// Data goes into the fork's own volumes: refuse when both resolve to one Compose project.
+		const run = opts.run ?? defaultRunner;
+		const sourceProject = composeProject(source, run);
+		const destProject = composeProjectNameFor(dest, result.files);
+		if (sourceProject === destProject)
+			throw new Error(
+				`The fork would use the source's Compose project "${sourceProject}" and its volumes. Fork into a directory with another name, or set COMPOSE_PROJECT_NAME for one of them.`,
+			);
+	}
+
 	await writeProject(dest, result.files, { force: opts.force });
 	if (sourcePolicy && !process.env.BOC_POLICY) {
 		const target = join(dest, ".boc/policy.yml");
 		mkdirSync(dirname(target), { recursive: true });
 		if (!existsSync(target)) copyFileSync(sourcePolicy, target);
 	}
+
+	// Restore before recording, so the history claims a data fork only once it happened.
+	if (opts.withData) restoreSnapshot(dest, opts.withData, { fromDir: source, run: opts.run });
 	const { lock } = recordStack(dest, input, result, "fork", {
 		ref: `${base.stackHash} from ${source}${opts.withData ? ` with data ${opts.withData}` : ""}`,
 		policy,
 	});
-
-	if (opts.withData) restoreSnapshot(dest, opts.withData, { fromDir: source, run: opts.run });
 
 	if (opts.json) {
 		console.log(
@@ -208,4 +283,19 @@ export async function runFork(
 			),
 		);
 	}
+}
+
+/**
+ * The Compose project name a directory will run as, without Docker: a top-level
+ * `name:` in its compose file, else COMPOSE_PROJECT_NAME in its .env, else the
+ * directory name normalised as Compose does.
+ */
+export function composeProjectNameFor(dir: string, files: Record<string, string>): string {
+	const named = /^name:\s*["']?([^"'\s]+)/m.exec(files["docker-compose.yml"] ?? "")?.[1];
+	if (named) return named;
+	const env = /^COMPOSE_PROJECT_NAME=["']?([^"'\s]+)/m.exec(files[".env"] ?? "")?.[1];
+	if (env) return env.toLowerCase();
+	return basename(dir)
+		.toLowerCase()
+		.replace(/[^a-z0-9_-]/g, "");
 }

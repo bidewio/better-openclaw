@@ -1,10 +1,9 @@
 import { randomBytes } from "node:crypto";
+import type { z } from "zod";
+import type { SecretFormatSchema } from "../schema.js";
 
-export interface SecretFormat {
-	encoding?: "hex" | "base64" | "base64url";
-	bytes?: number;
-	template?: string;
-}
+/** Secret format as written in definitions (schema input, before defaults apply). */
+export type SecretFormat = z.input<typeof SecretFormatSchema>;
 
 /** A fresh secret in the format a service expects (default: 24 random bytes as hex). */
 export function generateSecretValue(format?: SecretFormat): string {

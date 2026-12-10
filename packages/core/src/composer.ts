@@ -2,6 +2,7 @@ import { Scalar, stringify } from "yaml";
 import { getFrameworkById } from "./frameworks/index.js";
 import type { AgentFrameworkDefinition, FrameworkComposeOptions } from "./frameworks/types.js";
 import { getDbRequirements } from "./generators/postgres-init.js";
+import { getPacksWithEnv } from "./skills/registry.js";
 import type { ComposeOptions, ResolverOutput, ServiceCategory } from "./types.js";
 
 /** Creates a YAML scalar that is always quoted — avoids YAML 1.1 bare `no` → false. */
@@ -84,6 +85,13 @@ function buildGatewayServices(
 	const framework = resolveFramework(options);
 	const fwOptions = toFrameworkComposeOptions(options);
 	const result = framework.buildGatewayService(resolved, fwOptions, dependsOn);
+	// Settings for outside services used by selected skill packs, whatever the framework.
+	const packEnv = getPacksWithEnv(resolved.skillPacks).flatMap((p) => p.envVars ?? []);
+	if (packEnv.length > 0) {
+		if (!result.gatewayService.environment) result.gatewayService.environment = {};
+		const env = result.gatewayService.environment as Record<string, string>;
+		for (const e of packEnv) env[e.key] ??= `\${${e.key}:-}`;
+	}
 	if (options.hardened) {
 		withMemoryLimit(result.gatewayService, "AGENT_GATEWAY_MEMORY_LIMIT", "4g");
 		if (result.cliService) withMemoryLimit(result.cliService, "AGENT_CLI_MEMORY_LIMIT", "1g");
@@ -307,6 +315,12 @@ export function buildCompanionService(
 	const traefikLabels = options.traefikLabels?.get(def.id);
 	if (traefikLabels) Object.assign(mergedLabels, traefikLabels);
 	if (Object.keys(mergedLabels).length > 0) svc.labels = mergedLabels;
+
+	// Caddy: mount the generated Caddyfile (written when a domain is set)
+	if (def.id === "caddy" && options.proxy === "caddy" && options.domain) {
+		if (!svc.volumes) svc.volumes = [];
+		(svc.volumes as string[]).push("./caddy/Caddyfile:/etc/caddy/Caddyfile:ro");
+	}
 
 	// Traefik: bind-mount static config and Docker socket
 	if (def.id === "traefik" && options.traefikLabels) {

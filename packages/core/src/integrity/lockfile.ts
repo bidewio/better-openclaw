@@ -244,6 +244,8 @@ export interface LockfileVerification {
 	reproducible: boolean;
 	/** False when `files` was edited without updating `stackHash` (or the reverse). */
 	consistent: boolean;
+	/** The recorded service inventory (images, ports, volumes) is what the input generates. */
+	inventoryMatches: boolean;
 	coreVersionMatches: boolean;
 	registryMatches: boolean;
 	expectedStackHash: string;
@@ -260,9 +262,12 @@ export interface LockfileVerification {
 export function verifyLockfile(lock: StackLockfile): LockfileVerification {
 	const regenerated = buildLockfile(lock.input, generate(lock.input));
 	const consistent = stackHashOf(lock.files) === lock.stackHash;
+	// Runtime checks trust lock.services, so it must match what the input generates.
+	const inventoryMatches = canonicalJson(lock.services) === canonicalJson(regenerated.services);
 	return {
-		reproducible: consistent && regenerated.stackHash === lock.stackHash,
+		reproducible: consistent && inventoryMatches && regenerated.stackHash === lock.stackHash,
 		consistent,
+		inventoryMatches,
 		coreVersionMatches: regenerated.generator.coreVersion === lock.generator.coreVersion,
 		registryMatches: regenerated.registryHash === lock.registryHash,
 		expectedStackHash: lock.stackHash,

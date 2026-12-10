@@ -15,6 +15,8 @@ export function generateCaddyfile(
 	domain: string,
 	/** The agent gateway as compose names it. */
 	gatewayUpstream = "openclaw-gateway:18789",
+	/** Other agent containers with a web UI (companions), each on its own subdomain. */
+	agentRoutes: { name: string; upstream: string }[] = [],
 ): string {
 	const sections: string[] = [];
 
@@ -101,6 +103,19 @@ export function generateCaddyfile(
 		}
 
 		sections.push(block.join("\n"));
+	}
+
+	for (const route of agentRoutes) {
+		sections.push(`# Agent: ${route.name}
+${route.name}.${domain} {
+	reverse_proxy ${route.upstream} {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+`);
 	}
 
 	// ── Fallback / Root Domain ──────────────────────────────────────────────

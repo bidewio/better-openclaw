@@ -134,28 +134,87 @@ function composeServices(files: Record<string, string>): Map<string, ComposeServ
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
-/** Host ports reachable from outside the machine. Loopback-bound ports are not. */
-function publishedPorts(svc: ComposeService): number[] {
-	const ports: number[] = [];
+/** Values from a dotenv file, for resolving `${VAR:-default}` as Compose does. */
+function dotenvValues(content: string | undefined): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const line of (content ?? "").split(/\r?\n/)) {
+		const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
+		if (m?.[1]) out.set(m[1], (m[2] ?? "").replace(/^(["'])(.*)\1$/, "$2"));
+	}
+	return out;
+}
+
+/**
+ * Expand `${VAR}`, `${VAR:-default}` and `${VAR-default}` the way Compose does,
+ * using the .env values. Returns undefined when a variable has no value and no default.
+ */
+function interpolate(text: string, env: Map<string, string>): string | undefined {
+	let unresolved = false;
+	const out = text.replace(
+		/\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?-)([^}]*))?\}/g,
+		(_m, key: string, op: string | undefined, def: string | undefined) => {
+			const value = env.get(key) ?? process.env[key];
+			if (op === ":-") return value ? value : (def ?? "");
+			if (op === "-") return value !== undefined ? value : (def ?? "");
+			if (value === undefined) unresolved = true;
+			return value ?? "";
+		},
+	);
+	return unresolved ? undefined : out;
+}
+
+/** "8000-8001" → [8000, 8001]; "8080" → [8080]; anything else → undefined. */
+function portRange(text: string): number[] | undefined {
+	const m = /^(\d+)(?:-(\d+))?$/.exec(text);
+	if (!m) return undefined;
+	const from = Number(m[1]);
+	const to = m[2] ? Number(m[2]) : from;
+	if (to < from || to - from > 65535) return undefined;
+	return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
+
+interface Published {
+	ports: number[];
+	/** Mappings whose published host port cannot be determined (random or unresolved). */
+	unknown: string[];
+}
+
+/**
+ * Host ports reachable from outside the machine, after resolving `.env` values.
+ * Loopback-bound ports are not. A container-only entry ("80") publishes a random
+ * host port, which is reported as unknown.
+ */
+function publishedPorts(svc: ComposeService, env: Map<string, string>): Published {
+	const out: Published = { ports: [], unknown: [] };
 	for (const p of svc.ports ?? []) {
 		if (typeof p === "object") {
 			const host = (p as { host_ip?: string }).host_ip;
-			const n = Number(p.published);
-			if (Number.isFinite(n) && !(host && LOOPBACK.has(host))) ports.push(n);
+			if (host && LOOPBACK.has(host)) continue;
+			const range = portRange(String(p.published ?? ""));
+			if (range) out.ports.push(...range);
+			else out.unknown.push(JSON.stringify(p));
 			continue;
 		}
-		// "host:container", "ip:host:container", "${VAR:-8080}:80", "${BIND:-127.0.0.1}:${PORT:-80}:80"
-		const expanded = String(p).replace(
-			/\$\{[^}:]+(?::-([^}]*))?\}/g,
-			(_m, d: string | undefined) => d ?? "",
-		);
-		const parts = expanded.split(":");
-		if (parts.length < 2) continue;
+		const raw = String(p);
+		const expanded = interpolate(raw, env);
+		if (expanded === undefined) {
+			out.unknown.push(raw);
+			continue;
+		}
+		const spec = expanded.split("/")[0] ?? "";
+		// [ip:]host:container, or container only. IPv6 hosts come bracketed.
+		const ipv6 = /^\[([^\]]+)\]:(.*)$/.exec(spec);
+		const parts = ipv6 ? [`[${ipv6[1]}]`, ...(ipv6[2] ?? "").split(":")] : spec.split(":");
+		if (parts.length === 1) {
+			out.unknown.push(raw);
+			continue;
+		}
 		if (parts.length >= 3 && LOOPBACK.has(parts[0] ?? "")) continue;
-		const host = Number(parts[parts.length - 2]);
-		if (Number.isFinite(host) && host > 0) ports.push(host);
+		const range = portRange(parts[parts.length - 2] ?? "");
+		if (range) out.ports.push(...range);
+		else out.unknown.push(raw);
 	}
-	return ports;
+	return out;
 }
 
 /**
@@ -211,8 +270,15 @@ export function evaluatePolicy(
 	const compose = composeServices(files);
 	if (policy.network.requireProxy && input.proxy === "none")
 		v.push("the policy requires a reverse proxy, and the stack has none");
+	const env = dotenvValues(files[".env"]);
+	const restrictsPorts =
+		!policy.network.allowHostPorts || policy.network.allowedHostPorts.length > 0;
 	for (const [name, svc] of compose) {
-		const ports = publishedPorts(svc);
+		const { ports, unknown } = publishedPorts(svc, env);
+		if (restrictsPorts && unknown.length > 0)
+			v.push(
+				`service "${name}" publishes host ports that cannot be checked: ${unknown.join(", ")}`,
+			);
 		if (ports.length > 0) {
 			if (!policy.network.allowHostPorts)
 				v.push(`service "${name}" publishes host ports ${ports.join(", ")}`);
@@ -246,6 +312,19 @@ export function evaluatePolicy(
 	}
 	if (policy.runtime.requireHardened && input.hardened === false)
 		v.push("the policy requires hardened containers, and the stack turns hardening off");
+	if (policy.runtime.requireHardened && input.hardened !== false) {
+		// Check the files as they are, not only the generation option.
+		for (const id of ids) {
+			const svc = compose.get(id);
+			if (!svc) continue;
+			const dropsAll = (svc.cap_drop ?? []).includes("ALL");
+			const noNewPrivs = (svc.security_opt ?? []).some((o) =>
+				/^no-new-privileges(:true)?$/.test(o),
+			);
+			if (!dropsAll || !noNewPrivs)
+				v.push(`service "${id}" is not hardened (needs cap_drop ALL and no-new-privileges)`);
+		}
+	}
 
 	if (!policy.telemetry.allowAnalytics && process.env.DISABLE_ANALYTICS !== "true")
 		v.push("the policy forbids usage analytics; set DISABLE_ANALYTICS=true");

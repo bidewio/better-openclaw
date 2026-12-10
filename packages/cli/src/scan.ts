@@ -15,6 +15,8 @@ export interface ImageScan {
 	image: string;
 	counts: Record<Severity, number>;
 	error?: string;
+	/** Built from source: no published image to scan, so it is not covered. */
+	unscanned?: boolean;
 }
 
 type Exec = (args: string[]) => string;
@@ -80,6 +82,8 @@ export function runScan(
 	const policy = loadPolicy(dir, opts.policy);
 	// --fail-on HIGH means HIGH and above fail, so the accepted maximum is the level below it.
 	const failOn = opts.failOn?.toUpperCase() as Severity | undefined;
+	if (failOn && !SEVERITIES.includes(failOn))
+		throw new Error(`Invalid --fail-on "${opts.failOn}". Use one of: ${SEVERITIES.join(", ")}.`);
 	const maxAccepted: Severity | "NONE" = failOn
 		? ((SEVERITIES[SEVERITIES.indexOf(failOn) - 1] ?? "NONE") as Severity | "NONE")
 		: (policy?.images.maxSeverity ?? "CRITICAL");
@@ -88,26 +92,35 @@ export function runScan(
 	if (opts.sbom) mkdirSync(sbomDir, { recursive: true });
 
 	const scans: ImageScan[] = [];
+	const zero = (): Record<Severity, number> => ({ LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 });
+	const message = (err: unknown) =>
+		err instanceof Error ? err.message.split("\n")[0] : String(err);
 	for (const s of lock.services) {
-		if (s.image.startsWith("build:")) continue;
+		if (s.image.startsWith("build:")) {
+			// Reported, not skipped: a pass must not hide an image nobody scanned.
+			scans.push({ service: s.id, image: s.image, counts: zero(), unscanned: true });
+			continue;
+		}
+		const scan: ImageScan = { service: s.id, image: s.image, counts: zero() };
+		scans.push(scan);
 		try {
 			const report = JSON.parse(
 				exec(["image", "--quiet", "--format", "json", "--scanners", "vuln", s.image]),
 			);
-			scans.push({ service: s.id, image: s.image, counts: countSeverities(report) });
-			if (opts.sbom) {
+			scan.counts = countSeverities(report);
+		} catch (err) {
+			scan.error = message(err);
+			continue;
+		}
+		if (opts.sbom) {
+			try {
 				writeFileSync(
 					join(sbomDir, `${s.id}.cdx.json`),
 					exec(["image", "--quiet", "--format", "cyclonedx", s.image]),
 				);
+			} catch (err) {
+				scan.error = `SBOM export failed: ${message(err)}`;
 			}
-		} catch (err) {
-			scans.push({
-				service: s.id,
-				image: s.image,
-				counts: { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 },
-				error: err instanceof Error ? err.message.split("\n")[0] : String(err),
-			});
 		}
 	}
 
@@ -117,7 +130,16 @@ export function runScan(
 			(maxAccepted !== "NONE" && exceeds(s.counts, maxAccepted) > 0) ||
 			(maxAccepted === "NONE" && Object.values(s.counts).some((n) => n > 0)),
 	);
-	const report = { stackHash: lock.stackHash, maxAccepted, scans, passed: blocking.length === 0 };
+	const unscanned = scans.filter((s) => s.unscanned).map((s) => s.service);
+	const report = {
+		stackHash: lock.stackHash,
+		maxAccepted,
+		scans,
+		passed: blocking.length === 0,
+		/** False when some images could not be scanned (source builds): the pass covers the rest. */
+		complete: unscanned.length === 0,
+		unscanned,
+	};
 	mkdirSync(join(dir, ".boc"), { recursive: true });
 	writeFileSync(join(dir, ".boc/scan.json"), `${JSON.stringify(report, null, 2)}\n`);
 
@@ -126,17 +148,27 @@ export function runScan(
 		console.log(pc.bold(`\nVulnerability scan (accepting up to ${maxAccepted})\n`));
 		for (const s of scans) {
 			const c = s.counts;
-			const line = s.error
-				? pc.red(`error: ${s.error}`)
-				: `C ${c.CRITICAL}  H ${c.HIGH}  M ${c.MEDIUM}  L ${c.LOW}`;
-			const mark = blocking.includes(s) ? pc.red("FAIL") : pc.green("pass");
+			const line = s.unscanned
+				? pc.yellow("not scanned: built from source")
+				: s.error
+					? pc.red(`error: ${s.error}`)
+					: `C ${c.CRITICAL}  H ${c.HIGH}  M ${c.MEDIUM}  L ${c.LOW}`;
+			const mark = s.unscanned
+				? pc.yellow("skip")
+				: blocking.includes(s)
+					? pc.red("FAIL")
+					: pc.green("pass");
 			console.log(`  ${mark}  ${s.service.padEnd(22)} ${line}  ${pc.dim(s.image)}`);
 		}
 		if (opts.sbom) console.log(pc.dim(`\nSBOMs (CycloneDX) written to ${sbomDir}`));
 		console.log(
-			report.passed
-				? pc.green("\nScan passed.\n")
-				: pc.red(`\n${blocking.length} image(s) failed the scan.\n`),
+			!report.passed
+				? pc.red(`\n${blocking.length} image(s) failed the scan.\n`)
+				: report.complete
+					? pc.green("\nScan passed.\n")
+					: pc.yellow(
+							`\nScanned images passed; ${unscanned.length} built from source were not scanned (${unscanned.join(", ")}).\n`,
+						),
 		);
 	}
 	if (!report.passed) process.exit(1);

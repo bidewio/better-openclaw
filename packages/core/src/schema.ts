@@ -126,6 +126,12 @@ export const AgentFrameworkSchema = z.enum([
 	"claude-code",
 	"codex",
 	"hermes",
+	"moltis",
+	"ironclaw",
+	"agent-zero",
+	"pi",
+	"the-harness",
+	"octopus",
 ]);
 
 // ─── Sub-Schemas ────────────────────────────────────────────────────────────
@@ -144,12 +150,24 @@ export const VolumeMappingSchema = z.object({
 	containerPath: z.string().min(1),
 	description: z.string(),
 	driver: z.string().optional(),
+	/** Deliberately mounted by several services (each must mark it shared). */
+	shared: z.boolean().optional(),
+});
+
+/** How to generate a secret when the service needs a specific format. Default: 24 random bytes as hex. */
+export const SecretFormatSchema = z.object({
+	encoding: z.enum(["hex", "base64", "base64url"]).default("hex"),
+	bytes: z.number().int().min(8).max(128).default(24),
+	/** Wraps the generated value; `{{value}}` is replaced, e.g. '{"k1":"{{value}}"}' for a JSON key ring. */
+	template: z.string().optional(),
 });
 
 export const EnvVariableSchema = z.object({
 	key: z.string().min(1),
 	defaultValue: z.string(),
 	secret: z.boolean().default(false),
+	/** Format of the generated value for a secret (default: 24 bytes hex). */
+	generate: SecretFormatSchema.optional(),
 	description: z.string(),
 	required: z.boolean().default(true),
 	validation: z.string().optional(),
@@ -269,6 +287,10 @@ export const ServiceDefinitionSchema = z.object({
 	networks: z.array(z.string()).default(["openclaw-network"]),
 	labels: z.record(z.string(), z.string()).optional(),
 	deploy: DeploySchema.optional(),
+	/** Extra `security_opt` entries the service cannot run without (e.g. "seccomp:unconfined"). */
+	securityOpt: z.array(z.string()).optional(),
+	/** `shm_size` for services running Chromium (e.g. "2gb"). */
+	shmSize: z.string().optional(),
 
 	// Framework Integration (gatewayEnvVars/gatewayVolumeMounts are framework-agnostic aliases)
 	skills: z.array(SkillBindingSchema).default([]),
@@ -325,6 +347,11 @@ export const SkillPackSchema = z.object({
 	skills: z.array(z.string()),
 	icon: z.string().optional(),
 	tags: z.array(z.string()).default([]),
+	/**
+	 * Settings for an outside service the pack's skills call (an API, not a container).
+	 * They go into `.env` and the agent's environment when the pack is selected.
+	 */
+	envVars: z.array(EnvVariableSchema).optional(),
 });
 
 // ─── Preset ─────────────────────────────────────────────────────────────────
@@ -339,6 +366,8 @@ export const PresetSchema = z.object({
 	services: z.array(z.string()),
 	skillPacks: z.array(z.string()).default([]),
 	estimatedMemoryMB: z.number().int().min(0).optional(),
+	/** Model providers this preset is meant for (e.g. only local ones); defaults apply when absent. */
+	aiProviders: z.array(z.string()).optional(),
 });
 
 // ─── Generation Input ───────────────────────────────────────────────────────
@@ -381,6 +410,10 @@ export const GenerationInputSchema = z.object({
 	/** With deployTarget "sandbox": emit only this provider's launcher (default: all). */
 	sandboxProvider: SandboxProviderSchema.optional(),
 	hardened: z.boolean().default(true),
+	/** Publish database, vector-db and search ports on 127.0.0.1 only (default true). */
+	loopbackDataPorts: z.boolean().optional(),
+	/** With a proxy: publish only the proxy's ports; every other service is reached through it. */
+	proxyOnlyPorts: z.boolean().optional(),
 	notificationProviders: NotificationProviderSchema.array().default([]),
 });
 
@@ -421,6 +454,8 @@ export const ResolverOutputSchema = z.object({
 	aiProviders: z.array(AiProviderSchema).default([]),
 	gsdRuntimes: z.array(GsdRuntimeSchema).default([]),
 	primaryFramework: AgentFrameworkSchema.optional(),
+	/** Selected skill packs that exist (set only when there are some). */
+	skillPacks: z.array(z.string()).optional(),
 });
 
 // ─── Compose Options ────────────────────────────────────────────────────────
@@ -451,6 +486,8 @@ export const ComposeOptionsSchema = z.object({
 	openclawImage: OpenclawImageVariantSchema.default("official"),
 	/** Whether to apply security hardening (cap_drop, no-new-privileges, etc.) */
 	hardened: z.boolean().default(true),
+	/** Publish database, vector-db and search ports on 127.0.0.1 only (default true). */
+	loopbackDataPorts: z.boolean().optional(),
 	/** How to install OpenClaw itself: docker (in container) or direct (host install). */
 	openclawInstallMethod: OpenclawInstallMethodSchema.default("docker"),
 });
@@ -619,6 +656,8 @@ export const AddonStackUpdateResultSchema = z.object({
 	removeProxyRoutes: z.array(z.string()),
 	/** Services that need their images pulled. */
 	imagesToPull: z.array(z.string()),
+	/** Files the override mounts (e.g. Omnara's gateway config); write them next to it. */
+	additionalFiles: z.record(z.string(), z.string()).default({}),
 	/** Services to restart (due to dependency changes). */
 	restartRequired: z.array(z.string()),
 	/** Metadata. */

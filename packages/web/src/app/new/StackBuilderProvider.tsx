@@ -358,6 +358,9 @@ export function StackBuilderProvider({ children }: { children: ReactNode }) {
 				setActivePreset(null);
 			} else {
 				setSelectedServices(new Set(preset.services));
+				// A preset meant for certain providers (private-knowledge: local only) brings them.
+				const providers = (preset as { aiProviders?: string[] }).aiProviders;
+				if (providers?.length) setSelectedAiProviders(new Set(providers as AiProvider[]));
 				setActivePreset(presetId);
 			}
 		},

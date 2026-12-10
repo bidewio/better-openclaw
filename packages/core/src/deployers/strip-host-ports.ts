@@ -118,26 +118,52 @@ function stripObjectPort(port: PortObject): PortObject {
  * Named volumes (e.g. `redis-data:/data`) and absolute system paths
  * (e.g. `/var/run/docker.sock`) are kept intact.
  */
-export function stripLocalBindMounts(composeYaml: string): string {
-	const doc = parse(composeYaml) as ComposeFile;
+export function stripLocalBindMounts(
+	composeYaml: string,
+	/** Contents of mounted project files, keyed by path without `./`; these become inline configs. */
+	files: Record<string, string> = {},
+): string {
+	const doc = parse(composeYaml) as ComposeFile & { configs?: Record<string, { content: string }> };
 
 	if (!doc?.services) return composeYaml;
+
+	// One config name per source file, never reusing a name taken by another file.
+	const configBySource = new Map<string, string>();
+	const taken = new Set(Object.keys(doc.configs ?? {}));
+	const configFor = (source: string, content: string): string => {
+		const known = configBySource.get(source);
+		if (known) return known;
+		const base = configName(source) || "file";
+		let name = base;
+		for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+		taken.add(name);
+		configBySource.set(source, name);
+		doc.configs ??= {};
+		// Compose interpolates config content: $$ keeps a literal $ (nginx's $http_upgrade).
+		doc.configs[name] = { content: content.replace(/\$/g, "$$$$") };
+		return name;
+	};
 
 	for (const [, service] of Object.entries(doc.services)) {
 		if (!service.volumes || !Array.isArray(service.volumes)) continue;
 
-		service.volumes = (service.volumes as (string | Record<string, unknown>)[]).filter((vol) => {
-			if (typeof vol === "string") {
-				// Bind mounts starting with "./" reference local files
-				return !vol.startsWith("./");
+		const kept: (string | Record<string, unknown>)[] = [];
+		for (const vol of service.volumes as (string | Record<string, unknown>)[]) {
+			const mount = localMount(vol);
+			if (!mount) {
+				kept.push(vol);
+				continue;
 			}
-			// Object-form: { type: "bind", source: "./..." }
-			if (typeof vol === "object" && vol !== null) {
-				const src = (vol as Record<string, unknown>).source;
-				return !(typeof src === "string" && src.startsWith("./"));
+			// A project file we have: ship it inline as a compose config.
+			const content = files[mount.source];
+			if (content !== undefined) {
+				const name = configFor(mount.source, content);
+				const list = (service.configs as Record<string, unknown>[] | undefined) ?? [];
+				list.push({ source: name, target: mount.target });
+				service.configs = list;
 			}
-			return true;
-		});
+		}
+		service.volumes = kept;
 
 		// Remove empty volumes array to keep YAML clean
 		if (service.volumes.length === 0) {
@@ -146,6 +172,57 @@ export function stripLocalBindMounts(composeYaml: string): string {
 	}
 
 	return stringify(doc, { lineWidth: 200 });
+}
+
+function localMount(
+	vol: string | Record<string, unknown>,
+): { source: string; target: string } | null {
+	if (typeof vol === "string") {
+		if (!vol.startsWith("./")) return null;
+		const [source = "", target = ""] = vol.split(":");
+		return { source: source.slice(2), target };
+	}
+	const src = vol.source;
+	if (typeof src === "string" && src.startsWith("./")) {
+		return { source: src.slice(2), target: String(vol.target ?? "") };
+	}
+	return null;
+}
+
+function configName(path: string): string {
+	return path.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** Project paths (without `./`) the compose file mounts, short and long volume syntax alike. */
+export function localMountSources(composeYaml: string): string[] {
+	const doc = parse(composeYaml) as ComposeFile;
+	const out = new Set<string>();
+	for (const service of Object.values(doc?.services ?? {}))
+		for (const vol of (service.volumes as (string | Record<string, unknown>)[] | undefined) ?? []) {
+			const m = localMount(vol);
+			if (m?.source) out.add(m.source);
+		}
+	return [...out];
+}
+
+/** Project files a stack cannot run without; a PaaS deploy fails rather than drop them. */
+const REQUIRED_MOUNTS = ["omnara/gateway.nginx.conf"];
+
+/** Required project files the compose mounts but `files` does not provide. */
+export function missingRequiredMounts(
+	composeYaml: string,
+	files: Record<string, string> = {},
+): string[] {
+	const doc = parse(composeYaml) as ComposeFile;
+	const missing = new Set<string>();
+	for (const service of Object.values(doc?.services ?? {})) {
+		for (const vol of (service.volumes as (string | Record<string, unknown>)[] | undefined) ?? []) {
+			const m = localMount(vol);
+			if (m && REQUIRED_MOUNTS.includes(m.source) && files[m.source] === undefined)
+				missing.add(m.source);
+		}
+	}
+	return [...missing];
 }
 
 /**
@@ -182,6 +259,9 @@ export function stripSecurityHardening(composeYaml: string): string {
  * 2. Strips local bind mounts (files don't exist on remote PaaS servers)
  * 3. Strips security hardening (cap_drop/security_opt break user switching)
  */
-export function sanitizeComposeForPaas(composeYaml: string): string {
-	return stripSecurityHardening(stripLocalBindMounts(stripHostPorts(composeYaml)));
+export function sanitizeComposeForPaas(
+	composeYaml: string,
+	files: Record<string, string> = {},
+): string {
+	return stripSecurityHardening(stripLocalBindMounts(stripHostPorts(composeYaml), files));
 }

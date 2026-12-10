@@ -1,9 +1,10 @@
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import {
 	partitionBareMetal,
 	platformToNativePlatform,
 	resolvedWithOnlyServices,
 } from "./bare-metal-partition.js";
-import { composeMultiFile } from "./composer.js";
+import { composeMultiFile, YAML_OPTIONS } from "./composer.js";
 import { StackConfigError, ValidationError } from "./errors.js";
 import { getFrameworkById } from "./frameworks/index.js";
 import { generateBareMetalInstall } from "./generators/bare-metal-install.js";
@@ -19,6 +20,7 @@ import { generateHealthCheck } from "./generators/health-check.js";
 import { generateN8nWorkflows } from "./generators/n8n-workflows.js";
 import { generateNativeInstallScripts } from "./generators/native-services.js";
 import { generateNemoClaw } from "./generators/nemoclaw.js";
+import { generateOmnaraGateway } from "./generators/omnara-gateway.js";
 import { generateOpenclawInstallScript } from "./generators/openclaw-install-script.js";
 import { generatePostgresInit } from "./generators/postgres-init.js";
 import { generatePrometheusConfig } from "./generators/prometheus.js";
@@ -27,10 +29,11 @@ import { generateScripts } from "./generators/scripts.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { generateStackManifest } from "./generators/stack-manifest.js";
 import { generateTraefikConfig } from "./generators/traefik.js";
-import { buildStackIR } from "./ir/build.js";
+import { buildStackIR, parseComposePort } from "./ir/build.js";
 import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
+import { getServiceById } from "./services/registry.js";
 import { generateSandboxTarget } from "./targets/sandbox/index.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
@@ -54,7 +57,15 @@ function getComposePlatform(platform: Platform): "linux/amd64" | "linux/arm64" {
  */
 export function generate(
 	rawInput: GenerationInput,
-	options?: { logger?: OperationsLogger },
+	options?: {
+		logger?: OperationsLogger;
+		/**
+		 * The stack's current .env. Its values are kept for every key the new .env
+		 * also has (secrets don't rotate on add, remove or rollback), and every
+		 * file that embeds the .env, such as cloud-init.yml, is built from the result.
+		 */
+		keepEnv?: string;
+	},
 ): GenerationResult {
 	const logger = options?.logger;
 
@@ -149,6 +160,7 @@ export function generate(
 		traefikLabels: traefikOutput?.serviceLabels,
 		openclawImage: input.openclawImage ?? "official",
 		hardened: input.hardened ?? true,
+		loopbackDataPorts: input.loopbackDataPorts,
 		openclawInstallMethod: input.openclawInstallMethod ?? "docker",
 	};
 	const composeResult = composeMultiFile(resolvedForCompose, composeOptions);
@@ -169,9 +181,35 @@ export function generate(
 	// 4. Generate all files
 	const files: GeneratedFiles = {};
 
+	for (const fwId of [input.primaryFramework ?? "openclaw", ...(input.companionFrameworks ?? [])]) {
+		const fw = getFrameworkById(fwId);
+		if (fw?.platforms && !fw.platforms.includes(composePlatform)) {
+			throw new StackConfigError(
+				`${fw.name} publishes images for ${fw.platforms.join(", ")} only, not ${composePlatform}.`,
+			);
+		}
+	}
+
+	if (input.proxyOnlyPorts === true && input.proxy !== "none" && !input.domain) {
+		// Without a domain no proxy routes are generated, so dropping ports would cut off every service.
+		throw new StackConfigError(
+			"proxyOnlyPorts needs a domain: proxy routes are generated per domain.",
+		);
+	}
+
 	// Docker Compose (multi-file output)
+	const proxyOnly = input.proxyOnlyPorts === true && input.proxy !== "none";
+	const agents = agentWebRoutes(
+		composeResult.files["docker-compose.yml"] ?? "",
+		input.primaryFramework,
+	);
 	for (const [filename, content] of Object.entries(composeResult.files)) {
-		files[filename] = content;
+		let out = content;
+		// Traefik labels for agent containers outside the registry (non-OpenClaw gateways, companions).
+		if (filename === "docker-compose.yml" && input.proxy === "traefik" && input.domain) {
+			out = withAgentTraefikLabels(out, agents, input.domain);
+		}
+		files[filename] = proxyOnly ? keepOnlyProxyPorts(out) : out;
 	}
 
 	// Environment files (when bare-metal with native services, host vars use host.docker.internal)
@@ -184,9 +222,11 @@ export function generate(
 		composeProfiles: composeResult.profiles,
 		openclawImage: input.openclawImage,
 		primaryFramework: input.primaryFramework,
+		companionFrameworks: input.companionFrameworks,
 		deployTarget: input.deployTarget,
 		notificationProviders: input.notificationProviders,
 	});
+	if (options?.keepEnv !== undefined) envFiles.env = keepEnvValues(envFiles.env, options.keepEnv);
 	files[".env.example"] = envFiles.envExample;
 	files[".env"] = envFiles.env;
 
@@ -290,9 +330,18 @@ export function generate(
 		files["postgres/init-databases.sh"] = postgresInit;
 	}
 
+	// Omnara gateway routes
+	const omnaraGateway = generateOmnaraGateway(resolved);
+	if (omnaraGateway) files["omnara/gateway.nginx.conf"] = omnaraGateway;
+
 	// Caddy config
 	if (input.proxy === "caddy" && input.domain) {
-		files["caddy/Caddyfile"] = generateCaddyfile(resolved, input.domain);
+		files["caddy/Caddyfile"] = generateCaddyfile(
+			resolved,
+			input.domain,
+			gatewayUpstream(composeResult.files["docker-compose.yml"] ?? "", input.primaryFramework),
+			agents.filter((a) => !a.root).map((a) => ({ name: a.name, upstream: `${a.key}:${a.port}` })),
+		);
 	}
 
 	// Traefik config (labels are already injected via composeOptions.traefikLabels)
@@ -436,6 +485,133 @@ export function generate(
 			generatedAt: new Date().toISOString(),
 		},
 	};
+}
+
+/** Drop host port mappings from every service except the reverse proxy. */
+function keepOnlyProxyPorts(compose: string): string {
+	const doc = parseYaml(compose) as { services?: Record<string, { ports?: unknown }> } | null;
+	if (!doc?.services) return compose;
+	let changed = false;
+	for (const [name, svc] of Object.entries(doc.services)) {
+		if (name === "caddy" || name === "traefik" || !svc?.ports) continue;
+		delete svc.ports;
+		changed = true;
+	}
+	return changed ? stringifyYaml(doc, YAML_OPTIONS) : compose;
+}
+
+/**
+ * `host:port` of the agent gateway as compose names it (e.g. openclaw-gateway:18789),
+ * for the proxy's root route. Falls back to the OpenClaw default.
+ */
+function gatewayUpstream(compose: string, framework = "openclaw"): string {
+	const key = `${framework}-gateway`;
+	try {
+		const doc = parseYaml(compose) as { services?: Record<string, { ports?: unknown[] }> };
+		const first = doc?.services?.[key]?.ports?.[0];
+		const port = typeof first === "string" ? parseComposePort(first)?.container : undefined;
+		if (port) return `${key}:${port}`;
+	} catch {
+		// fall through
+	}
+	return `${key}:18789`;
+}
+
+/** Values the generator owns: always the new ones (they track the stack's compose files). */
+const GENERATOR_OWNED_ENV = new Set(["COMPOSE_FILE", "COMPOSE_PROFILES"]);
+
+/**
+ * `fresh` with the values `existing` has for the same keys (CRLF or LF),
+ * except generator-owned keys. Comments, order and new keys come from `fresh`.
+ */
+export function keepEnvValues(fresh: string, existing: string): string {
+	const kept = new Map<string, string>();
+	for (const line of existing.split(/\r?\n/)) {
+		const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
+		if (m?.[1] !== undefined) kept.set(m[1], m[2] ?? "");
+	}
+	return fresh
+		.split("\n")
+		.map((line) => {
+			const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(line);
+			const key = m?.[1];
+			return key && kept.has(key) && !GENERATOR_OWNED_ENV.has(key)
+				? `${key}=${kept.get(key)}`
+				: line;
+		})
+		.join("\n");
+}
+
+interface AgentRoute {
+	/** Compose service key. */
+	key: string;
+	/** Subdomain label (companions) or the root domain (the primary gateway). */
+	name: string;
+	port: number;
+	/** Container port as written, e.g. "${ZEROCLAW_GATEWAY_PORT:-42617}", so labels follow .env. */
+	portRef: string;
+	root: boolean;
+}
+
+/**
+ * Agent containers that serve HTTP but are not registry services: the primary
+ * gateway of a non-OpenClaw framework (root domain) and companions with a port.
+ */
+function agentWebRoutes(compose: string, framework = "openclaw"): AgentRoute[] {
+	const out: AgentRoute[] = [];
+	try {
+		const doc = parseYaml(compose) as { services?: Record<string, { ports?: unknown[] }> };
+		const keys = new Set(Object.keys(doc?.services ?? {}));
+		for (const [key, svc] of Object.entries(doc?.services ?? {})) {
+			const isGateway = key === `${framework}-gateway`;
+			if (!isGateway && !key.endsWith("-companion")) continue;
+			// OpenClaw's gateway already gets its labels from the Traefik generator.
+			if (isGateway && framework === "openclaw") continue;
+			const first = svc?.ports?.[0];
+			const port = typeof first === "string" ? parseComposePort(first)?.container : undefined;
+			if (!port || typeof first !== "string") continue;
+			// The container side is the last element: a number or a ${VAR:-default} reference.
+			const portRef = /(\$\{[^}]+\}|\d+)$/.exec(first.split("/")[0] ?? "")?.[1] ?? String(port);
+			// A companion named like a stack service (copaw beside a copaw service) keeps
+			// its -companion suffix, so the two never claim one hostname.
+			const bare = key.replace(/-companion$/, "");
+			const name = !isGateway && (keys.has(bare) || getServiceById(bare)) ? key : bare;
+			out.push({
+				key,
+				name,
+				port,
+				portRef: portRef.includes("${") ? portRef : String(port),
+				root: isGateway,
+			});
+		}
+	} catch {
+		// unparsable compose: no extra routes
+	}
+	return out;
+}
+
+function withAgentTraefikLabels(compose: string, routes: AgentRoute[], domain: string): string {
+	if (routes.length === 0) return compose;
+	const doc = parseYaml(compose) as { services?: Record<string, Record<string, unknown>> } | null;
+	if (!doc?.services) return compose;
+	for (const r of routes) {
+		const svc = doc.services[r.key];
+		if (!svc) continue;
+		const router = r.root ? "gateway" : r.key.replace(/[^a-z0-9]/gi, "");
+		const host = r.root ? domain : `${r.name}.${domain}`;
+		svc.labels = {
+			...((svc.labels as Record<string, string> | undefined) ?? {}),
+			"traefik.enable": "true",
+			[`traefik.http.routers.${router}.rule`]: `Host(\`${host}\`)`,
+			[`traefik.http.routers.${router}.entrypoints`]: "websecure",
+			[`traefik.http.routers.${router}.tls.certresolver`]: "letsencrypt",
+			[`traefik.http.services.${router}.loadbalancer.server.port`]: r.portRef,
+			[`traefik.http.routers.${router}-http.rule`]: `Host(\`${host}\`)`,
+			[`traefik.http.routers.${router}-http.entrypoints`]: "web",
+			[`traefik.http.routers.${router}-http.middlewares`]: "redirect-to-https",
+		};
+	}
+	return stringifyYaml(doc, YAML_OPTIONS);
 }
 
 /** Generated files a Linux server needs at runtime; drops docs, templates and Windows scripts. */

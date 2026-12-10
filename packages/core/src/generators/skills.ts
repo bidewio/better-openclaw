@@ -1,4 +1,5 @@
 import { SKILL_BODIES } from "../skills/catalog.generated.js";
+import { getSkillPackById } from "../skills/registry.js";
 import { getAllManifestSkills } from "../skills/skill-manifest.js";
 import type { ResolverOutput } from "../types.js";
 
@@ -1081,6 +1082,8 @@ export function generateSkillFiles(
 
 		for (const skill of definition.skills) {
 			const template = skillTemplates[skill.skillId];
+			// The catalog has the full guide: let it write the file instead of generic notes.
+			if (!template && options.includeCatalog && SKILL_BODIES[skill.skillId]) continue;
 			if (!template) {
 				// Generate a generic skill file if no template exists
 				const generic = generateGenericSkill(
@@ -1109,13 +1112,16 @@ export function generateSkillFiles(
 /**
  * Catalog skills whose required services are all present in the stack, rendered
  * with every service's agent env vars. Skills already written from a service
- * template win; skills with no services (frontend/general) are never auto-installed.
+ * template win; skills with no services are installed only when a selected pack lists them.
  */
 function catalogSkillFiles(
 	resolved: ResolverOutput,
 	existing: Record<string, string>,
 ): Record<string, string> {
 	const present = new Set(resolved.services.map((s) => s.definition.id));
+	const packSkills = new Set(
+		(resolved.skillPacks ?? []).flatMap((id) => getSkillPackById(id)?.skills ?? []),
+	);
 	const vars: Record<string, string> = {};
 	for (const { definition } of resolved.services) {
 		for (const envVar of definition.openclawEnvVars) {
@@ -1127,8 +1133,14 @@ function catalogSkillFiles(
 	const files: Record<string, string> = {};
 	for (const skill of getAllManifestSkills()) {
 		const path = `openclaw/workspace/skills/${skill.id}/SKILL.md`;
-		if (skill.services.length === 0 || path in existing) continue;
-		if (!skill.services.every((id) => present.has(id))) continue;
+		if (path in existing) continue;
+		// A skill with no services comes only from a selected pack that lists it.
+		if (
+			skill.services.length === 0
+				? !packSkills.has(skill.id)
+				: !skill.services.every((id) => present.has(id))
+		)
+			continue;
 		const body = SKILL_BODIES[skill.id];
 		if (!body) continue;
 		// Unknown placeholders become shell variable references rather than empty strings.

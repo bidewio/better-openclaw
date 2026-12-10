@@ -1,0 +1,110 @@
+name: Preset boot
+
+# Boots every preset end to end: generate, `docker compose up --wait`, then
+# `verify --runtime`. The services these presets use are the "core" support tier
+# (packages/core/src/services/support.ts); this workflow is what backs that label.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      presets:
+        description: "Comma-separated preset ids (empty = all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  presets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @better-openclaw/core build
+      - id: list
+        env:
+          ONLY: ${{ inputs.presets }}
+        run: |
+          node -e '
+            const { getAllPresets } = require("./packages/core/dist/index.cjs");
+            const only = (process.env.ONLY || "").split(",").map(s => s.trim()).filter(Boolean);
+            const ids = getAllPresets().map(p => p.id).filter(id => !only.length || only.includes(id));
+            console.log("matrix=" + JSON.stringify(ids));
+          ' >> "$GITHUB_OUTPUT"
+
+  boot:
+    needs: presets
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: ${{ fromJson(needs.presets.outputs.matrix) }}
+    env:
+      DISABLE_ANALYTICS: "true"
+      BOC_ACTOR: preset-boot@github-actions
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @better-openclaw/core --filter create-better-openclaw build
+
+      - name: Generate
+        run: node packages/cli/dist/index.mjs stack --preset ${{ matrix.preset }} --yes --reproducible
+
+      - name: Verify before boot
+        run: node packages/cli/dist/index.mjs verify --dir stack
+
+      - name: Boot
+        working-directory: stack
+        run: docker compose up -d --wait --wait-timeout 900
+
+      - name: Verify running images
+        run: node packages/cli/dist/index.mjs verify --dir stack --runtime
+
+      - name: Snapshot, change, roll back with data
+        if: matrix.preset == 'minimal'
+        run: |
+          CLI="node packages/cli/dist/index.mjs"
+          $CLI snapshot create --dir stack --id before-change
+          $CLI add uptime-kuma --dir stack
+          (cd stack && docker compose up -d --wait --wait-timeout 600)
+          $CLI rollback --dir stack --to 0 --with-data before-change --up
+          (cd stack && docker compose up -d --wait --wait-timeout 600 --remove-orphans)
+          $CLI verify --dir stack --runtime
+          $CLI history --dir stack
+
+      - name: Fork
+        if: matrix.preset == 'minimal'
+        run: |
+          node packages/cli/dist/index.mjs fork stack stack-fork
+          node packages/cli/dist/index.mjs verify --dir stack-fork
+
+      - name: Logs on failure
+        if: failure()
+        working-directory: stack
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 80
+
+      - name: Tear down
+        if: always()
+        working-directory: stack
+        run: docker compose down -v --remove-orphans || true

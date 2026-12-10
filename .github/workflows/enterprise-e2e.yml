@@ -1,0 +1,137 @@
+name: Enterprise e2e
+
+# Runs the enterprise commands against real tools: Trivy (scan + SBOM),
+# cosign (sign + verify), HashiCorp Vault (secrets push/pull), the public
+# OpenTimestamps calendars (anchor, checked with the reference `ots` client)
+# and a local Solana validator (anchor --solana, anchor verify).
+on:
+  schedule:
+    - cron: "41 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DISABLE_ANALYTICS: "true"
+      BOC_ACTOR: enterprise-e2e@github-actions
+      CLI: node packages/cli/dist/index.mjs
+    services:
+      vault:
+        image: hashicorp/vault:1.18
+        env:
+          VAULT_DEV_ROOT_TOKEN_ID: root
+        ports:
+          - 8200:8200
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @better-openclaw/core --filter create-better-openclaw build
+
+      - name: Generate
+        run: $CLI stack --preset minimal --yes --reproducible && $CLI verify --dir stack
+
+      - name: Scan and SBOM
+        run: |
+          # Findings in upstream images must not fail this job; the scan itself must work.
+          $CLI scan --dir stack --sbom --json > scan.json || true
+          node -e '
+            const r = require("./stack/.boc/scan.json");
+            const errors = r.scans.filter(s => s.error);
+            if (r.scans.length === 0 || errors.length) { console.error(JSON.stringify(errors, null, 2)); process.exit(1); }
+            console.log(r.scans.map(s => `${s.service} C${s.counts.CRITICAL} H${s.counts.HIGH}`).join("\n"));
+          '
+          ls stack/.boc/sbom/*.cdx.json
+
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign and verify
+        env:
+          COSIGN_PASSWORD: ""
+        run: |
+          cosign generate-key-pair
+          $CLI sign --dir stack --key cosign.key
+          $CLI sign verify --dir stack --key cosign.pub
+          $CLI add uptime-kuma --dir stack
+          if $CLI sign verify --dir stack --key cosign.pub; then echo "unsigned entry passed"; exit 1; fi
+          $CLI sign --dir stack --key cosign.key
+          $CLI sign verify --dir stack --key cosign.pub
+
+      - name: Secrets in Vault
+        env:
+          VAULT_ADDR: http://127.0.0.1:8200
+          VAULT_TOKEN: root
+        run: |
+          cp stack/.env env.before
+          $CLI secrets push --dir stack --scrub
+          if grep -q "^OPENCLAW_GATEWAY_TOKEN=.\+" stack/.env; then echo "secret not scrubbed"; exit 1; fi
+          $CLI secrets pull --dir stack
+          diff env.before stack/.env
+          test "$(stat -c %a stack/.env)" = "600"
+
+      - name: Anchor with OpenTimestamps
+        run: |
+          pip install --quiet opentimestamps-client
+          $CLI anchor --dir stack
+          ots info stack/.boc/anchors/*.txt.ots
+
+      - name: Anchor on Solana (local validator)
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          solana-test-validator --reset --quiet --ledger /tmp/solana-ledger &
+          for i in $(seq 1 60); do solana cluster-version --url localhost >/dev/null 2>&1 && break; sleep 2; done
+          solana-keygen new --no-bip39-passphrase --silent --outfile kp.json
+          solana airdrop 2 --url localhost --keypair kp.json
+          $CLI anchor --dir stack --solana --cluster localnet --keypair kp.json
+          $CLI anchor verify --dir stack --rpc http://127.0.0.1:8899
+
+      - name: Ledger intact
+        run: $CLI history --dir stack && $CLI verify --dir stack
+
+  omnara:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DISABLE_ANALYTICS: "true"
+      BOC_ACTOR: enterprise-e2e@github-actions
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @better-openclaw/core --filter create-better-openclaw build
+      - name: Generate Omnara
+        run: node packages/cli/dist/index.mjs om --services omnara --yes --reproducible
+      - name: Boot
+        working-directory: om
+        run: |
+          docker compose up -d --wait --wait-timeout 600 \
+            omnara omnara-api omnara-worker omnara-maintenance omnara-web
+      - name: Gateway answers
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/healthz && exit 0; sleep 4; done
+          exit 1
+      - name: Logs on failure
+        if: failure()
+        working-directory: om
+        run: docker compose ps -a && docker compose logs --no-color --tail 80
+      - name: Tear down
+        if: always()
+        working-directory: om
+        run: docker compose down -v --remove-orphans || true

@@ -1,5 +1,12 @@
-import type { OperationsLogger } from "@better-openclaw/core";
-import { buildAnalyticsPayload, generate, trackAnalytics } from "@better-openclaw/core";
+import type { GenerationInput, OperationsLogger } from "@better-openclaw/core";
+import {
+	buildAnalyticsPayload,
+	buildLockfile,
+	generate,
+	LOCKFILE_NAME,
+	serializeLockfile,
+	trackAnalytics,
+} from "@better-openclaw/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
@@ -9,7 +16,7 @@ export function registerGenerateStack(server: McpServer, logger?: OperationsLogg
 		{
 			title: "Generate Stack",
 			description:
-				"Generate a complete Docker Compose stack. Returns all generated files (docker-compose.yml, .env, README.md, scripts, configs) as a JSON map of { filename: content }. This is the main tool for creating deployable infrastructure from a list of services.",
+				'Generate a complete, tested Docker Compose stack instead of writing compose files by hand. Returns every file (docker-compose.yml, .env with generated secrets, proxy and monitoring config, scripts, stack.lock.json) as a JSON map of { filename: content }. Service images use fixed version tags (the agent gateway follows the requested openclawVersion, "latest" by default) and containers can be hardened; the same input always gives the same stack, which stack.lock.json records (no secret values). Write all files to disk as returned, then run `docker compose up -d`. Use verify-stack to check a lockfile later.',
 			inputSchema: {
 				projectName: z
 					.string()
@@ -47,6 +54,7 @@ export function registerGenerateStack(server: McpServer, logger?: OperationsLogg
 						"memu",
 						"claude-code",
 						"codex",
+						"hermes",
 					])
 					.optional()
 					.describe("Primary agent framework (default: openclaw)"),
@@ -61,6 +69,7 @@ export function registerGenerateStack(server: McpServer, logger?: OperationsLogg
 							"memu",
 							"claude-code",
 							"codex",
+							"hermes",
 						]),
 					)
 					.optional()
@@ -75,7 +84,7 @@ export function registerGenerateStack(server: McpServer, logger?: OperationsLogg
 					proxy: params.proxy,
 				});
 
-				const input = {
+				const input: GenerationInput = {
 					projectName: params.projectName,
 					services: params.services,
 					skillPacks: params.skillPacks ?? [],
@@ -95,9 +104,13 @@ export function registerGenerateStack(server: McpServer, logger?: OperationsLogg
 					openclawImage: "official",
 					deployTarget: "local",
 					hardened: true,
-				} as const;
+					notificationProviders: [],
+					openclawInstallMethod: "docker",
+				};
 
 				const result = generate(input, { logger });
+				const lock = buildLockfile(input, result);
+				result.files[LOCKFILE_NAME] = serializeLockfile(lock);
 
 				// Fire-and-forget analytics tracking
 				const analyticsPayload = buildAnalyticsPayload(input, result.metadata, "mcp");
@@ -115,7 +128,7 @@ export function registerGenerateStack(server: McpServer, logger?: OperationsLogg
 							text: JSON.stringify(
 								{
 									files: result.files,
-									metadata: result.metadata,
+									metadata: { ...result.metadata, stackHash: lock.stackHash },
 									fileList: Object.keys(result.files),
 								},
 								null,

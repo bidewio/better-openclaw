@@ -10,7 +10,14 @@ import type { ResolverOutput } from "../types.js";
  * @param domain - The main domain for routing (e.g. "example.com")
  * @returns The Caddyfile content as a string
  */
-export function generateCaddyfile(resolved: ResolverOutput, domain: string): string {
+export function generateCaddyfile(
+	resolved: ResolverOutput,
+	domain: string,
+	/** The agent gateway as compose names it. */
+	gatewayUpstream = "openclaw-gateway:18789",
+	/** Other agent containers with a web UI (companions), each on its own subdomain. */
+	agentRoutes: { name: string; upstream: string }[] = [],
+): string {
 	const sections: string[] = [];
 
 	// ── Global Options ──────────────────────────────────────────────────────
@@ -98,11 +105,24 @@ export function generateCaddyfile(resolved: ResolverOutput, domain: string): str
 		sections.push(block.join("\n"));
 	}
 
+	for (const route of agentRoutes) {
+		sections.push(`# Agent: ${route.name}
+${route.name}.${domain} {
+	reverse_proxy ${route.upstream} {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+`);
+	}
+
 	// ── Fallback / Root Domain ──────────────────────────────────────────────
 
-	sections.push(`# Root domain — serves the OpenClaw gateway
+	sections.push(`# Root domain — serves the agent gateway
 ${domain} {
-	reverse_proxy openclaw:18789 {
+	reverse_proxy ${gatewayUpstream} {
 		header_up Host {host}
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}

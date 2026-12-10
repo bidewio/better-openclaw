@@ -192,6 +192,54 @@ const presets: Preset[] = [
 		skillPacks: ["ai-agent-orchestra"],
 		estimatedMemoryMB: 3072,
 	},
+	// ── Domain presets: regulated self-hosted teams ───────────────────────────
+	{
+		id: "private-knowledge",
+		name: "Private Knowledge Agent",
+		description:
+			"Regulated teams: a local model (Ollama), private chat and vector search on your own server. Uses only the local model unless you add a cloud provider",
+		services: ["ollama", "open-webui", "qdrant", "postgresql", "redis", "caddy"],
+		skillPacks: [],
+		aiProviders: ["ollama"],
+		estimatedMemoryMB: 8192,
+	},
+	{
+		id: "compliance-baseline",
+		name: "Compliance Baseline",
+		description:
+			"Regulated teams: SSO, Vault, and logs and metrics kept on-site. Vault runs in dev mode (in memory, lost on restart): give it persistent storage and unsealing before production",
+		services: [
+			"keycloak",
+			"vault",
+			"postgresql",
+			"redis",
+			"loki",
+			"grafana",
+			"prometheus",
+			"caddy",
+		],
+		skillPacks: [],
+		estimatedMemoryMB: 4096,
+	},
+	// ── Domain presets: agencies and MSPs ─────────────────────────────────────
+	{
+		id: "client-agent",
+		name: "Client Agent",
+		description:
+			"Agencies: one repeatable agent stack per client, with memory, automations and uptime checks. Fork it per client",
+		services: ["postgresql", "redis", "qdrant", "n8n", "uptime-kuma", "caddy"],
+		skillPacks: [],
+		estimatedMemoryMB: 3072,
+	},
+	{
+		id: "agent-ops",
+		name: "Agent Ops",
+		description:
+			"Agencies: AgentRun to run and observe coding agents, with Grafana and Prometheus for the host",
+		services: ["agentrun", "grafana", "prometheus", "caddy"],
+		skillPacks: [],
+		estimatedMemoryMB: 4096,
+	},
 	// ── New Presets (from feature analysis) ───────────────────────────────────
 	{
 		id: "support-desk",

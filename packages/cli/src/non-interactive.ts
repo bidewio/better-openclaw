@@ -30,7 +30,9 @@ import {
 } from "@better-openclaw/core";
 import { FileSink } from "@better-openclaw/core/logger/sinks/file-sink";
 import pc from "picocolors";
+import { adoptPolicy, enforcePolicy, PolicyViolationError, printViolations } from "./policy-cli.js";
 import { planPorts, runsElsewhere } from "./ports.js";
+import { recordStack } from "./stack-record.js";
 import { writeProject } from "./writer.js";
 
 export interface NonInteractiveOptions {
@@ -56,12 +58,16 @@ export interface NonInteractiveOptions {
 	image?: string;
 	llm?: string;
 	hardened?: boolean;
+	/** With a proxy, publish only the proxy's ports. */
+	proxyOnlyPorts?: boolean;
 	deployTarget?: string;
 	vpsProvider?: string;
 	sandboxProvider?: string;
 	openclawInstall?: string;
 	/** Keep every defined host port, even ones busy on this machine. */
 	reproducible?: boolean;
+	/** Policy file to enforce; defaults to BOC_POLICY or <project>/.boc/policy.yml. */
+	policy?: string;
 }
 
 /**
@@ -80,6 +86,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 	// Resolve project directory
 	const projectDir = options.projectDirectory ?? "my-openclaw-stack";
 
+	let presetProviders: string[] | undefined;
 	// If a preset is specified, load it
 	if (options.preset) {
 		const preset = getPresetById(options.preset);
@@ -91,6 +98,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		}
 		serviceIds = [...preset.services];
 		skillPackIds = [...preset.skillPacks];
+		presetProviders = preset.aiProviders;
 		console.log(pc.cyan(`Using preset: ${preset.name}`));
 		console.log(pc.dim(preset.description));
 	}
@@ -170,10 +178,10 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		);
 	}
 
-	// Parse AI providers - default to OpenAI like the wizard does
+	// Parse AI providers - the preset's, else OpenAI like the wizard does
 	let aiProvidersList = options.aiProviders
 		? options.aiProviders.split(",").map((p) => p.trim())
-		: ["openai"];
+		: (presetProviders ?? ["openai"]);
 
 	// --llm shortcut: sets the AI provider and auto-adds ollama service if needed
 	if (options.llm) {
@@ -268,6 +276,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		openclawImage: imageVariant as "official" | "coolify" | "alpine",
 		openclawInstallMethod,
 		hardened: options.hardened ?? true,
+		proxyOnlyPorts: options.proxyOnlyPorts,
 		deployTarget: DeployTargetSchema.parse(options.deployTarget ?? "local"),
 		vpsProvider: options.vpsProvider ? VpsProviderSchema.parse(options.vpsProvider) : undefined,
 		sandboxProvider: options.sandboxProvider
@@ -308,6 +317,19 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 	// Generate
 	const result = generate(input, { logger });
 
+	// Organisation policy: checked before anything is written.
+	let policyOutcome: ReturnType<typeof enforcePolicy>;
+	try {
+		policyOutcome = enforcePolicy(projectDir, input, result, options.policy);
+	} catch (err) {
+		if (err instanceof PolicyViolationError) {
+			if (options.json) console.log(JSON.stringify({ error: err.message, policy: err.outcome }));
+			else printViolations(err.outcome, { blocked: true });
+			process.exit(1);
+		}
+		throw err;
+	}
+
 	// Fire-and-forget analytics tracking
 	const analyticsPayload = buildAnalyticsPayload(input, result.metadata, "cli", options.preset);
 	trackAnalytics(analyticsPayload);
@@ -326,6 +348,10 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 				force: options.force,
 				outputFormat: options.outputFormat,
 				logger,
+				afterWrite: () => {
+					adoptPolicy(projectDir, options.policy);
+					recordStack(projectDir, input, result, "generate", { policy: policyOutcome });
+				},
 			});
 		}
 		return;
@@ -337,6 +363,10 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		force: options.force,
 		outputFormat: options.outputFormat,
 		logger,
+		afterWrite: () => {
+			adoptPolicy(projectDir, options.policy);
+			recordStack(projectDir, input, result, "generate", { policy: policyOutcome });
+		},
 	});
 
 	// Summary

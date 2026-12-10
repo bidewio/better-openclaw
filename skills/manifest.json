@@ -116,6 +116,14 @@
       ]
     },
     {
+      "id": "aio-sandbox",
+      "path": "aio-sandbox/SKILL.md",
+      "emoji": "🧰",
+      "services": [
+        "aio-sandbox"
+      ]
+    },
+    {
       "id": "better-openclaw",
       "path": "better-openclaw/SKILL.md",
       "emoji": "🦞",
@@ -1663,6 +1671,36 @@
       "emoji": "🛒",
       "services": [
         "saleor"
+      ]
+    },
+    {
+      "id": "openbsp-messaging",
+      "path": "openbsp-messaging/SKILL.md",
+      "emoji": "💬",
+      "services": []
+    },
+    {
+      "id": "playwright-mcp",
+      "path": "playwright-mcp/SKILL.md",
+      "emoji": "🎭",
+      "services": [
+        "playwright-mcp"
+      ]
+    },
+    {
+      "id": "mcp-toolbox",
+      "path": "mcp-toolbox/SKILL.md",
+      "emoji": "🧮",
+      "services": [
+        "mcp-toolbox"
+      ]
+    },
+    {
+      "id": "sculta-3d",
+      "path": "sculta-3d/SKILL.md",
+      "emoji": "🗿",
+      "services": [
+        "sculta"
       ]
     }
   ]

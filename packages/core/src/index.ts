@@ -1,5 +1,5 @@
 // ─── Addon Stack (Clawexa) ──────────────────────────────────────────────────
-export { generateAddonStack, updateAddonStack } from "./addon-stack.js";
+export { generateAddonStack, isAddonAgent, updateAddonStack } from "./addon-stack.js";
 // ─── Core Engines ───────────────────────────────────────────────────────────
 export {
 	partitionBareMetal,
@@ -30,6 +30,7 @@ export {
 	deployerRegistry,
 	getAvailableDeployers,
 	getDeployer,
+	localMountSources,
 } from "./deployers/index.js";
 // ─── Errors ─────────────────────────────────────────────────────────────────
 export { StackConfigError, ValidationError } from "./errors.js";
@@ -45,7 +46,7 @@ export {
 	getPrimaryFrameworks,
 	registerFramework,
 } from "./frameworks/index.js";
-export { generate, generateServicesDoc } from "./generate.js";
+export { generate, generateServicesDoc, keepEnvValues } from "./generate.js";
 export { generateCaddyfile } from "./generators/caddy.js";
 export { generateClaudeMd } from "./generators/claude-md.js";
 export { generateCloneScripts } from "./generators/clone-repos.js";
@@ -77,6 +78,58 @@ export type {
 	StackManifestSkill,
 } from "./generators/stack-manifest.js";
 export { generateStackManifest } from "./generators/stack-manifest.js";
+export { addonStackHash } from "./integrity/addon-hash.js";
+export { canonicalJson, sha256 } from "./integrity/hash.js";
+export type {
+	FileDrift,
+	LockedService,
+	LockfileVerification,
+	StackLockfile,
+} from "./integrity/lockfile.js";
+export {
+	buildLockfile,
+	diffFileHashes,
+	envKeysOf,
+	hashFiles,
+	imageRefOf,
+	LOCKFILE_NAME,
+	LOCKFILE_VERSION,
+	normalizeForHash,
+	parseLockfile,
+	registryHash,
+	serializeLockfile,
+	stackHashOf,
+	verifyLockfile,
+} from "./integrity/lockfile.js";
+export type { StackPolicy, StackPolicyInput } from "./integrity/policy.js";
+export {
+	evaluatePolicy,
+	POLICY_FILE_NAMES,
+	parsePolicy,
+	qualifyImage,
+	STRICT_POLICY_TEMPLATE,
+	StackPolicySchema,
+} from "./integrity/policy.js";
+export type {
+	LedgerEntry,
+	LedgerVerification,
+	PolicyOutcome,
+	ProvenancePredicate,
+	ProvenanceStatement,
+	StackAction,
+} from "./integrity/provenance.js";
+export {
+	buildProvenanceStatement,
+	GENESIS,
+	IN_TOTO_STATEMENT_TYPE,
+	LEDGER_PATH,
+	ledgerToCsv,
+	nextLedgerEntry,
+	PROVENANCE_PREDICATE_TYPE,
+	parseLedger,
+	serializeLedgerEntry,
+	verifyLedger,
+} from "./integrity/provenance.js";
 export { agentPrimaryPort, buildStackIR, expandDefaults, parseComposePort } from "./ir/build.js";
 export type {
 	IrAgent,
@@ -179,6 +232,8 @@ export {
 	getServicesByCategory,
 	serviceRegistry,
 } from "./services/registry.js";
+export type { SupportTier } from "./services/support.js";
+export { getCoreServiceIds, getSupportTier } from "./services/support.js";
 // ─── Hermes Skill Converter ────────────────────────────────────────────────
 export type { HermesSkill, OpenClawSkill } from "./skills/hermes-converter.js";
 export {
@@ -269,7 +324,7 @@ export type {
 } from "./types.js";
 export { SERVICE_CATEGORIES } from "./types.js";
 export { validate } from "./validator.js";
-
+export { CORE_VERSION } from "./version.js";
 // ─── Version Manager ────────────────────────────────────────────────────────
 export {
 	checkCompatibility,

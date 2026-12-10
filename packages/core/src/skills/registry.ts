@@ -593,6 +593,67 @@ const skillPacks: SkillPack[] = [
 		icon: "📈",
 		tags: ["marketing", "growth", "seo", "research", "email", "analytics"],
 	},
+	{
+		id: "3d-modeling",
+		name: "3D Modeling",
+		description:
+			"Model printable parts and 3D assets with Sculta: watertight solids exported as STL, STEP, 3MF, GLB or PNG previews",
+		requiredServices: ["sculta"],
+		skills: ["sculta-3d"],
+		icon: "🗿",
+		tags: ["3d", "cad", "3d-printing", "mesh"],
+	},
+	{
+		id: "database-agent",
+		name: "Database Agent (Google MCP Toolbox)",
+		description:
+			"Let the agent explore and query PostgreSQL through Google's MCP Toolbox for Databases",
+		requiredServices: ["mcp-toolbox", "postgresql"],
+		skills: ["mcp-toolbox"],
+		icon: "🧮",
+		tags: ["database", "sql", "mcp", "google"],
+	},
+	{
+		id: "business-messaging",
+		name: "Business Messaging (OpenBSP)",
+		description:
+			"Read and answer WhatsApp, Instagram, TikTok and Slack messages through OpenBSP, hosted at web.openbsp.dev or in your own Supabase project",
+		requiredServices: [],
+		skills: ["openbsp-messaging"],
+		icon: "💬",
+		tags: ["whatsapp", "instagram", "messaging", "customer-support", "openbsp"],
+		envVars: [
+			{
+				key: "OPENBSP_URL",
+				defaultValue: "https://nheelwshzbgenpavwhcy.supabase.co",
+				secret: false,
+				description:
+					"OpenBSP Supabase URL: the hosted instance (default) or your own project's https://<id>.supabase.co",
+				required: true,
+			},
+			{
+				key: "OPENBSP_PUBLISHABLE_KEY",
+				defaultValue: "",
+				secret: false,
+				description: "Supabase publishable (anon) key of that project, sent as the apikey header",
+				required: true,
+			},
+			{
+				key: "OPENBSP_API_KEY",
+				defaultValue: "",
+				secret: true,
+				description: "OpenBSP API key (OpenBSP > Settings > API Keys), sent as the api-key header",
+				required: true,
+			},
+			{
+				key: "OPENBSP_ORGANIZATION_ID",
+				defaultValue: "",
+				secret: false,
+				description: "Your OpenBSP organization id, needed when sending messages",
+				required: true,
+			},
+		],
+	},
 ];
 
 const packMap = new Map<string, SkillPack>();
@@ -607,6 +668,13 @@ export const skillPackRegistry: ReadonlyMap<string, SkillPack> = packMap;
 
 export function getSkillPackById(id: string): SkillPack | undefined {
 	return packMap.get(id);
+}
+
+/** Selected packs that carry settings for an outside service, in selection order. */
+export function getPacksWithEnv(packIds: readonly string[] | undefined): SkillPack[] {
+	return (packIds ?? [])
+		.map((id) => packMap.get(id))
+		.filter((p): p is SkillPack => (p?.envVars?.length ?? 0) > 0);
 }
 
 export function getAllSkillPacks(): SkillPack[] {

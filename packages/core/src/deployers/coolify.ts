@@ -13,7 +13,7 @@
  * /api/v1
  */
 
-import { sanitizeComposeForPaas } from "./strip-host-ports.js";
+import { missingRequiredMounts, sanitizeComposeForPaas } from "./strip-host-ports.js";
 import type { DeployInput, DeployResult, DeployStep, DeployTarget, PaasDeployer } from "./types.js";
 
 /* ----------------------------- */
@@ -176,7 +176,14 @@ export class CoolifyDeployer implements PaasDeployer {
 
 		// Strip host port bindings — Coolify routes via Traefik,
 		// so host ports are unnecessary and cause "port already allocated" errors.
-		const composeYaml = sanitizeComposeForPaas(input.composeYaml);
+		const missing = missingRequiredMounts(input.composeYaml, input.files);
+		if (missing.length > 0) {
+			step1.status = "error";
+			step1.detail = `The stack needs ${missing.join(", ")}, which Coolify cannot get from a project folder. Pass its content in files.`;
+			result.error = step1.detail;
+			return result;
+		}
+		const composeYaml = sanitizeComposeForPaas(input.composeYaml, input.files);
 
 		try {
 			/* ----------------------------- */

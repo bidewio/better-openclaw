@@ -31,6 +31,12 @@ export interface DeployInput {
 	composeYaml: string;
 	/** Raw .env file content (key=value lines) */
 	envContent: string;
+	/**
+	 * Files the compose file mounts from the project directory (`./path`), keyed
+	 * by that path without `./`. PaaS targets have no project directory, so these
+	 * are inlined as compose configs; mounts without content are dropped.
+	 */
+	files?: Record<string, string>;
 	/** Optional description */
 	description?: string;
 	/** Optional server ID to deploy to (for PaaS platforms managing multiple servers) */

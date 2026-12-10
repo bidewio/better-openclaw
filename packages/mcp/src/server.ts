@@ -17,6 +17,7 @@ import { registerResolveDeps } from "./tools/resolve-deps.js";
 import { registerSearchServices } from "./tools/search-services.js";
 import { registerSuggestServices } from "./tools/suggest-services.js";
 import { registerValidateStack } from "./tools/validate-stack.js";
+import { registerVerifyStack } from "./tools/verify-stack.js";
 
 Sentry.init({
 	dsn:
@@ -59,6 +60,7 @@ export function createServer(): McpServer {
 	registerValidateStack(server);
 	registerGenerateStack(server, logger);
 	registerSuggestServices(server);
+	registerVerifyStack(server);
 
 	// Resources
 	registerServicesResource(server);

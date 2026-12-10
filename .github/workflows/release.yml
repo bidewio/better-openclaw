@@ -80,14 +80,7 @@ jobs:
         if: steps.check-version.outputs.exists == 'false'
         run: pnpm install --no-frozen-lockfile
 
-      - name: Build all packages
-        if: steps.check-version.outputs.exists == 'false'
-        run: pnpm build
-
-      - name: Run tests
-        if: steps.check-version.outputs.exists == 'false'
-        run: pnpm test
-
+      # Before the build: core stamps its version into dist (scripts/write-version.mjs).
       - name: Update package versions
         if: steps.check-version.outputs.exists == 'false'
         run: |
@@ -95,6 +88,14 @@ jobs:
           for pkg in packages/core packages/cli; do
             jq --arg v "$VERSION" '.version = $v' $pkg/package.json > tmp.json && mv tmp.json $pkg/package.json
           done
+
+      - name: Build all packages
+        if: steps.check-version.outputs.exists == 'false'
+        run: pnpm build
+
+      - name: Run tests
+        if: steps.check-version.outputs.exists == 'false'
+        run: pnpm test
 
       - name: Create GitHub Release
         if: steps.check-version.outputs.exists == 'false'

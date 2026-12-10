@@ -74,6 +74,10 @@ const generateCmd = new Command("generate")
 		"LLM provider shortcut (anthropic, openai, ollama, google, etc.) — auto-configures AI provider",
 	)
 	.option("--no-hardened", "Disable security hardening (cap_drop, no-new-privileges)")
+	.option(
+		"--proxy-only-ports",
+		"With --proxy, publish only the proxy's ports; every service is reached through it",
+	)
 	.option("--force", "Overwrite existing project directory")
 	.option("--dry-run", "Show what would be generated without writing files")
 	.option("--open", "Open web UI stack builder in browser")
@@ -140,6 +144,7 @@ const generateCmd = new Command("generate")
 					image: options.image as string | undefined,
 					llm: options.llm as string | undefined,
 					hardened: options.hardened as boolean | undefined,
+					proxyOnlyPorts: options.proxyOnlyPorts as boolean | undefined,
 					deployTarget: options.deploy as string | undefined,
 					vpsProvider: options.vpsProvider as string | undefined,
 					sandboxProvider: options.sandboxProvider as string | undefined,
@@ -926,6 +931,71 @@ for (const [name, desc] of [
 		},
 	);
 }
+
+// ─── anchor ─────────────────────────────────────────────────────────────────
+const anchorCmd = program
+	.command("anchor")
+	.description(
+		"Timestamp the newest ledger entry: on Bitcoin with OpenTimestamps (default; free, final in hours) or on Solana with --solana (final in seconds, costs a transaction fee)",
+	)
+	.option("--dir <path>", "Project directory", ".")
+	.option("--seq <n>", "Anchor this entry instead of the newest")
+	.option("--calendar <url...>", "OpenTimestamps calendar(s) to use, in order")
+	.option("--solana", "Anchor in a Solana memo transaction instead")
+	.option(
+		"--cluster <cluster>",
+		"With --solana: devnet (default), testnet, mainnet-beta or localnet",
+	)
+	.option("--rpc <url>", "With --solana: RPC URL (overrides --cluster's default)")
+	.option(
+		"--keypair <path>",
+		"With --solana: Solana CLI keypair file (default ~/.config/solana/id.json)",
+	)
+	.action(
+		async (options: {
+			dir: string;
+			seq?: string;
+			calendar?: string[];
+			solana?: boolean;
+			cluster?: string;
+			rpc?: string;
+			keypair?: string;
+		}) => {
+			const { runAnchor, runAnchorSolana } = await import("./anchor.js");
+			try {
+				if (options.solana)
+					await runAnchorSolana(options.dir, { ...options, json: program.opts().json });
+				else await runAnchor(options.dir, { ...options, json: program.opts().json });
+			} catch (err) {
+				console.error(pc.red(err instanceof Error ? err.message : String(err)));
+				process.exit(1);
+			}
+		},
+	);
+anchorCmd
+	.command("verify")
+	.description("Check Solana anchors against the chain and list OpenTimestamps proofs")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--rpc <url>", "RPC URL (default: each anchor's cluster)")
+	.action(async (options: { dir: string; rpc?: string }) => {
+		const { runAnchorVerify } = await import("./anchor.js");
+		try {
+			await runAnchorVerify(options.dir, { ...options, json: program.opts().json });
+		} catch (err) {
+			console.error(pc.red(err instanceof Error ? err.message : String(err)));
+			process.exit(1);
+		}
+	});
+anchorCmd
+	.command("list")
+	.option("--dir <path>", "Project directory", ".")
+	.action(async (options: { dir: string }) => {
+		const { listAnchors } = await import("./anchor.js");
+		const list = listAnchors(options.dir);
+		if (program.opts().json) console.log(JSON.stringify(list));
+		else if (list.length === 0) console.log(pc.yellow("No anchors yet."));
+		else for (const a of list) console.log(`entry ${a.seq}  ${a.ots}`);
+	});
 
 // ─── completion command ─────────────────────────────────────────────────────
 program

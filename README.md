@@ -2,7 +2,7 @@
   <h1 align="center">better-openclaw</h1>
   <p align="center">
     <strong>Build your AI agent superstack in seconds.</strong><br/>
-    202 services. 9 agent frameworks. 45 skill packs. 21 presets. One command.
+    212 services. 15 agent frameworks. 48 skill packs. 25 presets. One command.
   </p>
 </p>
 
@@ -27,7 +27,7 @@
 
 ---
 
-**better-openclaw** is a CLI tool, REST API, and web UI for scaffolding production-ready AI agent stacks with Docker Compose. Choose from **9 agent frameworks** (OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex, Hermes), pick your services, choose skill packs, and get a fully wired `docker-compose.yml`, `.env`, reverse proxy configs, monitoring dashboards, and agent skill files -- all in one command.
+**better-openclaw** is a CLI tool, REST API, and web UI for scaffolding production-ready AI agent stacks with Docker Compose. Choose from **15 agent frameworks** (OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex, Hermes, Moltis, IronClaw, Agent Zero, Pi, The Harness, Octopus), pick your services, choose skill packs, and get a fully wired `docker-compose.yml`, `.env`, reverse proxy configs, monitoring dashboards, and agent skill files -- all in one command.
 
 ## Quick Start
 
@@ -104,7 +104,7 @@ npx create-better-openclaw \
 
 ## Features
 
-- **9 agent frameworks** -- choose OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex, or Hermes as your primary orchestrator, with optional companion frameworks for hybrid stacks
+- **15 agent frameworks** -- choose OpenClaw, CoPaw, NanoClaw, NanoBot, ZeroClaw, MemU, Claude Code, Codex, Hermes, Moltis, IronClaw or Agent Zero as your primary orchestrator, with optional companions (including Pi with bettermemory, The Harness and Octopus) for hybrid stacks
 - **Interactive CLI wizard** -- guided service selection with dependency resolution
 - **Non-interactive mode** -- scriptable with presets and flags for CI/CD pipelines
 - **Automatic port conflict detection** -- scans your system for port conflicts and auto-reassigns services to available ports (interactive and non-interactive modes)
@@ -159,6 +159,12 @@ The same command and options produce the same `docker-compose.yml` on any machin
 - **Host ports.** For a local stack, ports already in use on the generating machine are moved to free ones by default, so the stack starts here. Pass `--reproducible` to keep every defined port; busy ones are reported instead. Stacks for `--deploy vps` or `sandbox` never look at local ports.
 - **Secrets.** `.env` gets fresh secrets for every stack, so no two deployments share credentials.
 
+### Network exposure
+
+- Databases, vector stores, search engines and unauthenticated model APIs (Ollama, LocalAI) publish their ports on `127.0.0.1` only. Docker's published ports bypass host firewalls such as ufw, so these would otherwise be open to the internet on a VPS. Set `<SERVICE>_BIND_ADDRESS=0.0.0.0` in `.env` to open one up, or generate with `loopbackDataPorts: false`.
+- `--proxy-only-ports` (with `--proxy`) publishes only the reverse proxy's ports; every other service is reached through it.
+- When hardened, agent gateways get a memory limit (`AGENT_GATEWAY_MEMORY_LIMIT`, default `4g`).
+
 ### Lockfile, verification and audit trail
 
 Every stack you generate gets a `stack.lock.json` and a provenance ledger in `.boc/ledger.jsonl`.
@@ -187,6 +193,9 @@ npx create-better-openclaw audit export --dir my-stack --format csv -o audit.csv
 
 **Signatures.** `sign` signs each new ledger entry with [cosign](https://docs.sigstore.dev): keyless by default (recorded in the public Rekor log) or with `--key` (a key file or KMS URI). `sign verify` checks them.
 
+**Public timestamps.** `anchor` timestamps the newest ledger entry on Bitcoin through [OpenTimestamps](https://opentimestamps.org): free, no wallet, and the proof completes within hours (`ots upgrade` then `ots verify`). Because every entry contains the previous entry's hash, one anchor covers the whole history before it.
+`anchor --solana` writes the entry hash into a Solana memo transaction instead: final in seconds, paid with the base fee (5,000 lamports) from a Solana CLI keypair (`--keypair`, default `~/.config/solana/id.json`). It defaults to devnet; pass `--cluster mainnet-beta` for a permanent public record. `anchor verify` checks every Solana anchor against the chain and the ledger.
+
 **Revisions, rollback and forks.** Every recorded change keeps its files in `.boc/revisions/`.
 
 ```bash
@@ -200,7 +209,7 @@ A config-only rollback is refused when a service that stores data would run a di
 
 ## Service Catalog
 
-202 services across 37 categories, ready to compose. The table below is a selection;
+212 services across 37 categories, ready to compose. The table below is a selection;
 run `npx create-better-openclaw services list` for the full catalog:
 
 | Category | Services |
@@ -275,7 +284,7 @@ Edit `skills/` and run `pnpm skills:sync` to update the copy compiled into `@bet
 
 ## Presets
 
-Pre-configured stack templates for quick starts. 21 presets are available; these are
+Pre-configured stack templates for quick starts. 25 presets are available; these are
 the most used:
 
 | Preset | Services | Memory |
@@ -289,6 +298,17 @@ the most used:
 | **Coding Team** | Claude Code, Codex, Redis, PostgreSQL | ~3 GB |
 | **La Suite Meet** | Meet frontend/backend/agents, Redis, PostgreSQL, LiveKit | ~4 GB |
 | **Full Stack** | All core services + all skill packs | ~8 GB |
+
+Four presets target two domains where self-hosting is required, not just preferred:
+
+| Preset | For | Services | Memory |
+|---|---|---|---|
+| **Private Knowledge Agent** | Regulated teams | Ollama, Open WebUI, Qdrant, PostgreSQL, Redis, Caddy | ~8 GB |
+| **Compliance Baseline** | Regulated teams | Keycloak, Vault, PostgreSQL, Redis, Loki, Grafana, Prometheus, Caddy | ~4 GB |
+| **Client Agent** | Agencies and MSPs (fork one per client) | PostgreSQL, Redis, Qdrant, n8n, Uptime Kuma, Caddy | ~3 GB |
+| **Agent Ops** | Agencies and MSPs | AgentRun, Grafana, Prometheus, Caddy | ~4 GB |
+
+**Omnara** (`omnara`) runs the open-source managed agent platform from its published release images. Selecting it brings in its own PostgreSQL 18, Valkey and RustFS, one-shot bucket and migration jobs the app waits on, and the API, worker, maintenance and web console behind a gateway on port 8000. Sign-up links appear in the `omnara-api` log until you set `OMNARA_EMAIL_DRIVER` to `smtp` or `sendgrid` and `OMNARA_ALLOW_INSECURE_DEV_DEFAULTS=0`.
 
 ## Agent Frameworks
 

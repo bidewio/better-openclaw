@@ -54,6 +54,13 @@ export function registerValidateStack(server: McpServer): void {
 					projectName: "validation-check",
 					proxy: proxy ?? "none",
 					domain,
+					gpu: false,
+					platform: "linux/amd64",
+					deployment: "local",
+					openclawVersion: "latest",
+					openclawImage: "official",
+					hardened: true,
+					openclawInstallMethod: "docker",
 				});
 
 				const validation = validate(resolved, composedYaml, { domain });

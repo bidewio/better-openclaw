@@ -70,6 +70,17 @@ network: { allowHostPorts: false }
 		expect(out.violations.some((x) => x.includes("publishes host ports"))).toBe(true);
 	});
 
+	it("does not count loopback-bound data ports as published", () => {
+		const { lock, files } = stack("researcher");
+		const out = evaluatePolicy(
+			parsePolicy("network: { allowedHostPorts: [80, 443] }"),
+			lock,
+			files,
+		);
+		expect(out.violations.some((x) => x.includes('"postgresql"'))).toBe(false);
+		expect(out.violations.some((x) => x.includes('"redis"'))).toBe(false);
+	});
+
 	it("requires a proxy and hardening when told to", () => {
 		const { lock, files, input } = stack("minimal", { proxy: "none", hardened: false });
 		const out = evaluatePolicy(

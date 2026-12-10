@@ -52,6 +52,7 @@ export function resolve(input: ResolverInput): ResolverOutput {
 	}
 
 	// 1. Expand skill pack requirements
+	const skillPacks: string[] = [];
 	for (const packId of input.skillPacks) {
 		const pack = getSkillPackById(packId);
 		if (!pack) {
@@ -61,6 +62,7 @@ export function resolve(input: ResolverInput): ResolverOutput {
 			});
 			continue;
 		}
+		skillPacks.push(pack.id);
 		for (const requiredService of pack.requiredServices) {
 			if (!serviceIds.has(requiredService)) {
 				serviceIds.add(requiredService);
@@ -281,6 +283,7 @@ export function resolve(input: ResolverInput): ResolverOutput {
 		aiProviders: input.aiProviders ?? [],
 		gsdRuntimes: [],
 		primaryFramework: input.primaryFramework ?? "openclaw",
+		...(skillPacks.length > 0 ? { skillPacks } : {}),
 	};
 }
 

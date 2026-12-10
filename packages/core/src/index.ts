@@ -1,5 +1,5 @@
 // ─── Addon Stack (Clawexa) ──────────────────────────────────────────────────
-export { generateAddonStack, updateAddonStack } from "./addon-stack.js";
+export { generateAddonStack, isAddonAgent, updateAddonStack } from "./addon-stack.js";
 // ─── Core Engines ───────────────────────────────────────────────────────────
 export {
 	partitionBareMetal,
@@ -77,6 +77,7 @@ export type {
 	StackManifestSkill,
 } from "./generators/stack-manifest.js";
 export { generateStackManifest } from "./generators/stack-manifest.js";
+export { addonStackHash } from "./integrity/addon-hash.js";
 export { canonicalJson, sha256 } from "./integrity/hash.js";
 export type {
 	FileDrift,

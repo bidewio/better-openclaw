@@ -116,6 +116,14 @@
       ]
     },
     {
+      "id": "aio-sandbox",
+      "path": "aio-sandbox/SKILL.md",
+      "emoji": "🧰",
+      "services": [
+        "aio-sandbox"
+      ]
+    },
+    {
       "id": "better-openclaw",
       "path": "better-openclaw/SKILL.md",
       "emoji": "🦞",
@@ -1664,6 +1672,12 @@
       "services": [
         "saleor"
       ]
+    },
+    {
+      "id": "openbsp-messaging",
+      "path": "openbsp-messaging/SKILL.md",
+      "emoji": "💬",
+      "services": []
     }
   ]
 }

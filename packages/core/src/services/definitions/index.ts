@@ -1,5 +1,7 @@
 export { adguardHomeDefinition } from "./adguard-home.js";
 export { agentBrowserDefinition } from "./agent-browser.js";
+export { agentrunDefinition } from "./agentrun.js";
+export { aioSandboxDefinition } from "./aio-sandbox.js";
 export { airflowDefinition } from "./airflow.js";
 export { anythingLlmDefinition } from "./anything-llm.js";
 export { appflowyDefinition } from "./appflowy.js";
@@ -75,6 +77,7 @@ export { influxdbDefinition } from "./influxdb.js";
 export { invokeAiDefinition } from "./invoke-ai.js";
 export { ixartzSaasDefinition } from "./ixartz-saas.js";
 export { jaegerDefinition } from "./jaeger.js";
+export { jeanDefinition } from "./jean.js";
 export { jellyfinDefinition } from "./jellyfin.js";
 export { jenkinsDefinition } from "./jenkins.js";
 export { jitsiMeetDefinition } from "./jitsi-meet.js";
@@ -121,6 +124,16 @@ export { nocodbDefinition } from "./nocodb.js";
 export { nodeRedDefinition } from "./node-red.js";
 export { ntfyDefinition } from "./ntfy.js";
 export { ollamaDefinition } from "./ollama.js";
+export { omnaraDefinition } from "./omnara.js";
+export { omnaraApiDefinition } from "./omnara-api.js";
+export { omnaraBlobsDefinition } from "./omnara-blobs.js";
+export { omnaraBlobsInitDefinition } from "./omnara-blobs-init.js";
+export { omnaraMaintenanceDefinition } from "./omnara-maintenance.js";
+export { omnaraMigrateDefinition } from "./omnara-migrate.js";
+export { omnaraPostgresDefinition } from "./omnara-postgres.js";
+export { omnaraValkeyDefinition } from "./omnara-valkey.js";
+export { omnaraWebDefinition } from "./omnara-web.js";
+export { omnaraWorkerDefinition } from "./omnara-worker.js";
 // ── SaaS Boilerplates ──────────────────────────────────────────────────────
 export { openSaasDefinition } from "./open-saas.js";
 export { openWebuiDefinition } from "./open-webui.js";
@@ -179,6 +192,7 @@ export { temporalDefinition } from "./temporal.js";
 export { textGenWebuiDefinition } from "./text-gen-webui.js";
 export { timescaledbDefinition } from "./timescaledb.js";
 export { traefikDefinition } from "./traefik.js";
+export { trailbaseDefinition } from "./trailbase.js";
 export { twentyDefinition } from "./twenty.js";
 export { twentyWorkerDefinition } from "./twenty-worker.js";
 export { umamiDefinition } from "./umami.js";
@@ -201,6 +215,8 @@ export { zulipDefinition } from "./zulip.js";
 import type { ServiceDefinition } from "../../types.js";
 import { adguardHomeDefinition } from "./adguard-home.js";
 import { agentBrowserDefinition } from "./agent-browser.js";
+import { agentrunDefinition } from "./agentrun.js";
+import { aioSandboxDefinition } from "./aio-sandbox.js";
 import { airflowDefinition } from "./airflow.js";
 import { anythingLlmDefinition } from "./anything-llm.js";
 import { appflowyDefinition } from "./appflowy.js";
@@ -276,6 +292,7 @@ import { influxdbDefinition } from "./influxdb.js";
 import { invokeAiDefinition } from "./invoke-ai.js";
 import { ixartzSaasDefinition } from "./ixartz-saas.js";
 import { jaegerDefinition } from "./jaeger.js";
+import { jeanDefinition } from "./jean.js";
 import { jellyfinDefinition } from "./jellyfin.js";
 import { jenkinsDefinition } from "./jenkins.js";
 import { jitsiMeetDefinition } from "./jitsi-meet.js";
@@ -322,6 +339,16 @@ import { nocodbDefinition } from "./nocodb.js";
 import { nodeRedDefinition } from "./node-red.js";
 import { ntfyDefinition } from "./ntfy.js";
 import { ollamaDefinition } from "./ollama.js";
+import { omnaraDefinition } from "./omnara.js";
+import { omnaraApiDefinition } from "./omnara-api.js";
+import { omnaraBlobsDefinition } from "./omnara-blobs.js";
+import { omnaraBlobsInitDefinition } from "./omnara-blobs-init.js";
+import { omnaraMaintenanceDefinition } from "./omnara-maintenance.js";
+import { omnaraMigrateDefinition } from "./omnara-migrate.js";
+import { omnaraPostgresDefinition } from "./omnara-postgres.js";
+import { omnaraValkeyDefinition } from "./omnara-valkey.js";
+import { omnaraWebDefinition } from "./omnara-web.js";
+import { omnaraWorkerDefinition } from "./omnara-worker.js";
 // ── SaaS Boilerplates ──────────────────────────────────────────────────────
 import { openSaasDefinition } from "./open-saas.js";
 import { openWebuiDefinition } from "./open-webui.js";
@@ -380,6 +407,7 @@ import { temporalDefinition } from "./temporal.js";
 import { textGenWebuiDefinition } from "./text-gen-webui.js";
 import { timescaledbDefinition } from "./timescaledb.js";
 import { traefikDefinition } from "./traefik.js";
+import { trailbaseDefinition } from "./trailbase.js";
 import { twentyDefinition } from "./twenty.js";
 import { twentyWorkerDefinition } from "./twenty-worker.js";
 import { umamiDefinition } from "./umami.js";
@@ -596,6 +624,9 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	hindsightDefinition,
 	burnlinkDefinition,
 	opensandboxDefinition,
+	aioSandboxDefinition,
+	jeanDefinition,
+	trailbaseDefinition,
 	// ── AI-Native Browser ──────────────────────────────────────────────────
 	agentBrowserDefinition,
 	// ── Stack Management ────────────────────────────────────────────────────
@@ -606,4 +637,15 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	boxyhqSaasDefinition,
 	ixartzSaasDefinition,
 	cmsaasStarterDefinition,
+	agentrunDefinition,
+	omnaraPostgresDefinition,
+	omnaraValkeyDefinition,
+	omnaraBlobsDefinition,
+	omnaraBlobsInitDefinition,
+	omnaraMigrateDefinition,
+	omnaraApiDefinition,
+	omnaraWorkerDefinition,
+	omnaraMaintenanceDefinition,
+	omnaraWebDefinition,
+	omnaraDefinition,
 ];

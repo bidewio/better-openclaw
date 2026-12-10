@@ -1,0 +1,111 @@
+import type { ServiceDefinition } from "../../types.js";
+
+export const omnaraMaintenanceDefinition: ServiceDefinition = {
+	id: "omnara-maintenance",
+	name: "Omnara maintenance",
+	description: "Omnara's background maintenance loop.",
+	category: "coding-agent",
+	icon: "🧹",
+	image: "ghcr.io/omnara-ai/omnara-maintenance",
+	imageTag: "v0.2.35",
+	ports: [],
+	volumes: [
+		{
+			name: "omnara-memory",
+			containerPath: "/var/lib/omnara/memory",
+			description:
+				"Agent memory shared by API, worker and maintenance; back it up with the database",
+			shared: true,
+		},
+	],
+	environment: [
+		{
+			key: "OMNARA_DATABASE_URL",
+			defaultValue:
+				"postgres://omnara:${OMNARA_DB_PASSWORD}@omnara-postgres:5432/omnara?sslmode=disable",
+			secret: false,
+			description: "Omnara's own PostgreSQL 18 database",
+			required: true,
+		},
+		{
+			key: "OMNARA_REDIS_URL",
+			defaultValue: "redis://omnara-valkey:6379/0",
+			secret: false,
+			description: "Omnara's own Valkey",
+			required: true,
+		},
+		{
+			key: "OMNARA_PUBLIC_URL",
+			defaultValue: "${OMNARA_PUBLIC_URL:-http://localhost:8000}",
+			secret: false,
+			description: "URL users open Omnara at; set it to your domain",
+			required: true,
+		},
+		{
+			key: "OMNARA_LOG_LEVEL",
+			defaultValue: "info",
+			secret: false,
+			description: "Log level",
+			required: true,
+		},
+		{
+			key: "OMNARA_ALLOW_INSECURE_DEV_DEFAULTS",
+			defaultValue: "${OMNARA_ALLOW_INSECURE_DEV_DEFAULTS:-1}",
+			secret: false,
+			description:
+				"1 keeps sign-up links in the API log (console email). Set 0 with SMTP or SendGrid for production",
+			required: true,
+		},
+		{
+			key: "OMNARA_SECRET_ENCRYPTION_KEYS",
+			defaultValue: "",
+			secret: true,
+			description: "Key ring for secrets Omnara stores (JSON of key id to base64 32-byte key)",
+			required: true,
+			generate: {
+				encoding: "base64",
+				bytes: 32,
+				template: '{"k1":"{{value}}"}',
+			},
+		},
+		{
+			key: "OMNARA_SECRET_ENCRYPTION_ACTIVE_KEY_ID",
+			defaultValue: "k1",
+			secret: false,
+			description: "Active key in the key ring",
+			required: true,
+		},
+		{
+			key: "OMNARA_SKILL_DOWNLOAD_SIGNING_KEY",
+			defaultValue: "",
+			secret: true,
+			description: "HMAC key for skill downloads; must match on API and worker",
+			required: true,
+			generate: {
+				encoding: "base64",
+				bytes: 32,
+			},
+		},
+		{
+			key: "OMNARA_MEMORY_DIR",
+			defaultValue: "/var/lib/omnara/memory",
+			secret: false,
+			description: "Shared memory directory",
+			required: true,
+		},
+	],
+	dependsOn: ["omnara-migrate", "omnara-valkey"],
+	restartPolicy: "unless-stopped",
+	networks: ["openclaw-network"],
+	skills: [],
+	openclawEnvVars: [],
+	docsUrl: "https://docs.omnara.com/self-hosting/deployment",
+	tags: ["omnara", "managed-agents"],
+	maturity: "experimental",
+	requires: ["omnara-migrate", "omnara-valkey"],
+	recommends: [],
+	conflictsWith: [],
+	minMemoryMB: 128,
+	gpuRequired: false,
+	capDropCompatible: false,
+};

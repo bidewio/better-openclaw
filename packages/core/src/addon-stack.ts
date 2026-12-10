@@ -1179,14 +1179,34 @@ export function updateAddonStack(rawInput: AddonStackUpdateInput): AddonStackUpd
 	const addProxyRoutes = targetResult.proxyRoutes.filter((r) => added.includes(r.serviceId));
 	const removeProxyRoutes = removed;
 
-	// 10. Images to pull for new services
+	// 10. Images to pull for new services (agents included: they have no registry entry)
 	const imagesToPull: string[] = [];
+	const generatedImages = new Map(
+		(targetResult.metadata.prePullImages ?? []).map((p) => [
+			p.image.split(":")[0] ?? p.image,
+			p.image,
+		]),
+	);
+	const targetDoc = (() => {
+		try {
+			return parseYaml(targetResult.composeOverride) as {
+				services?: Record<string, { image?: string }>;
+			};
+		} catch {
+			return {};
+		}
+	})();
 	for (const id of added) {
 		const def = getServiceById(id);
 		if (def?.image && def?.imageTag) {
 			imagesToPull.push(`${def.image}:${def.imageTag}`);
 		} else if (def?.prebuiltImage) {
 			imagesToPull.push(def.prebuiltImage);
+		} else {
+			const raw = targetDoc.services?.[id]?.image ?? "";
+			const image = /:-([^}]+)\}$/.exec(raw)?.[1] ?? (raw.includes("${") ? "" : raw);
+			const pinned = image || generatedImages.get(raw.split(":")[0] ?? "");
+			if (pinned) imagesToPull.push(pinned);
 		}
 	}
 
@@ -1227,6 +1247,7 @@ export function updateAddonStack(rawInput: AddonStackUpdateInput): AddonStackUpd
 		addProxyRoutes,
 		removeProxyRoutes,
 		imagesToPull,
+		additionalFiles: targetResult.additionalFiles ?? {},
 		restartRequired: added, // New services need starting, not restarting
 		metadata: {
 			added,
@@ -1280,6 +1301,7 @@ function emptyUpdateResult(warning: string): AddonStackUpdateResult {
 		addProxyRoutes: [],
 		removeProxyRoutes: [],
 		imagesToPull: [],
+		additionalFiles: {},
 		restartRequired: [],
 		metadata: {
 			added: [],

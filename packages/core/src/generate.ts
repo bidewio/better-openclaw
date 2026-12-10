@@ -33,6 +33,7 @@ import { buildStackIR, parseComposePort } from "./ir/build.js";
 import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
+import { getServiceById } from "./services/registry.js";
 import { generateSandboxTarget } from "./targets/sandbox/index.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
@@ -547,6 +548,8 @@ interface AgentRoute {
 	/** Subdomain label (companions) or the root domain (the primary gateway). */
 	name: string;
 	port: number;
+	/** Container port as written, e.g. "${ZEROCLAW_GATEWAY_PORT:-42617}", so labels follow .env. */
+	portRef: string;
 	root: boolean;
 }
 
@@ -558,6 +561,7 @@ function agentWebRoutes(compose: string, framework = "openclaw"): AgentRoute[] {
 	const out: AgentRoute[] = [];
 	try {
 		const doc = parseYaml(compose) as { services?: Record<string, { ports?: unknown[] }> };
+		const keys = new Set(Object.keys(doc?.services ?? {}));
 		for (const [key, svc] of Object.entries(doc?.services ?? {})) {
 			const isGateway = key === `${framework}-gateway`;
 			if (!isGateway && !key.endsWith("-companion")) continue;
@@ -565,8 +569,20 @@ function agentWebRoutes(compose: string, framework = "openclaw"): AgentRoute[] {
 			if (isGateway && framework === "openclaw") continue;
 			const first = svc?.ports?.[0];
 			const port = typeof first === "string" ? parseComposePort(first)?.container : undefined;
-			if (!port) continue;
-			out.push({ key, name: key.replace(/-companion$/, ""), port, root: isGateway });
+			if (!port || typeof first !== "string") continue;
+			// The container side is the last element: a number or a ${VAR:-default} reference.
+			const portRef = /(\$\{[^}]+\}|\d+)$/.exec(first.split("/")[0] ?? "")?.[1] ?? String(port);
+			// A companion named like a stack service (copaw beside a copaw service) keeps
+			// its -companion suffix, so the two never claim one hostname.
+			const bare = key.replace(/-companion$/, "");
+			const name = !isGateway && (keys.has(bare) || getServiceById(bare)) ? key : bare;
+			out.push({
+				key,
+				name,
+				port,
+				portRef: portRef.includes("${") ? portRef : String(port),
+				root: isGateway,
+			});
 		}
 	} catch {
 		// unparsable compose: no extra routes
@@ -589,7 +605,7 @@ function withAgentTraefikLabels(compose: string, routes: AgentRoute[], domain: s
 			[`traefik.http.routers.${router}.rule`]: `Host(\`${host}\`)`,
 			[`traefik.http.routers.${router}.entrypoints`]: "websecure",
 			[`traefik.http.routers.${router}.tls.certresolver`]: "letsencrypt",
-			[`traefik.http.services.${router}.loadbalancer.server.port`]: String(r.port),
+			[`traefik.http.services.${router}.loadbalancer.server.port`]: r.portRef,
 			[`traefik.http.routers.${router}-http.rule`]: `Host(\`${host}\`)`,
 			[`traefik.http.routers.${router}-http.entrypoints`]: "web",
 			[`traefik.http.routers.${router}-http.middlewares`]: "redirect-to-https",

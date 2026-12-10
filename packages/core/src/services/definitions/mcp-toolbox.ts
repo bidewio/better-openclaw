@@ -34,11 +34,20 @@ export const mcpToolboxDefinition: ServiceDefinition = {
 			description: "PostgreSQL port",
 			required: true,
 		},
+		// Toolbox-specific settings: the shared PostgreSQL container always starts
+		// with user and database "openclaw", whatever other services export.
 		{
 			key: "MCP_TOOLBOX_DATABASE",
-			defaultValue: "${POSTGRES_DB}",
+			defaultValue: "openclaw",
 			secret: false,
 			description: "Database the toolset works on (default: the stack's main database)",
+			required: true,
+		},
+		{
+			key: "MCP_TOOLBOX_DB_USER",
+			defaultValue: "openclaw",
+			secret: false,
+			description: "PostgreSQL user for the toolset (default: the stack's owner role)",
 			required: true,
 		},
 		{
@@ -50,9 +59,9 @@ export const mcpToolboxDefinition: ServiceDefinition = {
 		},
 		{
 			key: "POSTGRES_USER",
-			defaultValue: "${POSTGRES_USER}",
+			defaultValue: "${MCP_TOOLBOX_DB_USER}",
 			secret: false,
-			description: "PostgreSQL user (from the PostgreSQL service)",
+			description: "PostgreSQL user (from MCP_TOOLBOX_DB_USER)",
 			required: true,
 		},
 		{

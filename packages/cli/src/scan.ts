@@ -84,9 +84,14 @@ export function runScan(
 	const failOn = opts.failOn?.toUpperCase() as Severity | undefined;
 	if (failOn && !SEVERITIES.includes(failOn))
 		throw new Error(`Invalid --fail-on "${opts.failOn}". Use one of: ${SEVERITIES.join(", ")}.`);
-	const maxAccepted: Severity | "NONE" = failOn
+	// --fail-on can only tighten the policy's ceiling, never loosen it.
+	const rank = (s: Severity | "NONE") => (s === "NONE" ? -1 : SEVERITIES.indexOf(s));
+	const fromFlag: Severity | "NONE" | undefined = failOn
 		? ((SEVERITIES[SEVERITIES.indexOf(failOn) - 1] ?? "NONE") as Severity | "NONE")
-		: (policy?.images.maxSeverity ?? "CRITICAL");
+		: undefined;
+	const fromPolicy: Severity | "NONE" = policy?.images.maxSeverity ?? "CRITICAL";
+	const maxAccepted: Severity | "NONE" =
+		fromFlag !== undefined && rank(fromFlag) < rank(fromPolicy) ? fromFlag : fromPolicy;
 	const exec = opts.exec ?? trivyExec();
 	const sbomDir = join(dir, ".boc/sbom");
 	if (opts.sbom) mkdirSync(sbomDir, { recursive: true });

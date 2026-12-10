@@ -95,8 +95,17 @@ function buildGatewayServices(
 	if (options.hardened) {
 		withMemoryLimit(result.gatewayService, "AGENT_GATEWAY_MEMORY_LIMIT", "4g");
 		if (result.cliService) withMemoryLimit(result.cliService, "AGENT_CLI_MEMORY_LIMIT", "1g");
+		// Agent containers keep the capabilities their tools need, but never gain more.
+		noNewPrivileges(result.gatewayService);
+		if (result.cliService) noNewPrivileges(result.cliService);
 	}
 	return { ...result, framework };
+}
+
+function noNewPrivileges(svc: Record<string, unknown>): void {
+	const opts = (svc.security_opt as string[] | undefined) ?? [];
+	if (!opts.some((o) => o.startsWith("no-new-privileges")))
+		svc.security_opt = [...opts, "no-new-privileges:true"];
 }
 
 /**
@@ -122,6 +131,7 @@ function buildCompanionFrameworks(
 			companionFw.buildGatewayService(resolved, fwOptions).gatewayService;
 		if (!entry) continue;
 		entry.networks = [framework.networkName];
+		if (options.hardened) noNewPrivileges(entry);
 		for (const v of (entry.volumes as string[] | undefined) ?? []) {
 			const name = v.split(":")[0] ?? "";
 			if (name && !/^[.$/~]/.test(name)) allVolumes.add(name);

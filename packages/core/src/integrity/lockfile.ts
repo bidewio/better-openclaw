@@ -1,4 +1,5 @@
 import { parse as parseYaml } from "yaml";
+import { z } from "zod";
 import { generate } from "../generate.js";
 import { getAllServices, getServiceById } from "../services/registry.js";
 import type { GenerationInput, GenerationResult, ServiceDefinition } from "../types.js";
@@ -97,8 +98,21 @@ export function normalizeForHash(path: string, content: string): string {
 		.split("\n")
 		.filter((line) => !GENERATED_AT_LINE.test(line) && !TIMESTAMP_MEMBER_LINE.test(line))
 		.map((line) => line.replace(README_FOOTER_DATE, "$1<date>"))
+		.map((line) => (isBundle(path) ? line.replace(EMBEDDED_ARCHIVE, "<archive>") : line))
 		.join("\n");
 }
+
+/** Deployment bundles that embed the project, .env included, as a base64 archive. */
+function isBundle(path: string): boolean {
+	return (path.split("/").pop() ?? path) === "cloud-init.yml";
+}
+
+/**
+ * A base64 run long enough to be the embedded project archive. It carries the
+ * .env's secret values; the files inside it are hashed on their own, so
+ * leaving it out keeps the hash free of secrets without hiding config changes.
+ */
+const EMBEDDED_ARCHIVE = /[A-Za-z0-9+/]{200,}={0,2}/g;
 
 export function hashFiles(files: Record<string, string>): Record<string, string> {
 	const out: Record<string, string> = {};
@@ -207,12 +221,44 @@ export function serializeLockfile(lock: StackLockfile): string {
 	return `${JSON.stringify(lock, null, 2)}\n`;
 }
 
+const LockedServiceSchema = z
+	.object({
+		id: z.string(),
+		image: z.string(),
+		ports: z.array(z.number()),
+		volumes: z.array(z.string()),
+		source: z.literal("generator").optional(),
+	})
+	.passthrough();
+
+/** Shape check for a lockfile; members beyond these are kept as written. */
+export const StackLockfileSchema = z
+	.object({
+		lockfileVersion: z.literal(LOCKFILE_VERSION),
+		generator: z
+			.object({ name: z.literal("better-openclaw"), coreVersion: z.string() })
+			.passthrough(),
+		registryHash: z.string(),
+		input: z.object({ projectName: z.string(), services: z.array(z.string()) }).passthrough(),
+		services: z.array(LockedServiceSchema),
+		envKeys: z.array(z.string()),
+		files: z.record(z.string(), z.string()),
+		stackHash: z.string(),
+	})
+	.passthrough();
+
 export function parseLockfile(text: string): StackLockfile {
-	const lock = JSON.parse(text) as StackLockfile;
-	if (lock?.lockfileVersion !== LOCKFILE_VERSION || typeof lock.stackHash !== "string") {
-		throw new Error(`Unsupported lockfile (version ${String(lock?.lockfileVersion)})`);
+	const raw = JSON.parse(text) as { lockfileVersion?: unknown } | null;
+	if (raw?.lockfileVersion !== LOCKFILE_VERSION)
+		throw new Error(`Unsupported lockfile (version ${String(raw?.lockfileVersion)})`);
+	const parsed = StackLockfileSchema.safeParse(raw);
+	if (!parsed.success) {
+		const issue = parsed.error.issues[0];
+		throw new Error(
+			`Invalid lockfile: ${issue?.path.join(".") || "root"} ${issue?.message ?? ""}`.trim(),
+		);
 	}
-	return lock;
+	return raw as StackLockfile;
 }
 
 export interface FileDrift {

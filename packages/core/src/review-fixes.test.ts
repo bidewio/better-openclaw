@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { generateAddonStack } from "./addon-stack.js";
+import { generateAddonStack, updateAddonStack } from "./addon-stack.js";
 import { missingRequiredMounts, sanitizeComposeForPaas } from "./deployers/strip-host-ports.js";
 import { generate } from "./generate.js";
-import { buildLockfile, verifyLockfile } from "./integrity/lockfile.js";
+import { buildLockfile, parseLockfile, verifyLockfile } from "./integrity/lockfile.js";
 import { evaluatePolicy, parsePolicy } from "./integrity/policy.js";
 import type { GenerationInput } from "./types.js";
 
@@ -176,5 +176,107 @@ describe("PaaS deploys", () => {
 		expect(Object.values(out.configs)[0]?.content).toBe("server {}");
 		expect(out.services.omnara.configs[0]?.target).toBe("/etc/nginx/conf.d/default.conf");
 		expect(out.services.omnara.volumes).toBeUndefined();
+	});
+});
+
+describe("third review", () => {
+	it("keeps a companion off a service's hostname and follows the gateway port variable", () => {
+		const c = generate(
+			input({
+				services: ["copaw"],
+				companionFrameworks: ["copaw"],
+				proxy: "caddy",
+				domain: "ex.com",
+				proxyOnlyPorts: true,
+			}),
+		);
+		const caddy = c.files["caddy/Caddyfile"] ?? "";
+		expect(caddy.match(/^copaw\.ex\.com \{/gm)?.length ?? 0).toBeLessThanOrEqual(1);
+		const t = generate(input({ primaryFramework: "zeroclaw", proxy: "traefik", domain: "ex.com" }));
+		const labels = services(t.files)["zeroclaw-gateway"]?.labels as Record<string, string>;
+		expect(labels["traefik.http.services.gateway.loadbalancer.server.port"]).toMatch(
+			/\$\{ZEROCLAW_GATEWAY_PORT/,
+		);
+	});
+
+	it("escapes $ in inlined configs and never merges two files into one config", () => {
+		const yaml =
+			"services:\n  a:\n    image: a:1\n    volumes:\n      - ./a/b.conf:/x\n      - ./a-b.conf:/y\n";
+		const out = parse(
+			sanitizeComposeForPaas(yaml, { "a/b.conf": "map $http_upgrade", "a-b.conf": "two" }),
+		) as { configs: Record<string, { content: string }> };
+		const contents = Object.values(out.configs).map((c) => c.content);
+		expect(contents).toEqual(expect.arrayContaining(["map $$http_upgrade", "two"]));
+	});
+
+	it("hashes cloud-init bundles without their embedded secrets", () => {
+		const i = input({ deployTarget: "cloud-init" } as Partial<GenerationInput>);
+		const a = generate(i);
+		const b = generate(i, {
+			keepEnv: (a.files[".env"] ?? "").replace(/^(REDIS_PASSWORD=).*/m, "$1changed"),
+		});
+		expect(buildLockfile(i, a).files["cloud-init.yml"]).toBe(
+			buildLockfile(i, b).files["cloud-init.yml"],
+		);
+	});
+
+	it("rejects a lockfile without its inventory", () => {
+		expect(() => parseLockfile(JSON.stringify({ lockfileVersion: 1, stackHash: "x" }))).toThrow(
+			/Invalid lockfile/,
+		);
+	});
+
+	it("requires no-new-privileges on agent containers when hardened", () => {
+		const r = generate(input());
+		const gw = services(r.files)["openclaw-gateway"]?.security_opt as string[];
+		expect(gw).toContain("no-new-privileges:true");
+		const lock = buildLockfile(input(), r);
+		expect(
+			evaluatePolicy(parsePolicy("version: 1\n"), lock, r.files).violations.join("\n"),
+		).not.toMatch(/not hardened/);
+	});
+
+	it("lets the shell's variables win over .env in port checks", () => {
+		const r = generate(input({ services: ["redis"] }));
+		const lock = buildLockfile(input(), r);
+		const files = {
+			...r.files,
+			"docker-compose.yml": `${r.files["docker-compose.yml"]}`.replace(
+				/services:\n/,
+				'services:\n  extra:\n    image: x:1\n    ports: ["${EXTRA_BIND:-127.0.0.1}:6000:6000"]\n',
+			),
+			".env": `${r.files[".env"]}\nEXTRA_BIND=127.0.0.1\n`,
+		};
+		process.env.EXTRA_BIND = "0.0.0.0";
+		try {
+			const v = evaluatePolicy(
+				parsePolicy("version: 1\nnetwork:\n  allowedHostPorts: [80]\n"),
+				lock,
+				files,
+			).violations.join("\n");
+			expect(v).toMatch(/"extra" publishes host port 6000/);
+		} finally {
+			delete process.env.EXTRA_BIND;
+		}
+	});
+
+	it("gives MCP Toolbox the shared database's own user, even beside Omnara", () => {
+		const r = generate(input({ services: ["omnara", "mcp-toolbox"] }));
+		const env = services(r.files)["mcp-toolbox"]?.environment as Record<string, string>;
+		expect(env.POSTGRES_USER).toBe("${MCP_TOOLBOX_DB_USER}");
+		expect(envOf(r.files[".env"] ?? "", "MCP_TOOLBOX_DB_USER")).toBe("openclaw");
+		expect(envOf(r.files[".env"] ?? "", "MCP_TOOLBOX_DATABASE")).toBe("openclaw");
+	});
+
+	it("returns agent images and mounted files from addon updates", () => {
+		const first = generateAddonStack({ instanceId: "u1", services: ["redis"] } as never);
+		const updated = updateAddonStack({
+			instanceId: "u1",
+			currentCompose: first.composeOverride,
+			currentEnv: first.envFile,
+			addServices: ["pi", "omnara"],
+		} as never);
+		expect(updated.imagesToPull).toContain("ghcr.io/bidewio/pi-agent:1.9.0");
+		expect(Object.keys(updated.additionalFiles)).toContain("omnara/gateway.nginx.conf");
 	});
 });

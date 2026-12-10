@@ -153,7 +153,8 @@ function interpolate(text: string, env: Map<string, string>): string | undefined
 	const out = text.replace(
 		/\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?-)([^}]*))?\}/g,
 		(_m, key: string, op: string | undefined, def: string | undefined) => {
-			const value = env.get(key) ?? process.env[key];
+			// The shell's environment wins over .env, as in Compose.
+			const value = process.env[key] ?? env.get(key);
 			if (op === ":-") return value ? value : (def ?? "");
 			if (op === "-") return value !== undefined ? value : (def ?? "");
 			if (value === undefined) unresolved = true;
@@ -313,16 +314,20 @@ export function evaluatePolicy(
 	if (policy.runtime.requireHardened && input.hardened === false)
 		v.push("the policy requires hardened containers, and the stack turns hardening off");
 	if (policy.runtime.requireHardened && input.hardened !== false) {
-		// Check the files as they are, not only the generation option.
-		for (const id of ids) {
-			const svc = compose.get(id);
-			if (!svc) continue;
+		// Check the files as they are, not only the generation option. Registry
+		// services need cap_drop ALL and no-new-privileges. Agent containers the
+		// generator adds (gateways, CLIs, companions) run tools that need some
+		// capabilities, so for them no-new-privileges is the requirement.
+		const registry = new Set(ids);
+		for (const [name, svc] of compose) {
 			const dropsAll = (svc.cap_drop ?? []).includes("ALL");
 			const noNewPrivs = (svc.security_opt ?? []).some((o) =>
 				/^no-new-privileges(:true)?$/.test(o),
 			);
-			if (!dropsAll || !noNewPrivs)
-				v.push(`service "${id}" is not hardened (needs cap_drop ALL and no-new-privileges)`);
+			if (registry.has(name) && (!dropsAll || !noNewPrivs))
+				v.push(`service "${name}" is not hardened (needs cap_drop ALL and no-new-privileges)`);
+			else if (!registry.has(name) && !noNewPrivs)
+				v.push(`container "${name}" is not hardened (needs no-new-privileges)`);
 		}
 	}
 

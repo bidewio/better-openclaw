@@ -30,6 +30,7 @@ export {
 	deployerRegistry,
 	getAvailableDeployers,
 	getDeployer,
+	localMountSources,
 } from "./deployers/index.js";
 // ─── Errors ─────────────────────────────────────────────────────────────────
 export { StackConfigError, ValidationError } from "./errors.js";

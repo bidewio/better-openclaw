@@ -133,7 +133,17 @@ describe("anchor --solana", () => {
 		};
 		await runAnchorSolana(dir, { keypair, cluster: "localnet", json: true, rpcImpl: rpc });
 		expect(sentMemo).toContain(entry.hash);
-		expect(readdirSync(join(dir, ".boc/anchors"))).toContain("00000.solana.json");
+		expect(readdirSync(join(dir, ".boc/anchors"))).toContain("00000.localnet.solana.json");
 		await runAnchorVerify(dir, { json: true, rpcImpl: rpc });
+
+		// Another cluster is another anchor: a new transaction, a separate record.
+		sentMemo = "";
+		await runAnchorSolana(dir, { keypair, cluster: "devnet", json: true, rpcImpl: rpc });
+		expect(sentMemo).toContain(entry.hash);
+		expect(readdirSync(join(dir, ".boc/anchors"))).toContain("00000.devnet.solana.json");
+		// The same cluster again sends nothing.
+		sentMemo = "";
+		await runAnchorSolana(dir, { keypair, cluster: "devnet", json: true, rpcImpl: rpc });
+		expect(sentMemo).toBe("");
 	});
 });

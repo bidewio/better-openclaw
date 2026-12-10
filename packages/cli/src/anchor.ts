@@ -184,6 +184,9 @@ const SolanaAnchorSchema = z.object({
 	payer: z.string(),
 });
 
+/** A Solana anchor record; status "pending" while a sent transaction awaits confirmation. */
+export type SolanaAnchor = z.infer<typeof SolanaAnchorSchema>;
+
 /** A Solana anchor record, or undefined when the file is missing or malformed. */
 function readAnchorRecord(path: string): SolanaAnchor | undefined {
 	if (!existsSync(path)) return undefined;
@@ -196,18 +199,6 @@ function readAnchorRecord(path: string): SolanaAnchor | undefined {
 }
 
 // ── Solana ──────────────────────────────────────────────────────────────────
-
-export interface SolanaAnchor {
-	/** "pending" while a sent transaction awaits confirmation; absent once confirmed. */
-	status?: "pending";
-	seq: number;
-	entryHash: string;
-	cluster: string;
-	signature: string;
-	slot?: number;
-	memo: string;
-	payer: string;
-}
 
 export function solanaMemoFor(seq: number, entryHash: string): string {
 	return `better-openclaw ledger ${seq} ${entryHash}`;
@@ -257,14 +248,26 @@ export async function runAnchorSolana(
 	const keypair = readKeypair(opts.keypair);
 	const memo = solanaMemoFor(entry.seq, entry.hash);
 	mkdirSync(join(dir, ANCHORS_DIR), { recursive: true });
-	const path = join(dir, ANCHORS_DIR, `${String(entry.seq).padStart(5, "0")}.solana.json`);
+	// One record per entry and cluster: anchoring on devnet doesn't count for mainnet.
+	const path = join(
+		dir,
+		ANCHORS_DIR,
+		`${String(entry.seq).padStart(5, "0")}.${cluster}.solana.json`,
+	);
 	const payer = (await import("./solana.js")).base58Encode(keypair.publicKey);
 	const save = (r: SolanaAnchor) => writeFileSync(path, `${JSON.stringify(r, null, 2)}\n`);
 
 	// A transaction sent earlier may have confirmed since: check it before paying for another.
 	const previous = readAnchorRecord(path);
 	let sent: { signature: string; slot?: number } | undefined;
-	if (previous?.status === "pending" && previous.memo === memo) {
+	const sameAnchor =
+		previous?.cluster === cluster && previous.entryHash === entry.hash && previous.memo === memo;
+	if (previous && !sameAnchor) {
+		throw new Error(
+			`${path} records a different anchor (${previous.cluster}, entry hash ${previous.entryHash.slice(0, 12)}…); move it aside first.`,
+		);
+	}
+	if (previous?.status === "pending") {
 		sent = await waitForConfirmation(rpc, previous.signature, { timeoutMs: 15_000 });
 		if (!sent) {
 			const tx = await memoOf(rpc, previous.signature);
@@ -300,7 +303,8 @@ export async function runAnchorSolana(
 		signature,
 		slot,
 		memo,
-		payer,
+		// A reused pending transaction was signed by whoever sent it.
+		payer: previous?.status === "pending" ? previous.payer : payer,
 	};
 	save(record);
 

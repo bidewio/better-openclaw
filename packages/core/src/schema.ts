@@ -656,6 +656,8 @@ export const AddonStackUpdateResultSchema = z.object({
 	removeProxyRoutes: z.array(z.string()),
 	/** Services that need their images pulled. */
 	imagesToPull: z.array(z.string()),
+	/** Files the override mounts (e.g. Omnara's gateway config); write them next to it. */
+	additionalFiles: z.record(z.string(), z.string()).default({}),
 	/** Services to restart (due to dependency changes). */
 	restartRequired: z.array(z.string()),
 	/** Metadata. */

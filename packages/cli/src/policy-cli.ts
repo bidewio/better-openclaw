@@ -13,6 +13,7 @@ import {
 	parsePolicy,
 	STRICT_POLICY_TEMPLATE,
 	type StackPolicy,
+	verifyLockfile,
 } from "@better-openclaw/core";
 import pc from "picocolors";
 
@@ -104,6 +105,16 @@ export function runPolicyCheck(dirArg: string, opts: { policy?: string; json?: b
 	for (const path of Object.keys(lock.files)) {
 		const full = join(dir, path);
 		if (existsSync(full)) files[path] = readFileSync(full, "utf8");
+	}
+	// The recorded inventory is what the policy reads: it must be what the input generates.
+	const verification = verifyLockfile(lock);
+	if (!verification.inventoryMatches) {
+		console.error(
+			pc.red(
+				"stack.lock.json's service inventory doesn't match its input; regenerate or run verify.",
+			),
+		);
+		process.exit(1);
 	}
 	const outcome = evaluatePolicy(policy, lock, files);
 	// The lockfile describes the stack only if the files on disk are still the ones it recorded.

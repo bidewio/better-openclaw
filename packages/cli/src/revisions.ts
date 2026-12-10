@@ -178,7 +178,15 @@ export async function runRollback(
 			policy,
 		});
 		ledgerSeq = entry.seq;
-	} else if (!opts.withData && !opts.up) {
+	} else if (opts.withData) {
+		// Config already matches, but the data was replaced: that is still a rollback to record.
+		const { entry } = recordStack(dir, rev.lock.input, { ...regenerated, files }, "rollback", {
+			ref: `revision ${seq} data only, from ${opts.withData}`,
+			lock: rev.lock,
+			policy,
+		});
+		ledgerSeq = entry.seq;
+	} else if (!opts.up) {
 		console.log(pc.yellow(`The stack already matches revision ${seq}.`));
 		return;
 	}
@@ -286,11 +294,15 @@ export async function runFork(
 }
 
 /**
- * The Compose project name a directory will run as, without Docker: a top-level
- * `name:` in its compose file, else COMPOSE_PROJECT_NAME in its .env, else the
- * directory name normalised as Compose does.
+ * The Compose project name a directory will run as, without Docker:
+ * COMPOSE_PROJECT_NAME in the environment, else a top-level `name:` in its
+ * compose file, else COMPOSE_PROJECT_NAME in its .env, else the directory name
+ * normalised as Compose does.
  */
 export function composeProjectNameFor(dir: string, files: Record<string, string>): string {
+	// Compose gives the environment variable precedence over everything else.
+	const fromShell = process.env.COMPOSE_PROJECT_NAME;
+	if (fromShell) return fromShell.toLowerCase();
 	const named = /^name:\s*["']?([^"'\s]+)/m.exec(files["docker-compose.yml"] ?? "")?.[1];
 	if (named) return named;
 	const env = /^COMPOSE_PROJECT_NAME=["']?([^"'\s]+)/m.exec(files[".env"] ?? "")?.[1];

@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from "node:fs";
 import { hostname, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -121,10 +128,9 @@ export function recordStack(
 			return undefined;
 		}
 	})();
-	// Read the ledger first: if it is unreadable, fail before touching the lockfile.
+	// Read the ledger first: if it is unreadable, fail before touching anything.
 	const entries = readLedgerEntries(dir);
 	const lock = opts.lock ?? buildLockfile(input, result);
-	writeFileSync(join(dir, LOCKFILE_NAME), serializeLockfile(lock));
 
 	const statement = buildProvenanceStatement({
 		action,
@@ -137,17 +143,20 @@ export function recordStack(
 		policy: opts.policy,
 	});
 	const entry = nextLedgerEntry(entries, statement);
-	const ledgerPath = join(dir, LEDGER_PATH);
-	mkdirSync(dirname(ledgerPath), { recursive: true });
-	appendFileSync(ledgerPath, serializeLedgerEntry(entry));
 
-	// Keep this revision's files so rollback works even after a better-openclaw upgrade.
+	// Commit order: the revision, then the lockfile, then the ledger entry that
+	// points at both. A failure before the ledger append leaves no entry without
+	// a revision; a stray revision file is overwritten by the next record.
 	const files = Object.fromEntries(
 		Object.entries(result.files).filter(([path]) => !holdsSecrets(path)),
 	);
 	const revPath = revisionPath(dir, entry.seq);
 	mkdirSync(dirname(revPath), { recursive: true });
-	writeFileSync(revPath, `${JSON.stringify({ seq: entry.seq, lock, files } satisfies Revision)}\n`);
+	writeAtomic(revPath, `${JSON.stringify({ seq: entry.seq, lock, files } satisfies Revision)}\n`);
+	writeAtomic(join(dir, LOCKFILE_NAME), serializeLockfile(lock));
+	const ledgerPath = join(dir, LEDGER_PATH);
+	mkdirSync(dirname(ledgerPath), { recursive: true });
+	appendFileSync(ledgerPath, serializeLedgerEntry(entry));
 	return { lock, entry };
 }
 
@@ -162,4 +171,11 @@ export function preserveEnvValues(dir: string, files: Record<string, string>): v
 	const envPath = join(dir, ".env");
 	if (!existsSync(envPath) || files[".env"] === undefined) return;
 	files[".env"] = keepEnvValues(files[".env"], readFileSync(envPath, "utf8"));
+}
+
+/** Replace a file through a temporary file in the same directory. */
+function writeAtomic(path: string, content: string): void {
+	const tmp = `${path}.${process.pid}.tmp`;
+	writeFileSync(tmp, content);
+	renameSync(tmp, path);
 }

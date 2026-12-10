@@ -210,17 +210,22 @@ export function createSnapshot(
 }
 
 /**
- * Extract into a staging directory inside the volume first; the old contents
- * are removed only after the archive extracted completely. The archive name
+ * Extract into a staging directory first; the old contents are removed only
+ * after the archive extracted completely. The archive name
  * arrives as $1, never as part of the script.
  */
 const RESTORE_SCRIPT = [
 	"set -e",
-	'stage=/volume/.boc-restore; rm -rf "$stage"; mkdir "$stage"',
+	// Stage in the container's own filesystem, never inside the volume: no name
+	// in the archive or the volume can collide with it.
+	"stage=$(mktemp -d /tmp/boc-restore.XXXXXX)",
 	'tar xzf "/backup/$1" -C "$stage"',
-	"find /volume -mindepth 1 -maxdepth 1 ! -name .boc-restore -exec rm -rf {} +",
-	'find "$stage" -mindepth 1 -maxdepth 1 -exec mv {} /volume/ \\;',
-	'rmdir "$stage"',
+	"find /volume -mindepth 1 -maxdepth 1 -exec rm -rf {} +",
+	'cp -a "$stage"/. /volume/',
+	// The archive's root ownership and mode belong to the volume root too.
+	'chown "$(stat -c %u:%g "$stage")" /volume',
+	'chmod "$(stat -c %a "$stage")" /volume',
+	'rm -rf "$stage"',
 ].join("\n");
 
 /**

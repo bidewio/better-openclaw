@@ -31,5 +31,5 @@ Streamable HTTP server:
   the user exactly what will change and wait for a yes.
 - Add `LIMIT` to exploratory queries on large tables.
 - The toolset connects as the stack's database owner. For a narrower role,
-  create one in PostgreSQL and set `POSTGRES_USER`/`POSTGRES_PASSWORD` for the
-  `mcp-toolbox` service to it.
+  create one in PostgreSQL and point `MCP_TOOLBOX_DB_USER` (and the
+  service's `POSTGRES_PASSWORD`) at it.

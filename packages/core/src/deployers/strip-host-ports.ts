@@ -127,6 +127,23 @@ export function stripLocalBindMounts(
 
 	if (!doc?.services) return composeYaml;
 
+	// One config name per source file, never reusing a name taken by another file.
+	const configBySource = new Map<string, string>();
+	const taken = new Set(Object.keys(doc.configs ?? {}));
+	const configFor = (source: string, content: string): string => {
+		const known = configBySource.get(source);
+		if (known) return known;
+		const base = configName(source) || "file";
+		let name = base;
+		for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+		taken.add(name);
+		configBySource.set(source, name);
+		doc.configs ??= {};
+		// Compose interpolates config content: $$ keeps a literal $ (nginx's $http_upgrade).
+		doc.configs[name] = { content: content.replace(/\$/g, "$$$$") };
+		return name;
+	};
+
 	for (const [, service] of Object.entries(doc.services)) {
 		if (!service.volumes || !Array.isArray(service.volumes)) continue;
 
@@ -140,9 +157,7 @@ export function stripLocalBindMounts(
 			// A project file we have: ship it inline as a compose config.
 			const content = files[mount.source];
 			if (content !== undefined) {
-				const name = configName(mount.source);
-				doc.configs ??= {};
-				doc.configs[name] = { content };
+				const name = configFor(mount.source, content);
 				const list = (service.configs as Record<string, unknown>[] | undefined) ?? [];
 				list.push({ source: name, target: mount.target });
 				service.configs = list;
@@ -176,6 +191,18 @@ function localMount(
 
 function configName(path: string): string {
 	return path.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** Project paths (without `./`) the compose file mounts, short and long volume syntax alike. */
+export function localMountSources(composeYaml: string): string[] {
+	const doc = parse(composeYaml) as ComposeFile;
+	const out = new Set<string>();
+	for (const service of Object.values(doc?.services ?? {}))
+		for (const vol of (service.volumes as (string | Record<string, unknown>)[] | undefined) ?? []) {
+			const m = localMount(vol);
+			if (m?.source) out.add(m.source);
+		}
+	return [...out];
 }
 
 /** Project files a stack cannot run without; a PaaS deploy fails rather than drop them. */

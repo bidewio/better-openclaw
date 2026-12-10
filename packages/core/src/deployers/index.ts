@@ -7,6 +7,7 @@
 
 export { CoolifyDeployer } from "./coolify.js";
 export { DokployDeployer } from "./dokploy.js";
+export { localMountSources } from "./strip-host-ports.js";
 export type {
 	DeployInput,
 	DeployResult,

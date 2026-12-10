@@ -224,6 +224,11 @@ export function evaluatePolicy(
 		if (policy.runtime.denyPrivileged && svc.privileged)
 			v.push(`service "${name}" runs privileged`);
 		if (
+			policy.runtime.denyPrivileged &&
+			(svc.security_opt ?? []).some((o) => /^(seccomp|apparmor)[:=]unconfined$/.test(o))
+		)
+			v.push(`service "${name}" turns off seccomp or AppArmor`);
+		if (
 			policy.runtime.denyDockerSocket &&
 			(svc.volumes ?? []).some((vol) =>
 				(typeof vol === "string" ? vol : (vol.source ?? "")).includes("docker.sock"),

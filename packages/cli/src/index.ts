@@ -936,15 +936,51 @@ for (const [name, desc] of [
 const anchorCmd = program
 	.command("anchor")
 	.description(
-		"Timestamp the newest ledger entry on Bitcoin with OpenTimestamps (free; proof completes in hours)",
+		"Timestamp the newest ledger entry: on Bitcoin with OpenTimestamps (default; free, final in hours) or on Solana with --solana (final in seconds, costs a transaction fee)",
 	)
 	.option("--dir <path>", "Project directory", ".")
 	.option("--seq <n>", "Anchor this entry instead of the newest")
 	.option("--calendar <url...>", "OpenTimestamps calendar(s) to use, in order")
-	.action(async (options: { dir: string; seq?: string; calendar?: string[] }) => {
-		const { runAnchor } = await import("./anchor.js");
+	.option("--solana", "Anchor in a Solana memo transaction instead")
+	.option(
+		"--cluster <cluster>",
+		"With --solana: devnet (default), testnet, mainnet-beta or localnet",
+	)
+	.option("--rpc <url>", "With --solana: RPC URL (overrides --cluster's default)")
+	.option(
+		"--keypair <path>",
+		"With --solana: Solana CLI keypair file (default ~/.config/solana/id.json)",
+	)
+	.action(
+		async (options: {
+			dir: string;
+			seq?: string;
+			calendar?: string[];
+			solana?: boolean;
+			cluster?: string;
+			rpc?: string;
+			keypair?: string;
+		}) => {
+			const { runAnchor, runAnchorSolana } = await import("./anchor.js");
+			try {
+				if (options.solana)
+					await runAnchorSolana(options.dir, { ...options, json: program.opts().json });
+				else await runAnchor(options.dir, { ...options, json: program.opts().json });
+			} catch (err) {
+				console.error(pc.red(err instanceof Error ? err.message : String(err)));
+				process.exit(1);
+			}
+		},
+	);
+anchorCmd
+	.command("verify")
+	.description("Check Solana anchors against the chain and list OpenTimestamps proofs")
+	.option("--dir <path>", "Project directory", ".")
+	.option("--rpc <url>", "RPC URL (default: each anchor's cluster)")
+	.action(async (options: { dir: string; rpc?: string }) => {
+		const { runAnchorVerify } = await import("./anchor.js");
 		try {
-			await runAnchor(options.dir, { ...options, json: program.opts().json });
+			await runAnchorVerify(options.dir, { ...options, json: program.opts().json });
 		} catch (err) {
 			console.error(pc.red(err instanceof Error ? err.message : String(err)));
 			process.exit(1);

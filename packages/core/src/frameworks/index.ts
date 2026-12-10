@@ -1,3 +1,12 @@
+export {
+	AUTONOMOUS_AGENTS,
+	agentZeroFramework,
+	ironclawFramework,
+	moltisFramework,
+	octopusFramework,
+	piFramework,
+	theHarnessFramework,
+} from "./autonomous-agents.js";
 export { claudeCodeFramework } from "./claude-code-fw.js";
 export { codexFramework } from "./codex-fw.js";
 export { copawFramework } from "./copaw.js";
@@ -27,6 +36,7 @@ export { zeroclawFramework } from "./zeroclaw.js";
 
 // ── Auto-register built-in frameworks ───────────────────────────────────────
 
+import { AUTONOMOUS_AGENTS } from "./autonomous-agents.js";
 import { claudeCodeFramework } from "./claude-code-fw.js";
 import { codexFramework } from "./codex-fw.js";
 import { copawFramework } from "./copaw.js";
@@ -47,3 +57,4 @@ registerFramework(memuFramework);
 registerFramework(claudeCodeFramework);
 registerFramework(codexFramework);
 registerFramework(hermesFramework);
+for (const fw of AUTONOMOUS_AGENTS) registerFramework(fw);

@@ -1,0 +1,28 @@
+import type { ServiceDefinition } from "../../types.js";
+
+export const omnaraWebDefinition: ServiceDefinition = {
+	id: "omnara-web",
+	name: "Omnara web app",
+	description: "Omnara's web console (static app served by nginx).",
+	category: "coding-agent",
+	icon: "🖥️",
+	image: "ghcr.io/omnara-ai/omnara-web",
+	imageTag: "v0.2.35",
+	ports: [],
+	volumes: [],
+	environment: [],
+	dependsOn: [],
+	restartPolicy: "unless-stopped",
+	networks: ["openclaw-network"],
+	skills: [],
+	openclawEnvVars: [],
+	docsUrl: "https://docs.omnara.com/self-hosting/deployment",
+	tags: ["omnara", "managed-agents"],
+	maturity: "experimental",
+	requires: [],
+	recommends: [],
+	conflictsWith: [],
+	minMemoryMB: 64,
+	gpuRequired: false,
+	capDropCompatible: false,
+};

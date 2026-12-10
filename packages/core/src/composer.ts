@@ -92,6 +92,38 @@ function buildGatewayServices(
 }
 
 /**
+ * Containers for companion agent frameworks. They join the primary's network
+ * (the only one the stack declares) and their named volumes are declared with
+ * the rest, so a companion's own network or volume names never dangle.
+ */
+function buildCompanionFrameworks(
+	resolved: ResolverOutput,
+	options: ComposeOptions,
+	framework: AgentFrameworkDefinition,
+	allVolumes: Set<string>,
+): Record<string, Record<string, unknown>> {
+	const out: Record<string, Record<string, unknown>> = {};
+	if (!options.companionFrameworks?.length) return out;
+	// The version option names the primary's release; companions use their own pinned one.
+	const fwOptions = { ...toFrameworkComposeOptions(options), frameworkVersion: "latest" };
+	for (const companionId of options.companionFrameworks) {
+		const companionFw = getFrameworkById(companionId);
+		if (!companionFw || companionFw.id === framework.id) continue;
+		const entry =
+			companionFw.buildCompanionService?.(resolved, fwOptions) ??
+			companionFw.buildGatewayService(resolved, fwOptions).gatewayService;
+		if (!entry) continue;
+		entry.networks = [framework.networkName];
+		for (const v of (entry.volumes as string[] | undefined) ?? []) {
+			const name = v.split(":")[0] ?? "";
+			if (name && !/^[.$/~]/.test(name)) allVolumes.add(name);
+		}
+		out[`${companionFw.id}-companion`] = entry;
+	}
+	return out;
+}
+
+/**
  * Give an agent container a memory ceiling unless its framework set one, so a
  * runaway agent cannot take the whole host down. Overridable from .env.
  */
@@ -104,6 +136,18 @@ function withMemoryLimit(svc: Record<string, unknown>, envKey: string, fallback:
 		...deploy,
 		resources: { ...resources, limits: { ...limits, memory: `\${${envKey}:-${fallback}}` } },
 	};
+}
+
+/**
+ * What a dependent waits for: a one-shot job (restartPolicy "no") to exit 0,
+ * a service with a health check to be healthy, anything else to start.
+ */
+export function dependencyCondition(def: {
+	restartPolicy?: string;
+	healthcheck?: unknown;
+}): string {
+	if (def.restartPolicy === "no") return "service_completed_successfully";
+	return def.healthcheck ? "service_healthy" : "service_started";
 }
 
 /** Categories whose ports carry data: published on the host's loopback only by default. */
@@ -246,7 +290,8 @@ export function buildCompanionService(
 		svc.healthcheck = hc;
 	}
 
-	svc.restart = def.restartPolicy;
+	// A one-shot job (restartPolicy "no"); quoted so YAML 1.1 readers do not see a boolean.
+	svc.restart = def.restartPolicy === "no" ? quotedStr("no") : def.restartPolicy;
 	// Map "openclaw-network" to the active framework's network name at compose-time
 	// so service definitions don't need mass-editing (190+ files).
 	svc.networks = networkName
@@ -307,11 +352,16 @@ export function buildCompanionService(
 		};
 	}
 	if (deploy) svc.deploy = deploy;
+	if (def.shmSize) svc.shm_size = def.shmSize;
+	if (def.securityOpt?.length) svc.security_opt = [...def.securityOpt];
 
 	// Security hardening (when enabled)
 	if (options.hardened) {
 		svc.cap_drop = ["ALL"];
-		svc.security_opt = ["no-new-privileges:true"];
+		svc.security_opt = [
+			...((svc.security_opt as string[] | undefined) ?? []),
+			"no-new-privileges:true",
+		];
 
 		// Services that need specific capabilities
 		const capAddMap: Record<string, string[]> = {
@@ -333,7 +383,7 @@ export function buildCompanionService(
 		for (const depId of depIds) {
 			const dep = resolved.services.find((s) => s.definition.id === depId);
 			dependsOn[depId] = {
-				condition: dep?.definition.healthcheck ? "service_healthy" : "service_started",
+				condition: dep ? dependencyCondition(dep.definition) : "service_started",
 			};
 		}
 		svc.depends_on = dependsOn;
@@ -430,7 +480,7 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 	const gatewayDependsOn: Record<string, { condition: string }> = {};
 	for (const { definition: def } of resolved.services) {
 		gatewayDependsOn[def.id] = {
-			condition: def.healthcheck ? "service_healthy" : "service_started",
+			condition: dependencyCondition(def),
 		};
 	}
 
@@ -478,23 +528,7 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 		}
 
 		// Add companion framework containers
-		if (options.companionFrameworks && options.companionFrameworks.length > 0) {
-			const fwOptions = toFrameworkComposeOptions(options);
-			for (const companionId of options.companionFrameworks) {
-				const companionFw = getFrameworkById(companionId);
-				if (!companionFw || companionFw.id === framework.id) continue;
-				if (companionFw.buildCompanionService) {
-					const companionEntry = companionFw.buildCompanionService(resolved, fwOptions);
-					if (companionEntry) {
-						services[`${companionFw.id}-companion`] = companionEntry;
-					}
-				} else {
-					// Fallback: build a gateway-style container for the companion
-					const companionResult = companionFw.buildGatewayService(resolved, fwOptions);
-					services[`${companionFw.id}-companion`] = companionResult.gatewayService;
-				}
-			}
-		}
+		Object.assign(services, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
 			services[cliKey] = cliService;
@@ -642,7 +676,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		for (const { definition: def } of resolved.services) {
 			if (baseServiceIds.has(def.id)) {
 				gatewayDependsOn[def.id] = {
-					condition: def.healthcheck ? "service_healthy" : "service_started",
+					condition: dependencyCondition(def),
 				};
 			}
 		}
@@ -671,22 +705,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		}
 
 		// Add companion framework containers
-		if (options.companionFrameworks && options.companionFrameworks.length > 0) {
-			const fwOptions = toFrameworkComposeOptions(options);
-			for (const companionId of options.companionFrameworks) {
-				const companionFw = getFrameworkById(companionId);
-				if (!companionFw || companionFw.id === framework.id) continue;
-				if (companionFw.buildCompanionService) {
-					const companionEntry = companionFw.buildCompanionService(resolved, fwOptions);
-					if (companionEntry) {
-						baseServices[`${companionFw.id}-companion`] = companionEntry;
-					}
-				} else {
-					const companionResult = companionFw.buildGatewayService(resolved, fwOptions);
-					baseServices[`${companionFw.id}-companion`] = companionResult.gatewayService;
-				}
-			}
-		}
+		Object.assign(baseServices, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
 			baseServices[cliKey] = cliService;

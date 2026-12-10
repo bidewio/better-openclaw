@@ -58,6 +58,8 @@ export interface NonInteractiveOptions {
 	image?: string;
 	llm?: string;
 	hardened?: boolean;
+	/** With a proxy, publish only the proxy's ports. */
+	proxyOnlyPorts?: boolean;
 	deployTarget?: string;
 	vpsProvider?: string;
 	sandboxProvider?: string;
@@ -272,6 +274,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		openclawImage: imageVariant as "official" | "coolify" | "alpine",
 		openclawInstallMethod,
 		hardened: options.hardened ?? true,
+		proxyOnlyPorts: options.proxyOnlyPorts,
 		deployTarget: DeployTargetSchema.parse(options.deployTarget ?? "local"),
 		vpsProvider: options.vpsProvider ? VpsProviderSchema.parse(options.vpsProvider) : undefined,
 		sandboxProvider: options.sandboxProvider

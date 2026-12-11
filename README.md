@@ -152,6 +152,22 @@ Only services with a native recipe run on the host; others remain in Docker. Cur
 
 `vps` and `sandbox` also write `stack.ir.json`, the target-neutral description of the stack (agent, services, ports, env, health checks) that these targets are built from.
 
+### Agent test environments
+
+`--environment <id>` adds a world to test an agent in: seed data, tasks written as you'd give them to the agent, and checks that score the result. `env list` shows what's available; `data-analyst` is an online shop's PostgreSQL database with three tasks.
+
+```bash
+npx create-better-openclaw my-env --services postgresql --environment data-analyst
+cd my-env && docker compose up -d --wait
+npx create-better-openclaw env seed       # load the seed data
+npx create-better-openclaw env baseline   # save the starting state
+npx create-better-openclaw env tasks      # what to ask the agent
+npx create-better-openclaw env check      # score every task (exit 1 unless all pass)
+npx create-better-openclaw env reset      # back to the baseline for the next run
+```
+
+The baseline is an uncompressed copy of every volume (and of writable bind-mounted directories such as the agent's workspace), so a reset is a local copy rather than an archive restore.
+
 ### Reproducible stacks
 
 The same command and options produce the same `docker-compose.yml` on any machine, with two exceptions to know about:

@@ -4,6 +4,10 @@ Release notes for `@better-openclaw/core` and `create-better-openclaw`, which ar
 published together with the same version. The web changelog
 (better-openclaw.dev/changelog) tells the same story for people using the site.
 
+## Unreleased
+
+- Agent test environments: `--environment <id>` adds seed data, tasks and checks; `env seed`, `env baseline`, `env reset`, `env tasks`, `env check`. First environment: `data-analyst`.
+
 ## 1.1.0 (2026-12-10)
 
 ### Verifiable, governed stacks

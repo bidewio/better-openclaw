@@ -1,0 +1,76 @@
+name: Agent environments
+
+# Runs each environment's loop for real: seed, baseline, score a wrong state,
+# apply a correct solution and score it, reset, and score again.
+on:
+  schedule:
+    - cron: "53 6 * * *"
+  pull_request:
+    paths:
+      - "packages/core/src/environments/**"
+      - "packages/cli/src/env.ts"
+      - ".github/agent-env/**"
+      - ".github/workflows/agent-environments.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  data-analyst:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DISABLE_ANALYTICS: "true"
+      BOC_ACTOR: agent-environments@github-actions
+      CLI: node ${{ github.workspace }}/packages/cli/dist/index.mjs
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @better-openclaw/core --filter create-better-openclaw build
+
+      - name: Generate
+        run: $CLI stack --services postgresql --environment data-analyst --no-monitoring --reproducible
+
+      - name: Start, seed, save the baseline
+        working-directory: stack
+        run: |
+          docker compose up -d --wait --wait-timeout 600 postgresql
+          $CLI env seed
+          $CLI env baseline
+
+      - name: Untouched stack scores zero
+        working-directory: stack
+        run: |
+          $CLI --json env check > before.json || true
+          cat before.json
+          test "$(jq .passed before.json)" = 0
+
+      - name: A correct solution scores every task
+        working-directory: stack
+        run: |
+          docker compose exec -T postgresql sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+            < "$GITHUB_WORKSPACE/.github/agent-env/data-analyst.solution.sql"
+          $CLI env check
+
+      - name: Reset returns to the baseline
+        working-directory: stack
+        run: |
+          $CLI env reset --wait-timeout 300
+          $CLI --json env check > after.json || true
+          cat after.json
+          test "$(jq .passed after.json)" = 0
+          orders=$(docker compose exec -T postgresql sh -c 'psql -tA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*) from shop.orders"')
+          test "$orders" = 3000
+
+      - name: Diagnostics
+        if: failure()
+        working-directory: stack
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 60

@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { generate } from "../generate.js";
+import { getServiceById } from "../services/registry.js";
+import type { GenerationInput } from "../types.js";
+import { generateEnvironmentFiles, getAllEnvironments, getEnvironmentById } from "./index.js";
+
+const input = (extra: Partial<GenerationInput> = {}) =>
+	({
+		projectName: "env-test",
+		services: [],
+		skillPacks: [],
+		aiProviders: [],
+		proxy: "none",
+		generateSecrets: true,
+		...extra,
+	}) as GenerationInput;
+
+describe("agent environments", () => {
+	it("every environment uses known services and runs its SQL on a service it includes", () => {
+		for (const env of getAllEnvironments()) {
+			for (const s of env.services) expect(getServiceById(s), `${env.id}: ${s}`).toBeDefined();
+			const steps = [...env.seed, ...env.tasks.flatMap((t) => t.checks)];
+			for (const step of steps) expect(env.services).toContain(step.service);
+			for (const step of env.seed)
+				if (step.kind === "sql") expect(env.files[step.file]).toBeTruthy();
+			expect(new Set(env.tasks.map((t) => t.id)).size).toBe(env.tasks.length);
+		}
+	});
+
+	it("seed data is deterministic", () => {
+		const sql = (getEnvironmentById("data-analyst")?.files["seed/shop.sql"] ?? "").replace(
+			/--.*$/gm,
+			"",
+		);
+		expect(sql).not.toMatch(/random\(|now\(\)|current_date|gen_random/i);
+	});
+
+	it("generating with an environment adds its services and env/ files", () => {
+		const r = generate(input({ environment: "data-analyst" }));
+		expect(r.files["docker-compose.yml"]).toContain("postgresql:");
+		const manifest = JSON.parse(r.files["env/environment.json"] ?? "{}");
+		expect(manifest.id).toBe("data-analyst");
+		expect(manifest.tasks.map((t: { id: string }) => t.id)).toEqual([
+			"top-customer",
+			"monthly-revenue-view",
+			"flag-large-orders",
+		]);
+		expect(r.files["env/seed/shop.sql"]).toContain("CREATE TABLE shop.orders");
+		expect(r.files["env/README.md"]).toContain("env reset");
+	});
+
+	it("rejects an unknown environment and writes nothing extra without one", () => {
+		expect(() => generate(input({ environment: "nope" }))).toThrow(/Unknown environment/);
+		expect(
+			Object.keys(generate(input({ services: ["redis"] })).files).some((f) => f.startsWith("env/")),
+		).toBe(false);
+	});
+
+	it("file list matches the generator", () => {
+		const env = getEnvironmentById("data-analyst");
+		if (!env) throw new Error("missing");
+		expect(Object.keys(generateEnvironmentFiles(env)).sort()).toEqual([
+			"env/README.md",
+			"env/environment.json",
+			"env/seed/shop.sql",
+		]);
+	});
+});

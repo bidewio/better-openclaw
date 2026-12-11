@@ -20,6 +20,10 @@ const generateCmd = new Command("generate")
 	.option("--services <ids>", "Comma-separated service IDs")
 	.option("--skills <packs>", "Comma-separated skill pack IDs")
 	.option("--preset <name>", "Use a preset stack configuration")
+	.option(
+		"--environment <id>",
+		"Add an agent test environment: seed data, tasks and checks under env/ (e.g. data-analyst)",
+	)
 	.option("--proxy <type>", "Reverse proxy: none, caddy, traefik", "none")
 	.option("--proxy-http-port <port>", "Custom HTTP port for reverse proxy (default: 80)", parseInt)
 	.option(
@@ -101,7 +105,8 @@ const generateCmd = new Command("generate")
 			return;
 		}
 
-		const isNonInteractive = options.yes || options.preset || options.services;
+		const isNonInteractive =
+			options.yes || options.preset || options.services || options.environment;
 
 		if (!process.stdin.isTTY && !isNonInteractive) {
 			console.error(
@@ -127,6 +132,7 @@ const generateCmd = new Command("generate")
 					services: options.services as string | undefined,
 					skills: options.skills as string | undefined,
 					preset: options.preset as string | undefined,
+					environment: options.environment as string | undefined,
 					proxy: options.proxy as string | undefined,
 					proxyHttpPort: options.proxyHttpPort as number | undefined,
 					proxyHttpsPort: options.proxyHttpsPort as number | undefined,
@@ -777,6 +783,108 @@ policyCmd
 	.action(async (options: { dir: string; policy?: string }) => {
 		const { runPolicyCheck } = await import("./policy-cli.js");
 		runPolicyCheck(options.dir, { ...options, json: program.opts().json });
+	});
+
+// ─── agent test environments ────────────────────────────────────────────────
+const envCmd = program
+	.command("env")
+	.description("Agent test environments: seed, save a baseline, score tasks, reset between runs");
+envCmd
+	.command("list")
+	.description("Environments you can generate with --environment")
+	.action(async () => {
+		const { getAllEnvironments } = await import("@better-openclaw/core");
+		const list = getAllEnvironments();
+		if (program.opts().json)
+			console.log(
+				JSON.stringify(
+					list.map((e) => ({
+						id: e.id,
+						name: e.name,
+						description: e.description,
+						tasks: e.tasks.map((t) => t.id),
+					})),
+				),
+			);
+		else for (const e of list) console.log(`${pc.cyan(e.id)}  ${e.name}: ${e.description}`);
+	});
+envCmd
+	.command("seed")
+	.description(
+		"Load the environment's seed data into the running stack (once, before `env baseline`)",
+	)
+	.option("--dir <path>", "Project directory", ".")
+	.action(async (options: { dir: string }) => {
+		const { seedEnvironment } = await import("./env.js");
+		const n = seedEnvironment(options.dir);
+		console.log(pc.green(`Seeded (${n} step${n === 1 ? "" : "s"}).`));
+	});
+envCmd
+	.command("baseline")
+	.description(
+		"Save the stack's current state (volumes and writable directories) as the starting point for resets",
+	)
+	.option("--dir <path>", "Project directory", ".")
+	.action(async (options: { dir: string }) => {
+		const { createBaseline } = await import("./env.js");
+		const b = createBaseline(options.dir);
+		if (program.opts().json) console.log(JSON.stringify(b));
+		else
+			console.log(
+				pc.green(`Baseline saved: ${b.volumes.length} volumes, ${b.paths.length} directories.`),
+			);
+	});
+envCmd
+	.command("reset")
+	.description("Put the stack back to its baseline and wait until it's healthy")
+	.option("--dir <path>", "Project directory", ".")
+	.option(
+		"--wait-timeout <seconds>",
+		"How long to wait for health checks",
+		(v) => Number.parseInt(v, 10),
+		600,
+	)
+	.action(async (options: { dir: string; waitTimeout: number }) => {
+		const { resetEnvironment } = await import("./env.js");
+		const r = resetEnvironment(options.dir, { waitTimeout: options.waitTimeout });
+		if (program.opts().json) console.log(JSON.stringify({ seconds: r.seconds }));
+		else
+			console.log(
+				pc.green(`Reset to the baseline of ${r.baseline.createdAt} in ${r.seconds.toFixed(1)} s.`),
+			);
+	});
+envCmd
+	.command("tasks")
+	.description("The tasks to give the agent")
+	.option("--dir <path>", "Project directory", ".")
+	.action(async (options: { dir: string }) => {
+		const { readManifest } = await import("./env.js");
+		const m = readManifest(options.dir);
+		if (program.opts().json)
+			console.log(JSON.stringify(m.tasks.map((t) => ({ id: t.id, prompt: t.prompt }))));
+		else for (const t of m.tasks) console.log(`${pc.cyan(t.id)}\n  ${t.prompt}\n`);
+	});
+envCmd
+	.command("check")
+	.description(
+		"Score tasks against the stack's current state (exit code 1 unless every task passes)",
+	)
+	.argument("[tasks...]", "Task ids (default: all)")
+	.option("--dir <path>", "Project directory", ".")
+	.action(async (tasks: string[], options: { dir: string }) => {
+		const { checkEnvironment } = await import("./env.js");
+		const r = checkEnvironment(options.dir, tasks);
+		if (program.opts().json) console.log(JSON.stringify(r));
+		else {
+			for (const t of r.tasks) {
+				const err = t.checks.find((c) => c.error)?.error;
+				console.log(
+					`${t.passed ? pc.green("pass") : pc.red("fail")}  ${t.id}${err ? pc.dim(`  (${err})`) : ""}`,
+				);
+			}
+			console.log(pc.bold(`${r.passed}/${r.total} tasks passed`));
+		}
+		if (r.passed !== r.total) process.exitCode = 1;
 	});
 
 // ─── snapshots, rollback, fork ──────────────────────────────────────────────

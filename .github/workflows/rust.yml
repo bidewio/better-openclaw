@@ -1,0 +1,33 @@
+name: Rust crates
+
+on:
+  push:
+    branches: [main]
+    paths: ["crates/**", ".github/workflows/rust.yml"]
+  pull_request:
+    paths: ["crates/**", ".github/workflows/rust.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  ots-anchor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crates/ots-anchor
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/ots-anchor
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - name: Without network features
+        run: cargo build --no-default-features
+      - name: Verify against a real Bitcoin header
+        run: cargo test -- --ignored

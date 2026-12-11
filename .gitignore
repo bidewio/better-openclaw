@@ -118,3 +118,6 @@ packages/promo-video/src/scenes/
 packages/promo-video/scripts/
 packages/promo-video/dist/
 *.tsbuildinfo
+
+# Rust build output
+target/

@@ -51,8 +51,9 @@ export function DependencyGraph({ resolverOutput }: DependencyGraphProps) {
 		}
 
 		for (const s of services) {
-			const deps = [...s.definition.requires, ...s.definition.dependsOn].filter((id) =>
-				serviceMap.has(id),
+			// A service may list the same dependency in both fields: draw it once.
+			const deps = [...new Set([...s.definition.requires, ...s.definition.dependsOn])].filter(
+				(id) => serviceMap.has(id),
 			);
 
 			for (const depId of deps) {

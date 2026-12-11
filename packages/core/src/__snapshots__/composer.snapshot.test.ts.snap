@@ -4,6 +4,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: \${PUID:-1000}:\${PGID:-1000}
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -93,9 +94,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
       - sh
       - -c
     command:
-      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
-        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
-        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+      - chown -R -h \${PUID:-1000}:\${PGID:-1000} /home/node/.openclaw /home/node/.openclaw/workspace
     volumes:
       - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
       - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
@@ -181,6 +180,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: \${PUID:-1000}:\${PGID:-1000}
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -264,6 +264,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: \${PUID:-1000}:\${PGID:-1000}
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -354,9 +355,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       - sh
       - -c
     command:
-      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
-        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
-        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+      - chown -R -h \${PUID:-1000}:\${PGID:-1000} /home/node/.openclaw /home/node/.openclaw/workspace
     volumes:
       - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
       - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
@@ -514,6 +513,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: \${PUID:-1000}:\${PGID:-1000}
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -644,6 +644,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: \${PUID:-1000}:\${PGID:-1000}
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -772,9 +773,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       - sh
       - -c
     command:
-      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
-        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
-        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+      - chown -R -h \${PUID:-1000}:\${PGID:-1000} /home/node/.openclaw /home/node/.openclaw/workspace
     volumes:
       - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
       - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
@@ -1046,6 +1045,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: \${PUID:-1000}:\${PGID:-1000}
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -1112,6 +1112,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: \${PUID:-1000}:\${PGID:-1000}
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -1191,9 +1192,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
       - sh
       - -c
     command:
-      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
-        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
-        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+      - chown -R -h \${PUID:-1000}:\${PGID:-1000} /home/node/.openclaw /home/node/.openclaw/workspace
     volumes:
       - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
       - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
@@ -1257,6 +1256,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: \${PUID:-1000}:\${PGID:-1000}
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -1309,6 +1309,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: \${PUID:-1000}:\${PGID:-1000}
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -1401,9 +1402,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
       - sh
       - -c
     command:
-      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
-        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
-        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+      - chown -R -h \${PUID:-1000}:\${PGID:-1000} /home/node/.openclaw /home/node/.openclaw/workspace
     volumes:
       - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
       - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
@@ -1521,6 +1520,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: \${PUID:-1000}:\${PGID:-1000}
     cap_drop:
       - NET_RAW
       - NET_ADMIN

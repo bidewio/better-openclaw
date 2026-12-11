@@ -6,6 +6,18 @@ import type { OperationsLogger } from "@better-openclaw/core";
 import pc from "picocolors";
 
 /**
+ * Containers that write bind mounts run as PUID:PGID. Generated stacks default to
+ * 1000:1000; written on this machine, they belong to this user, so use its ids.
+ * Root keeps the default: root can write whatever the containers own.
+ */
+export function withHostOwner(env: string): string {
+	const uid = process.getuid?.();
+	const gid = process.getgid?.();
+	if (uid === undefined || gid === undefined || uid === 0) return env;
+	return env.replace(/^PUID=1000$/m, `PUID=${uid}`).replace(/^PGID=1000$/m, `PGID=${gid}`);
+}
+
+/**
  * Writes the generated project files to disk.
  *
  * - Creates the project directory and all necessary subdirectories
@@ -78,7 +90,7 @@ export async function writeProject(
 		if (content === undefined) {
 			continue;
 		}
-		await writeFile(fullPath, content, "utf-8");
+		await writeFile(fullPath, filePath === ".env" ? withHostOwner(content) : content, "utf-8");
 
 		// Make shell scripts executable
 		if (filePath.endsWith(".sh")) {

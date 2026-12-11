@@ -65,6 +65,85 @@ export async function writeProject(
 		}
 	}
 
+	await withOpenClawAccess(projectDir, () =>
+		writeFiles(projectDir, files, sortedPaths, options?.logger),
+	);
+
+	options?.logger?.log({
+		level: "info",
+		category: "file_operation",
+		message: `Written ${sortedPaths.length} files to ${projectDir}`,
+		outcome: "success",
+		filesAffected: { created: sortedPaths },
+	});
+
+	options?.afterWrite?.();
+
+	// Create archive if requested
+	const fmt = options?.outputFormat;
+	if (fmt === "tar" || fmt === "zip") {
+		await createArchive(projectDir, fmt);
+	}
+}
+
+/**
+ * Runs a change to the project's files. The gateway's init step hands openclaw/ to
+ * the container user (uid 1000); when that isn't us and the change is refused there,
+ * take the directory back and run it once more. The next `up` hands it over again.
+ */
+export async function withOpenClawAccess<T>(
+	projectDir: string,
+	change: () => T | Promise<T>,
+): Promise<T> {
+	try {
+		return await change();
+	} catch (err) {
+		if (!isOwnedByContainer(err, projectDir) || !reclaimOpenClawDir(projectDir)) throw err;
+		return await change();
+	}
+}
+
+function isOwnedByContainer(err: unknown, projectDir: string): boolean {
+	const e = err as NodeJS.ErrnoException;
+	if (e?.code !== "EACCES" && e?.code !== "EPERM") return false;
+	return (
+		typeof e.path === "string" && resolve(e.path).startsWith(`${resolve(projectDir, "openclaw")}/`)
+	);
+}
+
+/** chown openclaw/ back to this user with a throwaway container (no sudo needed). */
+export function reclaimOpenClawDir(projectDir: string): boolean {
+	const uid = process.getuid?.();
+	const gid = process.getgid?.();
+	if (uid === undefined || gid === undefined) return false;
+	const dir = resolve(projectDir, "openclaw");
+	console.log(pc.dim(`  ${dir} belongs to the gateway's user; taking it back to write it.`));
+	const result = spawnSync(
+		"docker",
+		[
+			"run",
+			"--rm",
+			"--network",
+			"none",
+			"-v",
+			`${dir}:/d`,
+			"busybox:1.37.0",
+			"chown",
+			"-R",
+			`${uid}:${gid}`,
+			"/d",
+		],
+		{ stdio: "ignore" },
+	);
+	return result.status === 0;
+}
+
+async function writeFiles(
+	projectDir: string,
+	files: Record<string, string>,
+	sortedPaths: string[],
+	logger?: OperationsLogger,
+): Promise<void> {
 	// Create root project directory
 	await mkdir(projectDir, { recursive: true });
 
@@ -81,7 +160,7 @@ export async function writeProject(
 		await mkdir(dir, { recursive: true });
 	}
 
-	options?.logger?.info("file_operation", `Writing ${sortedPaths.length} files to ${projectDir}`);
+	logger?.info("file_operation", `Writing ${sortedPaths.length} files to ${projectDir}`);
 
 	// Write all files
 	for (const filePath of sortedPaths) {
@@ -100,22 +179,6 @@ export async function writeProject(
 				// chmod may not be supported on all platforms (e.g. Windows)
 			}
 		}
-	}
-
-	options?.logger?.log({
-		level: "info",
-		category: "file_operation",
-		message: `Written ${sortedPaths.length} files to ${projectDir}`,
-		outcome: "success",
-		filesAffected: { created: sortedPaths },
-	});
-
-	options?.afterWrite?.();
-
-	// Create archive if requested
-	const fmt = options?.outputFormat;
-	if (fmt === "tar" || fmt === "zip") {
-		await createArchive(projectDir, fmt);
 	}
 }
 

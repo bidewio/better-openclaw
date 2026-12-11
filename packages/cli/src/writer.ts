@@ -65,14 +65,9 @@ export async function writeProject(
 		}
 	}
 
-	try {
-		await writeFiles(projectDir, files, sortedPaths, options?.logger);
-	} catch (err) {
-		// The gateway's init step hands openclaw/ to the container user (uid 1000).
-		// When that isn't us, take it back and try once more; the next `up` hands it over again.
-		if (!isOwnedByContainer(err, projectDir) || !reclaimOpenClawDir(projectDir)) throw err;
-		await writeFiles(projectDir, files, sortedPaths, options?.logger);
-	}
+	await withOpenClawAccess(projectDir, () =>
+		writeFiles(projectDir, files, sortedPaths, options?.logger),
+	);
 
 	options?.logger?.log({
 		level: "info",
@@ -88,6 +83,23 @@ export async function writeProject(
 	const fmt = options?.outputFormat;
 	if (fmt === "tar" || fmt === "zip") {
 		await createArchive(projectDir, fmt);
+	}
+}
+
+/**
+ * Runs a change to the project's files. The gateway's init step hands openclaw/ to
+ * the container user (uid 1000); when that isn't us and the change is refused there,
+ * take the directory back and run it once more. The next `up` hands it over again.
+ */
+export async function withOpenClawAccess<T>(
+	projectDir: string,
+	change: () => T | Promise<T>,
+): Promise<T> {
+	try {
+		return await change();
+	} catch (err) {
+		if (!isOwnedByContainer(err, projectDir) || !reclaimOpenClawDir(projectDir)) throw err;
+		return await change();
 	}
 }
 

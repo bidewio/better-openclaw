@@ -415,6 +415,8 @@ export const GenerationInputSchema = z.object({
 	/** With a proxy: publish only the proxy's ports; every other service is reached through it. */
 	proxyOnlyPorts: z.boolean().optional(),
 	notificationProviders: NotificationProviderSchema.array().default([]),
+	/** Agent test environment to add (seed data, tasks, checks under env/), e.g. "data-analyst". */
+	environment: z.string().optional(),
 });
 
 // ─── Resolver Output ────────────────────────────────────────────────────────

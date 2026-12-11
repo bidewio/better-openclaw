@@ -5,6 +5,7 @@ import {
 	resolvedWithOnlyServices,
 } from "./bare-metal-partition.js";
 import { composeMultiFile, YAML_OPTIONS } from "./composer.js";
+import { generateEnvironmentFiles, getEnvironmentById } from "./environments/index.js";
 import { StackConfigError, ValidationError } from "./errors.js";
 import { getFrameworkById } from "./frameworks/index.js";
 import { generateBareMetalInstall } from "./generators/bare-metal-install.js";
@@ -81,6 +82,16 @@ export function generate(
 	}
 
 	const composePlatform = getComposePlatform(input.platform);
+
+	// Agent test environment: its services join the stack, its files land in env/
+	const environment = input.environment ? getEnvironmentById(input.environment) : undefined;
+	if (input.environment && !environment) {
+		throw new StackConfigError(`Unknown environment "${input.environment}"`);
+	}
+	if (environment) {
+		input.services = [...new Set([...input.services, ...environment.services])];
+		input.skillPacks = [...new Set([...input.skillPacks, ...environment.skillPacks])];
+	}
 
 	logger?.info("generation", "Starting stack generation", {
 		projectName: input.projectName,
@@ -455,6 +466,8 @@ export function generate(
 			files[path] = content;
 		}
 	}
+
+	if (environment) Object.assign(files, generateEnvironmentFiles(environment));
 
 	// 5. Calculate metadata
 	const skillCount = resolved.services.reduce((sum, s) => sum + s.definition.skills.length, 0);

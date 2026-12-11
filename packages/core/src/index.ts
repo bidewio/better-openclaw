@@ -32,6 +32,17 @@ export {
 	getDeployer,
 	localMountSources,
 } from "./deployers/index.js";
+export {
+	type AgentEnvironment,
+	AgentEnvironmentSchema,
+	type EnvCheck,
+	type EnvironmentManifest,
+	type EnvStep,
+	type EnvTask,
+	generateEnvironmentFiles,
+	getAllEnvironments,
+	getEnvironmentById,
+} from "./environments/index.js";
 // ─── Errors ─────────────────────────────────────────────────────────────────
 export { StackConfigError, ValidationError } from "./errors.js";
 // ─── Agent Frameworks ───────────────────────────────────────────────────────

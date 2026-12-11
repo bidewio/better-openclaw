@@ -1,5 +1,6 @@
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
+import { getServiceById } from "../services/registry.js";
 import { getSupportTier } from "../services/support.js";
 import type { GenerationInput } from "../types.js";
 import { canonicalJson, sha256 } from "./hash.js";
@@ -315,7 +316,8 @@ export function evaluatePolicy(
 		v.push("the policy requires hardened containers, and the stack turns hardening off");
 	if (policy.runtime.requireHardened && input.hardened !== false) {
 		// Check the files as they are, not only the generation option. Registry
-		// services need cap_drop ALL and no-new-privileges. Agent containers the
+		// services need cap_drop ALL and no-new-privileges (no-new-privileges only
+		// for capDropCompatible: false). Agent containers the
 		// generator adds (gateways, CLIs, companions) run tools that need some
 		// capabilities, so for them no-new-privileges is the requirement.
 		const registry = new Set(ids);
@@ -324,7 +326,11 @@ export function evaluatePolicy(
 			const noNewPrivs = (svc.security_opt ?? []).some((o) =>
 				/^no-new-privileges(:true)?$/.test(o),
 			);
-			if (registry.has(name) && (!dropsAll || !noNewPrivs))
+			// Services audited as not working without capabilities keep them by design.
+			const needsCaps = getServiceById(name)?.capDropCompatible === false;
+			if (registry.has(name) && needsCaps && !noNewPrivs)
+				v.push(`service "${name}" is not hardened (needs no-new-privileges)`);
+			else if (registry.has(name) && !needsCaps && (!dropsAll || !noNewPrivs))
 				v.push(`service "${name}" is not hardened (needs cap_drop ALL and no-new-privileges)`);
 			else if (!registry.has(name) && !noNewPrivs)
 				v.push(`container "${name}" is not hardened (needs no-new-privileges)`);

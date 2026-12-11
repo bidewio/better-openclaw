@@ -384,21 +384,29 @@ export function buildCompanionService(
 	if (def.shmSize) svc.shm_size = def.shmSize;
 	if (def.securityOpt?.length) svc.security_opt = [...def.securityOpt];
 
-	// Security hardening (when enabled)
+	// Security hardening (when enabled). Services audited as not working without
+	// capabilities (capDropCompatible: false) keep Docker's defaults and get only
+	// no-new-privileges.
 	if (options.hardened) {
-		svc.cap_drop = ["ALL"];
+		if (def.capDropCompatible !== false) svc.cap_drop = ["ALL"];
 		svc.security_opt = [
 			...((svc.security_opt as string[] | undefined) ?? []),
 			"no-new-privileges:true",
 		];
 
+		// Entrypoints that start as root and hand the data directory to their own
+		// user (chown, then gosu/su-exec) need exactly these back.
+		const dropToUser = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"];
 		// Services that need specific capabilities
 		const capAddMap: Record<string, string[]> = {
 			caddy: ["NET_BIND_SERVICE"],
 			traefik: ["NET_BIND_SERVICE"],
 			crowdsec: ["NET_BIND_SERVICE", "DAC_READ_SEARCH"],
+			postgresql: dropToUser,
+			"omnara-postgres": dropToUser,
+			timescaledb: dropToUser,
 		};
-		if (capAddMap[def.id]) {
+		if (svc.cap_drop && capAddMap[def.id]) {
 			svc.cap_add = capAddMap[def.id];
 		}
 	}

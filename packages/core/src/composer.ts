@@ -279,13 +279,18 @@ export function buildCompanionService(
 
 	// PostgreSQL: mount the init script and pass per-service DB passwords
 	if (def.id === "postgresql") {
-		if (!svc.volumes) svc.volumes = [];
-		(svc.volumes as string[]).push(
-			"./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro",
-		);
+		// The init script only exists when some service needs its own database;
+		// mounting a missing file makes Docker create a directory there instead,
+		// which the postgres entrypoint then fails to run.
+		const dbReqs = getDbRequirements(resolved);
+		if (dbReqs.length > 0) {
+			if (!svc.volumes) svc.volumes = [];
+			(svc.volumes as string[]).push(
+				"./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro",
+			);
+		}
 
 		// Pass per-service database password env vars so the init script can use them
-		const dbReqs = getDbRequirements(resolved);
 		if (dbReqs.length > 0) {
 			const env = (svc.environment ?? {}) as Record<string, string>;
 			for (const req of dbReqs) {
@@ -379,21 +384,29 @@ export function buildCompanionService(
 	if (def.shmSize) svc.shm_size = def.shmSize;
 	if (def.securityOpt?.length) svc.security_opt = [...def.securityOpt];
 
-	// Security hardening (when enabled)
+	// Security hardening (when enabled). Services audited as not working without
+	// capabilities (capDropCompatible: false) keep Docker's defaults and get only
+	// no-new-privileges.
 	if (options.hardened) {
-		svc.cap_drop = ["ALL"];
+		if (def.capDropCompatible !== false) svc.cap_drop = ["ALL"];
 		svc.security_opt = [
 			...((svc.security_opt as string[] | undefined) ?? []),
 			"no-new-privileges:true",
 		];
 
+		// Entrypoints that start as root and hand the data directory to their own
+		// user (chown, then gosu/su-exec) need exactly these back.
+		const dropToUser = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"];
 		// Services that need specific capabilities
 		const capAddMap: Record<string, string[]> = {
 			caddy: ["NET_BIND_SERVICE"],
 			traefik: ["NET_BIND_SERVICE"],
 			crowdsec: ["NET_BIND_SERVICE", "DAC_READ_SEARCH"],
+			postgresql: dropToUser,
+			"omnara-postgres": dropToUser,
+			timescaledb: dropToUser,
 		};
-		if (capAddMap[def.id]) {
+		if (svc.cap_drop && capAddMap[def.id]) {
 			svc.cap_add = capAddMap[def.id];
 		}
 	}
@@ -519,10 +532,12 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 		const {
 			gatewayService,
 			cliService,
+			initServices,
 			allVolumes: gwVolumes,
 		} = buildGatewayServices(resolved, options, gatewayDependsOn);
 		allVolumes = gwVolumes;
 		services[gatewayKey] = gatewayService;
+		Object.assign(services, initServices ?? {});
 		// CLI service added after companions
 		// Determine which services need DB setup so we can redirect their depends_on
 		const dbReqs = getDbRequirements(resolved);
@@ -555,7 +570,9 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 		Object.assign(services, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
-			services[cliKey] = cliService;
+			// A command-line tool, not a daemon: `docker compose run --rm <cli> …`
+			// starts it; `up` leaves it alone instead of seeing it exit.
+			services[cliKey] = { ...cliService, profiles: ["cli"] };
 		}
 	} else {
 		// Direct install: no gateway/CLI containers, just companion services
@@ -708,6 +725,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		const {
 			gatewayService,
 			cliService,
+			initServices,
 			allVolumes: gwVolumes,
 		} = buildGatewayServices(resolved, options, gatewayDependsOn);
 
@@ -715,6 +733,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		for (const v of gwVolumes) allVolumes.add(v);
 
 		baseServices[gatewayKey] = gatewayService;
+		Object.assign(baseServices, initServices ?? {});
 
 		for (const info of serviceInfos) {
 			if (baseServiceIds.has(info.id)) {
@@ -732,7 +751,8 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		Object.assign(baseServices, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
-			baseServices[cliKey] = cliService;
+			// Run on demand (`docker compose run --rm <cli> …`), never started by `up`.
+			baseServices[cliKey] = { ...cliService, profiles: ["cli"] };
 		}
 	} else {
 		// Direct install: no gateway/CLI containers

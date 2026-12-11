@@ -7,6 +7,8 @@ published together with the same version. The web changelog
 ## Unreleased
 
 - Agent test environments: `--environment <id>` adds seed data, tasks and checks; `env seed`, `env baseline`, `env reset`, `env tasks`, `env check`. First environment: `data-analyst`.
+- `--deploy kubernetes`: a Helm chart translated from the generated compose files, an install script that turns `.env` into a Secret, Gateway API routes, and a nightly boot on kind.
+- Fix: PostgreSQL no longer mounts `postgres/init-databases.sh` when no service needs its own database. The file wasn't generated, so Docker created a directory in its place and the postgres entrypoint failed on it.
 
 ## 1.1.0 (2026-12-10)
 

@@ -418,66 +418,15 @@ const LOCAL_PROVIDER_PORTS: Record<string, number> = {
  * Generates a default `openclaw/config/openclaw.json` tailored
  * to the services installed in the stack.
  */
-/**
- * Builds the memory configuration based on installed services.
- * Priority: mem0 > memu > hindsight > builtin.
- * Also detects vector databases and adds vectorStore config.
- */
-function buildMemoryConfig(resolved: ResolverOutput): Record<string, unknown> {
-	const has = (id: string) => resolved.services.some((s) => s.definition.id === id);
-
-	// Detect vector databases (priority order)
-	const vectorStore = has("qdrant")
-		? { provider: "qdrant", host: "qdrant", port: 6333 }
-		: has("chromadb")
-			? { provider: "chromadb", host: "chromadb", port: 8000 }
-			: has("weaviate")
-				? { provider: "weaviate", host: "weaviate", port: 8080 }
-				: has("milvus")
-					? { provider: "milvus", uri: "http://milvus:19530" }
-					: null;
-
-	// Detect memory services (priority order)
-	if (has("mem0")) {
-		return {
-			backend: "mem0",
-			citations: "auto",
-			mem0: { host: "mem0", port: 8000, userId: "openclaw-agent" },
-			...(vectorStore ? { vectorStore } : {}),
-		};
-	}
-
-	if (has("memu")) {
-		return {
-			backend: "memu",
-			citations: "auto",
-			memu: { host: "memu", port: 8000, agentId: "openclaw-agent" },
-			...(vectorStore ? { vectorStore } : {}),
-		};
-	}
-
-	if (has("hindsight")) {
-		return {
-			backend: "hindsight",
-			citations: "auto",
-			hindsight: { host: "hindsight", port: 8888, namespace: "openclaw" },
-			...(vectorStore ? { vectorStore } : {}),
-		};
-	}
-
-	// No memory service — use builtin, optionally with a vector store
-	return {
-		backend: "builtin",
-		citations: "auto",
-		...(vectorStore ? { vectorStore } : {}),
-	};
-}
-
 export function generateOpenClawConfig(
 	resolved: ResolverOutput,
 	options: OpenClawConfigOptions,
 ): string {
 	const notificationProviders = options.notificationProviders ?? [];
+	// Web search: the stack's own SearXNG when it has one, Brave (BRAVE_API_KEY) otherwise.
+	// Provider plugins aren't loaded unless enabled, so the matching entry is turned on below.
+	const searxng = resolved.services.some(({ definition }) => definition.id === "searxng");
+	const searchProvider = searxng ? "searxng" : "brave";
 	const isDocker = options.deploymentType === "docker";
 	// Docker containers reach host services via host.docker.internal; bare-metal uses localhost
 	const localInferenceHost = isDocker ? "host.docker.internal" : "localhost";
@@ -546,7 +495,6 @@ export function generateOpenClawConfig(
 	const config = {
 		meta: {
 			lastTouchedVersion: options.openclawVersion,
-			lastTouchedAt: new Date().toISOString(),
 		},
 		env: {
 			shellEnv: {
@@ -559,9 +507,6 @@ export function generateOpenClawConfig(
 			lastRunVersion: options.openclawVersion,
 			lastRunCommand: "auto-generated-by-better-openclaw",
 			lastRunMode: "local",
-		},
-		logging: {
-			redactSensitive: "tools",
 		},
 		update: {
 			checkOnStart: true,
@@ -579,6 +524,9 @@ export function generateOpenClawConfig(
 					primary: primaryModel,
 				},
 				models: agentsModels,
+				// An explicit policy keeps `models` as metadata (aliases); without it
+				// current OpenClaw reads the map as a legacy allowlist and refuses to start.
+				modelPolicy: { allow: Object.keys(agentsModels) },
 				workspace: isDocker ? "/home/node/.openclaw/workspace" : "./workspace",
 				compaction: { mode: "safeguard" },
 				maxConcurrent: 4,
@@ -640,22 +588,12 @@ export function generateOpenClawConfig(
 					}
 				: {}),
 		},
-		web: {
-			enabled: true,
-		},
 		discovery: {
-			wideArea: {
-				enabled: true,
-			},
 			// mDNS/Bonjour for local-network instance discovery (swarm auto-discovery)
 			// "minimal" hides sensitive metadata; "full" exposes cliPath/sshPort for easier discovery
 			mdns: {
 				mode: isDocker ? "off" : "minimal",
 			},
-		},
-		canvasHost: {
-			enabled: true,
-			liveReload: true,
 		},
 		channels: {},
 		// Node host config — controls how this instance exposes services to other gateway nodes
@@ -670,8 +608,6 @@ export function generateOpenClawConfig(
 			bind: gatewayBind,
 			controlUi: {
 				enabled: true,
-				// Docker NAT makes browser connections appear external — skip device pairing, use token-only auth
-				...(isDocker ? { allowInsecureAuth: true } : {}),
 				// Non-loopback binds need explicit origin allowlist for control UI CORS
 				// Reference: docker-setup.sh ensure_control_ui_allowed_origins()
 				...(gatewayBind !== "loopback"
@@ -699,9 +635,6 @@ export function generateOpenClawConfig(
 					// "auto" lets gateway pick best node for browser proxying; "manual" pins to specific node
 					mode: "auto",
 				},
-				// Allowlist/denylist for node.invoke commands across the swarm
-				allowCommands: [],
-				denyCommands: ["camera.snap", "camera.clip", "screen.record"],
 			},
 			// Remote gateway connection — enables this instance to connect to another OpenClaw gateway
 			// Configure for swarm topologies: each instance can connect to one upstream gateway
@@ -714,7 +647,6 @@ export function generateOpenClawConfig(
 				// sshIdentity: "~/.ssh/id_ed25519",  // SSH key for tunnel
 				// tlsFingerprint: "",  // Pin remote gateway TLS cert (sha256)
 			},
-			channelHealthCheckMinutes: 5,
 		},
 		browser: {
 			enabled: true,
@@ -733,22 +665,17 @@ export function generateOpenClawConfig(
 		acp: {
 			enabled: false,
 			dispatch: { enabled: false },
-			maxConcurrentSessions: 4,
 			stream: {
 				deliveryMode: "live",
 				repeatSuppression: true,
-			},
-			runtime: {
-				ttlMinutes: 30,
 			},
 		},
 		// Tools configuration — web search, fetch, exec security, loop detection
 		tools: {
 			web: {
 				search: {
-					// Enabled when a search API key is available (BRAVE_API_KEY, etc.)
 					enabled: true,
-					provider: "brave",
+					provider: searchProvider,
 					maxResults: 5,
 					timeoutSeconds: 10,
 					cacheTtlMinutes: 60,
@@ -764,10 +691,9 @@ export function generateOpenClawConfig(
 			exec: {
 				// Docker: sandbox exec inside a nested container; bare-metal: deny by default
 				host: isDocker ? "sandbox" : "gateway",
-				security: "allowlist",
-				ask: "on-miss",
+				// Allowlisted commands run; anything else asks first.
+				mode: "ask",
 				backgroundMs: 30000,
-				timeoutSec: 300,
 			},
 			// Filesystem path guards
 			fs: {
@@ -777,10 +703,6 @@ export function generateOpenClawConfig(
 			// Prevent stuck tool-call loops
 			loopDetection: {
 				enabled: true,
-				historySize: 30,
-				warningThreshold: 10,
-				criticalThreshold: 20,
-				globalCircuitBreakerThreshold: 30,
 			},
 			sessions: {
 				visibility: "tree",
@@ -793,26 +715,10 @@ export function generateOpenClawConfig(
 				allow: ["*"],
 			},
 		},
-		// Session-level agent-to-agent safety limits
-		session: {
-			agentToAgent: {
-				// Max ping-pong turns between requester and target agent (prevents infinite loops)
-				maxPingPongTurns: 5,
-			},
-		},
-		// Memory — dynamically configured based on installed services
-		memory: buildMemoryConfig(resolved),
-		// UI customization
-		ui: {
-			assistant: {
-				name: "OpenClaw",
-			},
-		},
-		// Media retention
-		media: {
-			preserveFilenames: true,
-			ttlHours: 168, // 7 days
-		},
+		// Builtin memory is OpenClaw's only memory engine now; memory services
+		// (mem0, memu, hindsight, vector stores) are reached through their env
+		// vars and skills, not this block.
+		memory: { citations: "auto" },
 		plugins: {
 			enabled: true,
 			entries: {
@@ -820,6 +726,14 @@ export function generateOpenClawConfig(
 				whatsapp: { enabled: true },
 				discord: { enabled: true },
 				"memory-core": { enabled: true },
+				...(searxng
+					? {
+							searxng: {
+								enabled: true,
+								config: { webSearch: { baseUrl: "http://searxng:8080" } },
+							},
+						}
+					: { brave: { enabled: true } }),
 			},
 		},
 	};

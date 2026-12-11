@@ -3,7 +3,7 @@ import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { writeProject } from "./writer.js";
+import { withHostOwner, writeProject } from "./writer.js";
 
 const testDir = join(tmpdir(), `openclaw-writer-test-${Date.now()}`);
 
@@ -67,5 +67,25 @@ describe("writeProject", () => {
 	it("handles empty file map", async () => {
 		await writeProject(testDir, {});
 		expect(existsSync(testDir)).toBe(true);
+	});
+});
+
+describe("withHostOwner", () => {
+	const env = "A=1\nPUID=1000\nPGID=1000\n";
+
+	it("puts this user's ids in place of the 1000:1000 default", () => {
+		const uid = vi.spyOn(process, "getuid").mockReturnValue(1001);
+		const gid = vi.spyOn(process, "getgid").mockReturnValue(121);
+		expect(withHostOwner(env)).toBe("A=1\nPUID=1001\nPGID=121\n");
+		uid.mockRestore();
+		gid.mockRestore();
+	});
+
+	it("leaves root and explicit values alone", () => {
+		const uid = vi.spyOn(process, "getuid").mockReturnValue(0);
+		expect(withHostOwner(env)).toBe(env);
+		uid.mockReturnValue(1001);
+		expect(withHostOwner("PUID=2000\nPGID=2000\n")).toBe("PUID=2000\nPGID=2000\n");
+		uid.mockRestore();
 	});
 });

@@ -279,13 +279,18 @@ export function buildCompanionService(
 
 	// PostgreSQL: mount the init script and pass per-service DB passwords
 	if (def.id === "postgresql") {
-		if (!svc.volumes) svc.volumes = [];
-		(svc.volumes as string[]).push(
-			"./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro",
-		);
+		// The init script only exists when some service needs its own database;
+		// mounting a missing file makes Docker create a directory there instead,
+		// which the postgres entrypoint then fails to run.
+		const dbReqs = getDbRequirements(resolved);
+		if (dbReqs.length > 0) {
+			if (!svc.volumes) svc.volumes = [];
+			(svc.volumes as string[]).push(
+				"./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro",
+			);
+		}
 
 		// Pass per-service database password env vars so the init script can use them
-		const dbReqs = getDbRequirements(resolved);
 		if (dbReqs.length > 0) {
 			const env = (svc.environment ?? {}) as Record<string, string>;
 			for (const req of dbReqs) {

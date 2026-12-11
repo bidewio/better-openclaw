@@ -34,6 +34,7 @@ import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
 import { getServiceById } from "./services/registry.js";
+import { generateKubernetesTarget } from "./targets/kubernetes/index.js";
 import { generateSandboxTarget } from "./targets/sandbox/index.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
@@ -44,6 +45,7 @@ import type {
 	ResolverInput,
 } from "./types.js";
 import { validate } from "./validator.js";
+import { CORE_VERSION } from "./version.js";
 
 /** Resolver/compose only support linux image platforms; normalize for bare-metal (windows/macos). */
 function getComposePlatform(platform: Platform): "linux/amd64" | "linux/arm64" {
@@ -443,6 +445,17 @@ export function generate(
 		for (const [path, content] of Object.entries(targetFiles)) {
 			files[path] = content;
 		}
+	}
+
+	// Kubernetes: a Helm chart translated from the compose files and generated config
+	if (input.deployTarget === "kubernetes") {
+		const k8s = generateKubernetesTarget(files, {
+			projectName: input.projectName,
+			agentService: `${input.primaryFramework ?? "openclaw"}-gateway`,
+			domain: input.domain,
+			coreVersion: CORE_VERSION,
+		});
+		Object.assign(files, k8s.files);
 	}
 
 	// NemoClaw deploy target (NVIDIA hardened sandbox)

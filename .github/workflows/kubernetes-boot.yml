@@ -1,0 +1,105 @@
+name: Kubernetes boot
+
+# Installs presets on a kind cluster with the generated Helm chart
+# (`--deploy kubernetes`) and waits for every workload to become ready.
+# This is what backs the Kubernetes target, as preset-boot backs Compose.
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  pull_request:
+    paths:
+      - "packages/core/src/targets/kubernetes/**"
+      - ".github/workflows/kubernetes-boot.yml"
+  workflow_dispatch:
+    inputs:
+      presets:
+        description: "Comma-separated preset ids"
+        required: false
+        default: "minimal,researcher"
+
+permissions:
+  contents: read
+
+jobs:
+  presets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - id: list
+        env:
+          PRESETS: ${{ inputs.presets || 'minimal,researcher' }}
+        run: echo "matrix=$(jq -cn --arg p "$PRESETS" '$p | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
+  boot:
+    needs: presets
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: ${{ fromJson(needs.presets.outputs.matrix) }}
+    env:
+      DISABLE_ANALYTICS: "true"
+      BOC_ACTOR: kubernetes-boot@github-actions
+      NAMESPACE: stack
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @better-openclaw/core --filter create-better-openclaw build
+
+      - name: Generate
+        run: node packages/cli/dist/index.mjs stack --preset ${{ matrix.preset }} --yes --reproducible --deploy kubernetes --domain example.com
+
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: boot
+
+      - name: Gateway API CRDs
+        run: kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.3.0/standard-install.yaml
+
+      - name: Lint and render
+        working-directory: stack/kubernetes
+        run: |
+          chart=$(ls -d */ | head -1)
+          helm lint "$chart"
+          helm template boot "$chart" > /tmp/rendered.yaml
+          kubectl apply --dry-run=server -n default -f /tmp/rendered.yaml > /dev/null
+
+      - name: Install
+        working-directory: stack/kubernetes
+        # The tools profile needs credentials (Tailscale); leave it out here.
+        run: ./install.sh --set profiles.tools=false
+
+      - name: Wait for every workload
+        run: |
+          for r in $(kubectl -n "$NAMESPACE" get deploy,statefulset -o name); do
+            echo "::group::$r"
+            kubectl -n "$NAMESPACE" rollout status "$r" --timeout=900s
+            echo "::endgroup::"
+          done
+          for j in $(kubectl -n "$NAMESPACE" get job -o name); do
+            kubectl -n "$NAMESPACE" wait "$j" --for=condition=complete --timeout=600s
+          done
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl -n "$NAMESPACE" get pods -o wide
+          kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -60
+          for p in $(kubectl -n "$NAMESPACE" get pods -o name); do
+            echo "::group::$p"
+            kubectl -n "$NAMESPACE" describe "$p" | tail -40
+            kubectl -n "$NAMESPACE" logs "$p" --all-containers --tail=80 || true
+            echo "::endgroup::"
+          done

@@ -4,6 +4,11 @@ Release notes for `@better-openclaw/core` and `create-better-openclaw`, which ar
 published together with the same version. The web changelog
 (better-openclaw.dev/changelog) tells the same story for people using the site.
 
+## Unreleased
+
+- `--deploy kubernetes`: a Helm chart translated from the generated compose files, an install script that turns `.env` into a Secret, Gateway API routes, and a nightly boot on kind.
+- Fix: PostgreSQL no longer mounts `postgres/init-databases.sh` when no service needs its own database. The file wasn't generated, so Docker created a directory in its place and the postgres entrypoint failed on it.
+
 ## 1.1.0 (2026-12-10)
 
 ### Verifiable, governed stacks

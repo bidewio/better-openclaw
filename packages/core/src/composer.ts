@@ -532,10 +532,12 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 		const {
 			gatewayService,
 			cliService,
+			initServices,
 			allVolumes: gwVolumes,
 		} = buildGatewayServices(resolved, options, gatewayDependsOn);
 		allVolumes = gwVolumes;
 		services[gatewayKey] = gatewayService;
+		Object.assign(services, initServices ?? {});
 		// CLI service added after companions
 		// Determine which services need DB setup so we can redirect their depends_on
 		const dbReqs = getDbRequirements(resolved);
@@ -723,6 +725,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		const {
 			gatewayService,
 			cliService,
+			initServices,
 			allVolumes: gwVolumes,
 		} = buildGatewayServices(resolved, options, gatewayDependsOn);
 
@@ -730,6 +733,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		for (const v of gwVolumes) allVolumes.add(v);
 
 		baseServices[gatewayKey] = gatewayService;
+		Object.assign(baseServices, initServices ?? {});
 
 		for (const info of serviceInfos) {
 			if (baseServiceIds.has(info.id)) {

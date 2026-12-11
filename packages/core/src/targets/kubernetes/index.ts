@@ -68,6 +68,7 @@ type ComposeService = {
 	privileged?: boolean;
 	read_only?: boolean;
 	network_mode?: string;
+	labels?: string[] | Record<string, string>;
 	profiles?: string[];
 	stdin_open?: boolean;
 	tty?: boolean;
@@ -233,6 +234,17 @@ export function generateKubernetesTarget(
 	for (const [name, svc] of services) {
 		if (PROXY_SERVICES.has(name)) {
 			skipped.push({ service: name, reason: "reverse proxy: replaced by Gateway API routes" });
+			continue;
+		}
+		const labels = svc.labels;
+		const role = Array.isArray(labels)
+			? labels.find((l) => l.startsWith("boc.role="))?.slice("boc.role=".length)
+			: labels?.["boc.role"];
+		if (role === "volume-ownership") {
+			skipped.push({
+				service: name,
+				reason: "fixes bind-mount ownership; seed init containers do this in the chart",
+			});
 			continue;
 		}
 		if (svc.network_mode) {

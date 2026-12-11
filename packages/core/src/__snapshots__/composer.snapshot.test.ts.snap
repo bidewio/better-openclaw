@@ -84,6 +84,33 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
         condition: service_healthy
       redis:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
+        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
+        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -318,6 +345,33 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
         condition: service_healthy
       n8n:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
+        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
+        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -709,6 +763,33 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
         condition: service_healthy
       n8n:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
+        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
+        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   browserless:
     image: browserless/chrome:latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f
     environment:
@@ -1101,6 +1182,33 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
         condition: service_healthy
       redis:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
+        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
+        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -1284,6 +1392,33 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
         condition: service_healthy
       searxng:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - find -P /home/node/.openclaw -xdev \\( ! -path /home/node/.openclaw/workspace -o -prune \\) -exec chown -h
+        node:node {} + && if [ -d /home/node/.openclaw/workspace/.openclaw ]; then find -P
+        /home/node/.openclaw/workspace/.openclaw -xdev -exec chown -h node:node {} +; fi
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   browserless:
     image: browserless/chrome:latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f
     environment:

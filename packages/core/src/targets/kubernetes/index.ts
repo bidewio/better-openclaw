@@ -389,6 +389,20 @@ export function generateKubernetesTarget(
 			valueFrom: { secretKeyRef: { name: secretName, key: r, optional: true } },
 		}));
 
+		// The user the app writes as, for seeded directories.
+		const ownerFromUser = svc.user ? expandStatic(svc.user, env).match(/^(\d+)(?::(\d+))?$/) : null;
+		const envValue = (k: string) => {
+			const raw = envEntries.find(([key]) => key === k)?.[1];
+			return raw === undefined ? undefined : expandStatic(raw, env);
+		};
+		const puid = envValue("PUID");
+		const pgid = envValue("PGID");
+		const owner = ownerFromUser?.[1]
+			? `${ownerFromUser[1]}:${ownerFromUser[2] ?? ownerFromUser[1]}`
+			: puid && /^\d+$/.test(puid)
+				? `${puid}:${pgid && /^\d+$/.test(pgid) ? pgid : puid}`
+				: undefined;
+
 		// Mounts.
 		const volumes: Record<string, unknown>[] = [];
 		const mounts: Record<string, unknown>[] = [];
@@ -458,11 +472,12 @@ export function generateKubernetesTarget(
 				initContainers.push({
 					name: `seed-${vol}`,
 					image: BUSYBOX,
-					// The app may run as any user: files seeded by root are opened up once, on the first copy.
+					// Seeded files go to the app's own user when it's known (user: or PUID/PGID);
+					// otherwise they're opened up so any user can write them.
 					command: [
 						"sh",
 						"-c",
-						`set -e\nseeded=0\n${copy}\n[ "$seeded" = 0 ] || chmod -R a+rwX /target`,
+						`set -e\nseeded=0\n${copy}\n[ "$seeded" = 0 ] || ${owner ? `chown -R ${owner} /target` : "chmod -R a+rwX /target"}`,
 					],
 					volumeMounts: [
 						{ name: vol, mountPath: "/target" },

@@ -175,6 +175,12 @@ describe("Kubernetes target", () => {
 		expect(seeds.map((s) => s.command[2]).join("\n")).toContain(
 			"/target/skills/deep-research/SKILL.md",
 		);
+		// Handed to the gateway's own user (PUID/PGID), not opened to everyone:
+		// OpenClaw refuses a config directory others can write.
+		for (const s of seeds) {
+			expect(s.command[2]).toContain("chown -R 1000:1000 /target");
+			expect(s.command[2]).not.toContain("a+rwX");
+		}
 		expect(files["kubernetes/demo/files/openclaw/workspace/skills/deep-research/SKILL.md"]).toBe(
 			files["openclaw/workspace/skills/deep-research/SKILL.md"],
 		);

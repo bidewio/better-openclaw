@@ -13,6 +13,7 @@ import { generateClaudeMd } from "./generators/claude-md.js";
 import { generateCloneScripts } from "./generators/clone-repos.js";
 import { generateCloudInit } from "./generators/cloud-init.js";
 import { generateEnvFiles } from "./generators/env.js";
+import { applyEnvQuirksToDotenv } from "./generators/env-quirks.js";
 import { generateExternalSkillsInstaller } from "./generators/external-skills.js";
 import { generateGsdScripts } from "./generators/get-shit-done.js";
 import { generateGrafanaConfig, generateGrafanaDashboard } from "./generators/grafana.js";
@@ -228,6 +229,11 @@ export function generate(
 		deployTarget: input.deployTarget,
 		notificationProviders: input.notificationProviders,
 	});
+	// Service-specific value rules (Convex's 32-byte secrets, DISABLE_BEACON=true, ...),
+	// the same ones add-on stacks apply. Existing values (keepEnv) still win.
+	const defs = resolved.services.map((s) => s.definition);
+	envFiles.env = applyEnvQuirksToDotenv(envFiles.env, defs, input.generateSecrets !== false);
+	envFiles.envExample = applyEnvQuirksToDotenv(envFiles.envExample, defs, false);
 	if (options?.keepEnv !== undefined) envFiles.env = keepEnvValues(envFiles.env, options.keepEnv);
 	files[".env.example"] = envFiles.envExample;
 	files[".env"] = envFiles.env;

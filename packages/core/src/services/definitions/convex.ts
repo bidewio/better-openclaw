@@ -62,13 +62,6 @@ export const convexDefinition: ServiceDefinition = {
 			required: false,
 		},
 		{
-			key: "DATABASE_URL",
-			defaultValue: "",
-			secret: true,
-			description: "Optional Postgres connection string for production (leave empty to use SQLite)",
-			required: false,
-		},
-		{
 			key: "RUST_LOG",
 			defaultValue: "info",
 			secret: false,

@@ -227,6 +227,7 @@ export function generateKubernetesTarget(
 	const profiles: Record<string, boolean> = {};
 	const chartFiles = new Set<string>();
 	const included = new Map<string, ComposeService>();
+	const ownershipCaps: string[] = [];
 
 	// 1. Decide which services the chart can carry.
 	for (const [name, svc] of services) {
@@ -524,6 +525,23 @@ export function generateKubernetesTarget(
 				...(svc.cap_add?.length ? { add: svc.cap_add } : {}),
 			};
 		}
+		// Docker gives a new named volume the image directory's owner; a Kubernetes
+		// volume starts out owned by root. Entrypoints that run as root and hand the
+		// data directory to their own user (postgres, redis) need these back to do it.
+		const mountsVolume =
+			claimTemplates.length > 0 || volumes.some((v) => "persistentVolumeClaim" in v);
+		if (svc.cap_drop?.includes("ALL") && !svc.user && mountsVolume) {
+			const add = new Set([
+				...(svc.cap_add ?? []),
+				"CHOWN",
+				"DAC_OVERRIDE",
+				"FOWNER",
+				"SETGID",
+				"SETUID",
+			]);
+			securityContext.capabilities = { drop: svc.cap_drop, add: [...add].sort() };
+			ownershipCaps.push(name);
+		}
 		if (svc.privileged) securityContext.privileged = true;
 		if (svc.read_only) securityContext.readOnlyRootFilesystem = true;
 		const user = svc.user ? expandStatic(svc.user, env).match(/^(\d+)(?::(\d+))?$/) : null;
@@ -644,6 +662,12 @@ export function generateKubernetesTarget(
 			body = `{{- if (index .Values.profiles ${JSON.stringify(profile)}) }}\n${body}{{- end }}\n`;
 		}
 		out[`${root}/templates/${id}.yaml`] = body;
+	}
+
+	if (ownershipCaps.length) {
+		warnings.push(
+			`${ownershipCaps.join(", ")}: CHOWN, DAC_OVERRIDE, FOWNER, SETGID and SETUID added back to the dropped capabilities, so the entrypoint can take ownership of its volume`,
+		);
 	}
 
 	// 3. Chart files, values, install script, README.

@@ -203,6 +203,24 @@ describe("Kubernetes target", () => {
 		});
 	});
 
+	it("gives root entrypoints with volumes what they need to take ownership", () => {
+		const { docs } = chartFor("researcher");
+		const pg = docs.find(
+			(d) => d.kind === "StatefulSet" && (d.metadata as { name: string }).name === "postgresql",
+		) as {
+			spec: {
+				template: {
+					spec: {
+						containers: { securityContext: { capabilities: { drop: string[]; add: string[] } } }[];
+					};
+				};
+			};
+		};
+		const caps = pg.spec.template.spec.containers[0]?.securityContext.capabilities;
+		expect(caps?.drop).toEqual(["ALL"]);
+		expect(caps?.add).toEqual(["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]);
+	});
+
 	it("lists what it couldn't carry over", () => {
 		const { files } = chartFor("researcher");
 		const readme = files["kubernetes/README.md"] ?? "";

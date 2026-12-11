@@ -77,9 +77,10 @@ export const convexDefinition: ServiceDefinition = {
 		},
 		{
 			key: "DISABLE_BEACON",
-			defaultValue: "",
+			// Convex parses this as a boolean and exits on "" (seen in preset boot).
+			defaultValue: "true",
 			secret: false,
-			description: "Set to any value to disable anonymous usage telemetry",
+			description: "true disables anonymous usage telemetry; must be a boolean, never empty",
 			required: false,
 		},
 		{

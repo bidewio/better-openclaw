@@ -93,7 +93,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
       INSTANCE_SECRET: \${INSTANCE_SECRET}
       DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -326,7 +326,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       INSTANCE_SECRET: \${INSTANCE_SECRET}
       DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -753,7 +753,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       INSTANCE_SECRET: \${INSTANCE_SECRET}
       DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -1107,7 +1107,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
       INSTANCE_SECRET: \${INSTANCE_SECRET}
       DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -1307,7 +1307,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
       INSTANCE_SECRET: \${INSTANCE_SECRET}
       DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:

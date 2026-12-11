@@ -423,6 +423,10 @@ export function generateOpenClawConfig(
 	options: OpenClawConfigOptions,
 ): string {
 	const notificationProviders = options.notificationProviders ?? [];
+	// Web search: the stack's own SearXNG when it has one, Brave (BRAVE_API_KEY) otherwise.
+	// Provider plugins aren't loaded unless enabled, so the matching entry is turned on below.
+	const searxng = resolved.services.some(({ definition }) => definition.id === "searxng");
+	const searchProvider = searxng ? "searxng" : "brave";
 	const isDocker = options.deploymentType === "docker";
 	// Docker containers reach host services via host.docker.internal; bare-metal uses localhost
 	const localInferenceHost = isDocker ? "host.docker.internal" : "localhost";
@@ -670,9 +674,8 @@ export function generateOpenClawConfig(
 		tools: {
 			web: {
 				search: {
-					// Enabled when a search API key is available (BRAVE_API_KEY, etc.)
 					enabled: true,
-					provider: "brave",
+					provider: searchProvider,
 					maxResults: 5,
 					timeoutSeconds: 10,
 					cacheTtlMinutes: 60,
@@ -688,8 +691,8 @@ export function generateOpenClawConfig(
 			exec: {
 				// Docker: sandbox exec inside a nested container; bare-metal: deny by default
 				host: isDocker ? "sandbox" : "gateway",
-				security: "allowlist",
-				ask: "on-miss",
+				// Allowlisted commands run; anything else asks first.
+				mode: "ask",
 				backgroundMs: 30000,
 			},
 			// Filesystem path guards
@@ -723,6 +726,14 @@ export function generateOpenClawConfig(
 				whatsapp: { enabled: true },
 				discord: { enabled: true },
 				"memory-core": { enabled: true },
+				...(searxng
+					? {
+							searxng: {
+								enabled: true,
+								config: { webSearch: { baseUrl: "http://searxng:8080" } },
+							},
+						}
+					: { brave: { enabled: true } }),
 			},
 		},
 	};

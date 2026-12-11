@@ -568,7 +568,9 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 		Object.assign(services, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
-			services[cliKey] = cliService;
+			// A command-line tool, not a daemon: `docker compose run --rm <cli> …`
+			// starts it; `up` leaves it alone instead of seeing it exit.
+			services[cliKey] = { ...cliService, profiles: ["cli"] };
 		}
 	} else {
 		// Direct install: no gateway/CLI containers, just companion services
@@ -745,7 +747,8 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		Object.assign(baseServices, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
-			baseServices[cliKey] = cliService;
+			// Run on demand (`docker compose run --rm <cli> …`), never started by `up`.
+			baseServices[cliKey] = { ...cliService, profiles: ["cli"] };
 		}
 	} else {
 		// Direct install: no gateway/CLI containers

@@ -190,6 +190,8 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   ffmpeg-shared:
@@ -494,6 +496,8 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   grafana-data:
@@ -997,6 +1001,8 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   caddy-config:
   caddy-data:
@@ -1179,6 +1185,8 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   redis-data:
@@ -1414,6 +1422,8 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   qdrant-data:

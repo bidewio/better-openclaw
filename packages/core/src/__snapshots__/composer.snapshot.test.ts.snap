@@ -84,6 +84,31 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
         condition: service_healthy
       redis:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -91,9 +116,8 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -191,6 +215,8 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   ffmpeg-shared:
@@ -317,6 +343,31 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
         condition: service_healthy
       n8n:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -324,9 +375,8 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -496,6 +546,8 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   grafana-data:
@@ -707,6 +759,31 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
         condition: service_healthy
       n8n:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   browserless:
     image: browserless/chrome:latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f
     environment:
@@ -751,9 +828,8 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -1000,6 +1076,8 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   caddy-config:
   caddy-data:
@@ -1098,6 +1176,31 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
         condition: service_healthy
       redis:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -1105,9 +1208,8 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -1183,6 +1285,8 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   redis-data:
@@ -1280,6 +1384,31 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
         condition: service_healthy
       searxng:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   browserless:
     image: browserless/chrome:latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f
     environment:
@@ -1305,9 +1434,8 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -1419,6 +1547,8 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   qdrant-data:

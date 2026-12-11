@@ -119,7 +119,8 @@ describe("OpenClaw full stack end-to-end", () => {
 
 		it("depends on services with healthcheck condition", () => {
 			if (gw.depends_on) {
-				for (const [, condition] of Object.entries(gw.depends_on)) {
+				for (const [id, condition] of Object.entries(gw.depends_on)) {
+					if (id === "openclaw-init") continue;
 					expect((condition as { condition: string }).condition).toBe("service_healthy");
 				}
 			}

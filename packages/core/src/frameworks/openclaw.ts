@@ -178,9 +178,31 @@ export const openclawFramework: AgentFrameworkDefinition = {
 			gateway.extra_hosts = ["host.docker.internal:host-gateway"];
 		}
 
-		if (dependsOn && Object.keys(dependsOn).length > 0) {
-			gateway.depends_on = dependsOn;
-		}
+		// The image runs as `node` (uid 1000) and keeps its caches in /home/node, but the
+		// bind-mounted config belongs to whoever wrote it on the host. As in OpenClaw's
+		// own docker setup, a brief root container hands the mounts to `node` before the
+		// gateway starts. (The boc CLI takes them back through Docker when it rewrites them.)
+		const initService: Record<string, unknown> = {
+			image: `\${OPENCLAW_IMAGE:-${defaultImage}}`,
+			user: "0:0",
+			entrypoint: ["sh", "-c"],
+			command: ["chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace"],
+			volumes: [
+				"${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw",
+				"${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace",
+			],
+			cap_drop: ["ALL"],
+			cap_add: ["CHOWN", "DAC_READ_SEARCH", "FOWNER"],
+			security_opt: ["no-new-privileges:true"],
+			network_mode: "none",
+			labels: { "boc.role": "volume-ownership" },
+			restart: "no",
+		};
+
+		gateway.depends_on = {
+			...(dependsOn ?? {}),
+			"openclaw-init": { condition: "service_completed_successfully" },
+		};
 
 		// CLI companion service (matching real OpenClaw docker-compose.yml)
 		const cliEnv: Record<string, string> = {
@@ -215,7 +237,12 @@ export const openclawFramework: AgentFrameworkDefinition = {
 			depends_on: ["openclaw-gateway"],
 		};
 
-		return { gatewayService: gateway, cliService, allVolumes };
+		return {
+			gatewayService: gateway,
+			cliService,
+			initServices: { "openclaw-init": initService },
+			allVolumes,
+		};
 	},
 
 	generateConfig(resolved: ResolverOutput, options: FrameworkConfigOptions): FrameworkConfigResult {

@@ -52,6 +52,9 @@ jobs:
     env:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: preset-boot@github-actions
+      # The tools profile needs credentials (Tailscale) and source builds
+      # (Mission Control, after scripts/clone-repos.sh); leave it out here.
+      COMPOSE_PROFILES: monitoring
     steps:
       - name: Free disk space
         run: |

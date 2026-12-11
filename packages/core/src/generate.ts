@@ -13,6 +13,7 @@ import { generateClaudeMd } from "./generators/claude-md.js";
 import { generateCloneScripts } from "./generators/clone-repos.js";
 import { generateCloudInit } from "./generators/cloud-init.js";
 import { generateEnvFiles } from "./generators/env.js";
+import { applyEnvQuirksToDotenv } from "./generators/env-quirks.js";
 import { generateExternalSkillsInstaller } from "./generators/external-skills.js";
 import { generateGsdScripts } from "./generators/get-shit-done.js";
 import { generateGrafanaConfig, generateGrafanaDashboard } from "./generators/grafana.js";
@@ -34,6 +35,7 @@ import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
 import { getServiceById } from "./services/registry.js";
+import { generateKubernetesTarget } from "./targets/kubernetes/index.js";
 import { generateSandboxTarget } from "./targets/sandbox/index.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
@@ -44,6 +46,7 @@ import type {
 	ResolverInput,
 } from "./types.js";
 import { validate } from "./validator.js";
+import { CORE_VERSION } from "./version.js";
 
 /** Resolver/compose only support linux image platforms; normalize for bare-metal (windows/macos). */
 function getComposePlatform(platform: Platform): "linux/amd64" | "linux/arm64" {
@@ -226,6 +229,11 @@ export function generate(
 		deployTarget: input.deployTarget,
 		notificationProviders: input.notificationProviders,
 	});
+	// Service-specific value rules (Convex's 32-byte secrets, DISABLE_BEACON=true, ...),
+	// the same ones add-on stacks apply. Existing values (keepEnv) still win.
+	const defs = resolved.services.map((s) => s.definition);
+	envFiles.env = applyEnvQuirksToDotenv(envFiles.env, defs, input.generateSecrets !== false);
+	envFiles.envExample = applyEnvQuirksToDotenv(envFiles.envExample, defs, false);
 	if (options?.keepEnv !== undefined) envFiles.env = keepEnvValues(envFiles.env, options.keepEnv);
 	files[".env.example"] = envFiles.envExample;
 	files[".env"] = envFiles.env;
@@ -443,6 +451,17 @@ export function generate(
 		for (const [path, content] of Object.entries(targetFiles)) {
 			files[path] = content;
 		}
+	}
+
+	// Kubernetes: a Helm chart translated from the compose files and generated config
+	if (input.deployTarget === "kubernetes") {
+		const k8s = generateKubernetesTarget(files, {
+			projectName: input.projectName,
+			agentService: `${input.primaryFramework ?? "openclaw"}-gateway`,
+			domain: input.domain,
+			coreVersion: CORE_VERSION,
+		});
+		Object.assign(files, k8s.files);
 	}
 
 	// NemoClaw deploy target (NVIDIA hardened sandbox)

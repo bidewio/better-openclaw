@@ -489,6 +489,11 @@ export async function runWizard(
 					hint: "E2B, Daytona, Modal, Vercel, Koyeb, Beam, Tensorlake, Northflank, Novita, boat, Agent37",
 				},
 				{
+					value: "kubernetes" as const,
+					label: "Kubernetes",
+					hint: "Helm chart and install script for any cluster",
+				},
+				{
 					value: "nemoclaw" as const,
 					label: "NemoClaw",
 					hint: "NVIDIA hardened sandbox (Landlock + seccomp + network isolation)",

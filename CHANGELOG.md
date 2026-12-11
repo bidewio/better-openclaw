@@ -4,6 +4,14 @@ Release notes for `@better-openclaw/core` and `create-better-openclaw`, which ar
 published together with the same version. The web changelog
 (better-openclaw.dev/changelog) tells the same story for people using the site.
 
+## Unreleased
+
+- `--deploy kubernetes`: a Helm chart translated from the generated compose files, an install script that turns `.env` into a Secret, Gateway API routes, and a nightly boot on kind.
+- Fix: PostgreSQL no longer mounts `postgres/init-databases.sh` when no service needs its own database. The file wasn't generated, so Docker created a directory in its place and the postgres entrypoint failed on it.
+- Fix: generated `openclaw.json` is accepted by the current OpenClaw image (2026.12). Keys it no longer has are gone, exec policy is written as `tools.exec.mode`, the model list carries an explicit `modelPolicy`, and web search uses the stack's SearXNG when present (Brave otherwise) with its plugin enabled. Before this, the gateway refused to start in every generated stack.
+- Fix: a one-shot `openclaw-init` service hands the gateway's bind mounts to its user before it starts, so stacks boot when the host user isn't uid 1000 (root on a VPS, CI runners). The CLI takes `openclaw/` back through Docker when it needs to rewrite it; `.env` gets the host's PUID/PGID.
+- Fix: hardened PostgreSQL (and TimescaleDB) keeps the capabilities its entrypoint needs; `capDropCompatible: false` is honoured; Convex gets `DISABLE_BEACON=true`, a 64-hex `INSTANCE_SECRET` in `.env`, and no bogus `DATABASE_URL`; `openclaw-cli` moved to the `cli` profile so `up --wait` doesn't fail on it.
+
 ## 1.1.0 (2026-12-10)
 
 ### Verifiable, governed stacks

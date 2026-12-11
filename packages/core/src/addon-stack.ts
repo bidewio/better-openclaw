@@ -3,6 +3,7 @@ import { parse as parseYaml, stringify } from "yaml";
 import { buildCompanionService, quotedStr, YAML_OPTIONS } from "./composer.js";
 import { getFrameworkById } from "./frameworks/index.js";
 import type { AgentFrameworkDefinition } from "./frameworks/types.js";
+import { applyEnvQuirks } from "./generators/env-quirks.js";
 import { generateOmnaraGateway } from "./generators/omnara-gateway.js";
 import { getDbRequirements } from "./generators/postgres-init.js";
 import { dotenvValue, generateSecretValue } from "./generators/secret-format.js";
@@ -91,11 +92,6 @@ function generateHexSecret(bytes: number): string {
 	return randomBytes(bytes).toString("hex");
 }
 
-/** Generate a cryptographically secure base64url secret of the given byte length. */
-function generateBase64UrlSecret(bytes: number): string {
-	return randomBytes(bytes).toString("base64url");
-}
-
 /**
  * Check if a service requires user-provided credentials that are missing.
  * Returns the list of missing credential keys, or empty if all are satisfied.
@@ -126,56 +122,6 @@ function getMissingCredentials(
 		missing.push(env.key);
 	}
 	return missing;
-}
-
-/**
- * Apply env quirks (from service definition) to the generated env values.
- * Handles: empty_string_crashes → set fixed value, min_length → generate longer secret,
- * must_sync → ensure two keys have the same value.
- */
-function applyEnvQuirks(
-	def: ServiceDefinition,
-	envValues: Map<string, string>,
-	generateSecrets: boolean,
-): void {
-	if (!def.envQuirks) return;
-
-	for (const quirk of def.envQuirks) {
-		switch (quirk.issue) {
-			case "empty_string_crashes": {
-				if (quirk.fix.type === "set_value" && quirk.fix.value !== undefined) {
-					envValues.set(quirk.key, quirk.fix.value);
-				}
-				break;
-			}
-			case "min_length": {
-				if (!generateSecrets) break;
-				const current = envValues.get(quirk.key) || "";
-				const minBytes = quirk.fix.minBytes || 24;
-				// Shortest string carrying minBytes of entropy in the fix's encoding.
-				const minLen =
-					quirk.fix.type === "generate_base64url" ? Math.ceil((minBytes * 4) / 3) : minBytes * 2;
-				if (current.length < minLen) {
-					if (quirk.fix.type === "generate_hex") {
-						envValues.set(quirk.key, generateHexSecret(minBytes));
-					} else if (quirk.fix.type === "generate_base64url") {
-						envValues.set(quirk.key, generateBase64UrlSecret(minBytes));
-					}
-				}
-				break;
-			}
-			case "must_sync": {
-				if (quirk.fix.type === "sync_with" && quirk.fix.syncKey) {
-					const sourceValue = envValues.get(quirk.key) || envValues.get(quirk.fix.syncKey);
-					if (sourceValue) {
-						envValues.set(quirk.key, sourceValue);
-						envValues.set(quirk.fix.syncKey, sourceValue);
-					}
-				}
-				break;
-			}
-		}
-	}
 }
 
 /**

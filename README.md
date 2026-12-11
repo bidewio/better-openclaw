@@ -148,6 +148,7 @@ Only services with a native recipe run on the host; others remain in Docker. Cur
 | `cloud-init` | `cloud-init.yml` for any provider that accepts user data |
 | `vps` | `cloud-init.yml` plus `scripts/deploy/{hetzner,digitalocean,linode,ssh}.sh`, sized from the stack's memory estimate. `ssh.sh user@host` deploys to any existing machine. Narrow with `--vps-provider`. |
 | `sandbox` | Launchers for 11 sandbox platforms. **Agent image**: E2B, Novita, Daytona, Modal, Vercel Sandbox, Koyeb, Beam, Tensorlake, Northflank (companion services run elsewhere). **Whole stack in a VM**: boat. **Managed harness**: Agent37 (native OpenClaw, Hermes, Claude Code and Codex templates). Narrow with `--sandbox-provider`. |
+| `kubernetes` | A Helm chart in `kubernetes/<project>/` translated from the compose files, plus `kubernetes/install.sh`, which turns `.env` into a Secret and runs `helm upgrade --install`. Gateway API routes when the stack has a domain. Reverse proxies, services built from source and services that need the Docker socket are left out and listed in `kubernetes/README.md`. |
 | `nemoclaw` | NVIDIA hardened sandbox setup |
 
 `vps` and `sandbox` also write `stack.ir.json`, the target-neutral description of the stack (agent, services, ports, env, health checks) that these targets are built from.
@@ -156,7 +157,7 @@ Only services with a native recipe run on the host; others remain in Docker. Cur
 
 The same command and options produce the same `docker-compose.yml` on any machine, with two exceptions to know about:
 
-- **Host ports.** For a local stack, ports already in use on the generating machine are moved to free ones by default, so the stack starts here. Pass `--reproducible` to keep every defined port; busy ones are reported instead. Stacks for `--deploy vps` or `sandbox` never look at local ports.
+- **Host ports.** For a local stack, ports already in use on the generating machine are moved to free ones by default, so the stack starts here. Pass `--reproducible` to keep every defined port; busy ones are reported instead. Stacks for `--deploy vps`, `sandbox` or `kubernetes` never look at local ports.
 - **Secrets.** `.env` gets fresh secrets for every stack, so no two deployments share credentials.
 
 ### Network exposure

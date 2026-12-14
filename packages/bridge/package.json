@@ -34,7 +34,7 @@
   "devDependencies": {
     "@types/dockerode": "^4.0.1",
     "@types/node": "^25.8.0",
-    "tsdown": "^0.22.0",
+    "tsdown": "^0.23.10",
     "tsx": "^4.22.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.6"

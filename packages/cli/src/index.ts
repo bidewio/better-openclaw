@@ -45,7 +45,7 @@ const generateCmd = new Command("generate")
 	.option("--output-format <fmt>", "Output format: directory, tar, zip", "directory")
 	.option(
 		"--deploy <target>",
-		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (launchers for 11 sandbox platforms), nemoclaw",
+		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (launchers for 11 sandbox platforms), kubernetes (Helm chart), nemoclaw",
 		"local",
 	)
 	.option(

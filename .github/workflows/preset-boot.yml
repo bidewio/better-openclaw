@@ -52,6 +52,9 @@ jobs:
     env:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: preset-boot@github-actions
+      # The tools profile needs credentials (Tailscale) and source builds
+      # (Mission Control, after scripts/clone-repos.sh); leave it out here.
+      COMPOSE_PROFILES: monitoring
     steps:
       - name: Free disk space
         run: |
@@ -71,6 +74,9 @@ jobs:
 
       - name: Verify before boot
         run: node packages/cli/dist/index.mjs verify --dir stack
+
+      - name: Keep the generated OpenClaw config
+        run: cp stack/openclaw/config/openclaw.json /tmp/openclaw.generated.json
 
       - name: Boot
         working-directory: stack
@@ -103,6 +109,10 @@ jobs:
         run: |
           docker compose ps -a
           docker compose logs --no-color --tail 80
+          echo "::group::openclaw.json: generated vs on disk"
+          sudo cat openclaw/config/openclaw.json | jq -S . > /tmp/openclaw.disk.json || true
+          diff <(jq -S . /tmp/openclaw.generated.json) /tmp/openclaw.disk.json || true
+          echo "::endgroup::"
 
       - name: Tear down
         if: always()

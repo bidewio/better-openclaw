@@ -145,6 +145,7 @@ export { openpanelDefinition } from "./openpanel.js";
 export { opensandboxDefinition } from "./opensandbox.js";
 export { opensearchDefinition } from "./opensearch.js";
 export { openuseDefinition } from "./openuse.js";
+export { otsCalendarDefinition } from "./ots-calendar.js";
 export { outlineDefinition } from "./outline.js";
 export { paperlessNgxDefinition } from "./paperless-ngx.js";
 export { pentagiDefinition } from "./pentagi.js";
@@ -365,6 +366,7 @@ import { openpanelDefinition } from "./openpanel.js";
 import { opensandboxDefinition } from "./opensandbox.js";
 import { opensearchDefinition } from "./opensearch.js";
 import { openuseDefinition } from "./openuse.js";
+import { otsCalendarDefinition } from "./ots-calendar.js";
 import { outlineDefinition } from "./outline.js";
 import { paperlessNgxDefinition } from "./paperless-ngx.js";
 import { pentagiDefinition } from "./pentagi.js";
@@ -463,6 +465,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	valkeyDefinition,
 	gotifyDefinition,
 	ntfyDefinition,
+	otsCalendarDefinition,
 	rabbitmqDefinition,
 	remotionDefinition,
 	motionCanvasDefinition,

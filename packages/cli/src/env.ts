@@ -66,7 +66,10 @@ function runStep(dir: string, step: EnvStep, run: EnvRunner): void {
 		);
 		return;
 	}
-	run("docker", ["compose", "exec", "-T", step.service, ...step.command], { cwd: dir });
+	run("docker", ["compose", "exec", "-T", step.service, ...step.command], {
+		cwd: dir,
+		...(step.stdin ? { input: readFileSync(join(resolve(dir), "env", step.stdin), "utf8") } : {}),
+	});
 }
 
 export function seedEnvironment(dir: string, run: EnvRunner = defaultEnvRunner): number {

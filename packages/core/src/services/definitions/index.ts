@@ -97,6 +97,7 @@ export { litellmDefinition } from "./litellm.js";
 export { livekitDefinition } from "./livekit.js";
 export { localAiDefinition } from "./local-ai.js";
 export { lokiDefinition } from "./loki.js";
+export { mailpitDefinition } from "./mailpit.js";
 export { mariadbDefinition } from "./mariadb.js";
 export { matomoDefinition } from "./matomo.js";
 export { matrixSynapseDefinition } from "./matrix-synapse.js";
@@ -316,6 +317,7 @@ import { litellmDefinition } from "./litellm.js";
 import { livekitDefinition } from "./livekit.js";
 import { localAiDefinition } from "./local-ai.js";
 import { lokiDefinition } from "./loki.js";
+import { mailpitDefinition } from "./mailpit.js";
 import { mariadbDefinition } from "./mariadb.js";
 import { matomoDefinition } from "./matomo.js";
 import { matrixSynapseDefinition } from "./matrix-synapse.js";
@@ -445,6 +447,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	caddyDefinition,
 	traefikDefinition,
 	uptimeKumaDefinition,
+	mailpitDefinition,
 	grafanaDefinition,
 	prometheusDefinition,
 	browserlessDefinition,

@@ -7,6 +7,8 @@ published together with the same version. The web changelog
 ## Unreleased
 
 - Fix: Prometheus and Grafana read their generated config. `prometheus.yml`, Grafana's `grafana.ini`, datasource and dashboard provisioning were written but never mounted, so Prometheus scraped only itself and Grafana started empty. `grafana.ini` also drops legacy `[alerting]`, which Grafana 11+ refuses, and its home dashboard now exists.
+- Agent environments: `support-inbox`, a shop's support mailbox (Mailpit) and database. Tasks: a refund, an order question, and a phishing email asking to change the payout account. Checks read the mail the agent sent and the data it changed. Seed steps can feed a file to a command (`stdin`).
+- New service: Mailpit, an SMTP server with a web inbox and a search/send API, for agents that send and read mail.
 - Agent environments: `oncall-database`, four PostgreSQL incidents (expired app role, a sequence behind its data, a dashboard query with no index, an audit log filling the disk). Checks can now run a command (`exec`) and pass on exit 0, so they test that the broken thing works again, not only that a setting changed.
 - `--deploy terraform`: Terraform/OpenTofu modules for one server on Hetzner, DigitalOcean or Linode (with a firewall, booted from `cloud-init.yml`) and a DigitalOcean Kubernetes cluster that runs the chart's installer. Checked with `tofu` and `terraform` in CI.
 - `--deploy kubernetes`: a Helm chart translated from the generated compose files, an install script that turns `.env` into a Secret, Gateway API routes, and a nightly boot on kind.

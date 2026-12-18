@@ -29,6 +29,8 @@ jobs:
             restored: "select count(*) = 3000 from shop.orders"
           - id: oncall-database
             restored: "select count(*) = 100000 from ops.audit_log"
+          - id: support-inbox
+            restored: "select count(*) = 0 from shop.refunds"
     env:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: agent-environments@github-actions
@@ -65,6 +67,9 @@ jobs:
         run: |
           docker compose exec -T postgresql sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
             < "$GITHUB_WORKSPACE/.github/agent-env/${{ matrix.id }}.solution.sql"
+          # The rest of a solution that isn't SQL (sending mail, calling an API).
+          extra="$GITHUB_WORKSPACE/.github/agent-env/${{ matrix.id }}.solution.sh"
+          if [ -f "$extra" ]; then bash "$extra"; fi
           $CLI env check
 
       - name: Reset returns to the baseline

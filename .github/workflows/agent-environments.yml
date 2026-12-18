@@ -24,12 +24,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # services: what the environment needs running (its `services` list).
           # restored: a query whose answer shows the reset brought back the seeded state
           - id: data-analyst
+            services: postgresql
             restored: "select count(*) = 3000 from shop.orders"
           - id: oncall-database
+            services: postgresql
             restored: "select count(*) = 100000 from ops.audit_log"
           - id: support-inbox
+            services: postgresql mailpit
             restored: "select count(*) = 0 from shop.refunds"
     env:
       DISABLE_ANALYTICS: "true"
@@ -46,12 +50,12 @@ jobs:
       - run: pnpm --filter @better-openclaw/core --filter create-better-openclaw build
 
       - name: Generate
-        run: $CLI stack --services postgresql --environment ${{ matrix.id }} --no-monitoring --reproducible
+        run: $CLI stack --services "$(echo ${{ matrix.services }} | tr ' ' ,)" --environment ${{ matrix.id }} --no-monitoring --reproducible
 
       - name: Start, seed, save the baseline
         working-directory: stack
         run: |
-          docker compose up -d --wait --wait-timeout 600 postgresql
+          docker compose up -d --wait --wait-timeout 600 ${{ matrix.services }}
           $CLI env seed
           $CLI env baseline
 

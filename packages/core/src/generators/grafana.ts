@@ -75,10 +75,7 @@ root_url = %(protocol)s://%(domain)s/
 enabled = false
 
 [dashboards]
-default_home_dashboard_path = /var/lib/grafana/dashboards/home.json
-
-[alerting]
-enabled = true
+default_home_dashboard_path = /var/lib/grafana/dashboards/openclaw-stack-overview.json
 
 [unified_alerting]
 enabled = true

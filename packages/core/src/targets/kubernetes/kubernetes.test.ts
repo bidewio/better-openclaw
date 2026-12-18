@@ -39,6 +39,7 @@ function renderChart(
 	for (const [path, text] of Object.entries(files)) {
 		if (!path.startsWith(`${root}/templates/`)) continue;
 		let src = text;
+		const held: string[] = [];
 		// Conditionals: {{- if X }} … {{- end }}, innermost first.
 		const innermost = /\{\{- if (.+?) \}\}\n((?:(?!\{\{- if )[\s\S])*?)\{\{- end \}\}\n?/;
 		while (innermost.test(src)) {
@@ -98,9 +99,12 @@ function renderChart(
 			.replace(/\{\{ index \.Values\.images "([^"]+)" \| quote \}\}/g, (_m, k: string) =>
 				JSON.stringify((values.images as Record<string, string>)[k]),
 			)
-			.replace(/\{\{ \.Files\.Get "([^"]+)" \| toJson \}\}/g, (_m, p: string) =>
-				JSON.stringify(files[`${root}/${p}`] ?? ""),
-			)
+			// File contents aren't templates (a dashboard's `{{job}}` legend stays as is):
+			// held back until the leftover-action check has run.
+			.replace(/\{\{ \.Files\.Get "([^"]+)" \| toJson \}\}/g, (_m, p: string) => {
+				held.push(JSON.stringify(files[`${root}/${p}`] ?? ""));
+				return `\uE002${held.length - 1}\uE002`;
+			})
 			.replace(/\{\{ \.Values\.storage\.className \| default nil \| toJson \}\}/g, "null")
 			.replace(/\{\{ \.Values\.storage\.size \| quote \}\}/g, '"10Gi"')
 			.replace(
@@ -108,7 +112,9 @@ function renderChart(
 				"\n    - name: gateway",
 			);
 		expect(src, `${path} has an action the stand-in doesn't know`).not.toMatch(/\{\{/);
-		src = src.replace(/\uE001/g, "{{");
+		src = src
+			.replace(/\uE001/g, "{{")
+			.replace(/\uE002(\d+)\uE002/g, (_m, i: string) => held[Number(i)] ?? "");
 		for (const doc of parseAllDocuments(src)) {
 			expect(doc.errors, path).toEqual([]);
 			const value = doc.toJS() as Record<string, unknown> | null;

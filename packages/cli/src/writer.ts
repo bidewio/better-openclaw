@@ -14,6 +14,8 @@ export function withHostOwner(env: string): string {
 	const uid = process.getuid?.();
 	const gid = process.getgid?.();
 	if (uid === undefined || gid === undefined || uid === 0) return env;
+	// Only the untouched 1000:1000 default; a pair someone set (even half of it) stays.
+	if (!/^PUID=1000$/m.test(env) || !/^PGID=1000$/m.test(env)) return env;
 	return env.replace(/^PUID=1000$/m, `PUID=${uid}`).replace(/^PGID=1000$/m, `PGID=${gid}`);
 }
 

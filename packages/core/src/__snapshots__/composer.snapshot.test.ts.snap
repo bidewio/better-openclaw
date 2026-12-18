@@ -4,6 +4,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -179,6 +180,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -262,6 +264,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -510,6 +513,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -640,6 +644,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -1040,6 +1045,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -1106,6 +1112,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -1249,6 +1256,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -1301,6 +1309,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -1511,6 +1520,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN

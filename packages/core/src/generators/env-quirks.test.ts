@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generate } from "../generate.js";
+import { getServiceById } from "../services/registry.js";
 import type { GenerationInput } from "../types.js";
 import { applyEnvQuirksToDotenv } from "./env-quirks.js";
 
@@ -55,5 +56,16 @@ describe("env quirks in compose stacks", () => {
 		expect(lines[0]).toBe("# c");
 		expect(lines[1]).toMatch(/^INSTANCE_SECRET=[0-9a-f]{64}$/);
 		expect(lines[2]).toBe("OTHER=1");
+	});
+});
+
+describe("hindsight", () => {
+	it("keeps a generated password; the database URL interpolates it", () => {
+		const out = applyEnvQuirksToDotenv(
+			"HINDSIGHT_DB_PASSWORD=s3cr3t\nHINDSIGHT_API_DATABASE_URL=postgresql://hindsight:${HINDSIGHT_DB_PASSWORD}@postgresql:5432/hindsight\n",
+			[getServiceById("hindsight") as NonNullable<ReturnType<typeof getServiceById>>],
+			true,
+		);
+		expect(out).toContain("HINDSIGHT_DB_PASSWORD=s3cr3t\n");
 	});
 });

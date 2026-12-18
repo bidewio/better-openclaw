@@ -27,6 +27,12 @@ import { generatePostgresInit } from "./generators/postgres-init.js";
 import { generatePrometheusConfig } from "./generators/prometheus.js";
 import { generateReadme } from "./generators/readme.js";
 import { generateScripts } from "./generators/scripts.js";
+import {
+	generateSearxngSettings,
+	SEARXNG_SETTINGS_PATH,
+	withSearxngSecret,
+	withSearxngSettings,
+} from "./generators/searxng.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { generateStackManifest } from "./generators/stack-manifest.js";
 import { generateTraefikConfig } from "./generators/traefik.js";
@@ -200,19 +206,31 @@ export function generate(
 		);
 	}
 
+	if (input.deployTarget === "kubernetes" && input.openclawInstallMethod === "direct") {
+		// A direct install runs OpenClaw on the host, so the chart would have no gateway to deploy.
+		throw new StackConfigError(
+			"The Kubernetes target needs OpenClaw in a container: use the docker install method, not direct.",
+		);
+	}
+
 	// Docker Compose (multi-file output)
 	const proxyOnly = input.proxyOnlyPorts === true && input.proxy !== "none";
+	const composeForKubernetes: Record<string, string> = {};
 	const agents = agentWebRoutes(
 		composeResult.files["docker-compose.yml"] ?? "",
 		input.primaryFramework,
 	);
+	const hasSearxng = resolved.services.some((s) => s.definition.id === "searxng");
 	for (const [filename, content] of Object.entries(composeResult.files)) {
-		let out = content;
+		let out = hasSearxng ? withSearxngSettings(content) : content;
 		// Traefik labels for agent containers outside the registry (non-OpenClaw gateways, companions).
 		if (filename === "docker-compose.yml" && input.proxy === "traefik" && input.domain) {
 			out = withAgentTraefikLabels(out, agents, input.domain);
 		}
 		files[filename] = proxyOnly ? keepOnlyProxyPorts(out) : out;
+		// The Kubernetes translator drops the proxy and finds services by their ports,
+		// so it reads the compose files before their host ports are stripped.
+		composeForKubernetes[filename] = out;
 	}
 
 	// Environment files (when bare-metal with native services, host vars use host.docker.internal)
@@ -234,6 +252,11 @@ export function generate(
 	const defs = resolved.services.map((s) => s.definition);
 	envFiles.env = applyEnvQuirksToDotenv(envFiles.env, defs, input.generateSecrets !== false);
 	envFiles.envExample = applyEnvQuirksToDotenv(envFiles.envExample, defs, false);
+	if (hasSearxng) {
+		envFiles.env = withSearxngSecret(envFiles.env, input.generateSecrets !== false);
+		envFiles.envExample = withSearxngSecret(envFiles.envExample, false);
+		files[SEARXNG_SETTINGS_PATH] = generateSearxngSettings();
+	}
 	if (options?.keepEnv !== undefined) envFiles.env = keepEnvValues(envFiles.env, options.keepEnv);
 	files[".env.example"] = envFiles.envExample;
 	files[".env"] = envFiles.env;
@@ -455,12 +478,15 @@ export function generate(
 
 	// Kubernetes: a Helm chart translated from the compose files and generated config
 	if (input.deployTarget === "kubernetes") {
-		const k8s = generateKubernetesTarget(files, {
-			projectName: input.projectName,
-			agentService: `${input.primaryFramework ?? "openclaw"}-gateway`,
-			domain: input.domain,
-			coreVersion: CORE_VERSION,
-		});
+		const k8s = generateKubernetesTarget(
+			{ ...files, ...composeForKubernetes },
+			{
+				projectName: input.projectName,
+				agentService: `${input.primaryFramework ?? "openclaw"}-gateway`,
+				domain: input.domain,
+				coreVersion: CORE_VERSION,
+			},
+		);
 		Object.assign(files, k8s.files);
 	}
 

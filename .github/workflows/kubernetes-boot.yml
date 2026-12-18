@@ -83,12 +83,16 @@ jobs:
 
       - name: Wait for every workload
         run: |
-          for r in $(kubectl -n "$NAMESPACE" get deploy,statefulset -o name); do
+          # Listed first, so a failed listing fails the step instead of skipping the checks.
+          workloads="$(kubectl -n "$NAMESPACE" get deploy,statefulset -o name)"
+          [ -n "$workloads" ] || { echo "no workloads were created"; exit 1; }
+          for r in $workloads; do
             echo "::group::$r"
             kubectl -n "$NAMESPACE" rollout status "$r" --timeout=900s
             echo "::endgroup::"
           done
-          for j in $(kubectl -n "$NAMESPACE" get job -o name); do
+          jobs="$(kubectl -n "$NAMESPACE" get job -o name)"
+          for j in $jobs; do
             kubectl -n "$NAMESPACE" wait "$j" --for=condition=complete --timeout=600s
           done
 

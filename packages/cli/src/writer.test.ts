@@ -86,6 +86,8 @@ describe("withHostOwner", () => {
 		expect(withHostOwner(env)).toBe(env);
 		uid.mockReturnValue(1001);
 		expect(withHostOwner("PUID=2000\nPGID=2000\n")).toBe("PUID=2000\nPGID=2000\n");
+		expect(withHostOwner("PUID=2000\nPGID=1000\n")).toBe("PUID=2000\nPGID=1000\n");
+		expect(withHostOwner("PUID=1000\nPGID=2000\n")).toBe("PUID=1000\nPGID=2000\n");
 		uid.mockRestore();
 	});
 });

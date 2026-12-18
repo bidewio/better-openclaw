@@ -138,6 +138,8 @@ export const openclawFramework: AgentFrameworkDefinition = {
 		);
 		const gateway: Record<string, unknown> = {
 			image: `\${OPENCLAW_IMAGE:-${defaultImage}}`,
+			// The image's own `node` user, stated so other targets know who owns its files.
+			user: "1000:1000",
 			environment: gatewayEnv,
 			volumes: gatewayVolumes,
 			ports: ["${OPENCLAW_GATEWAY_PORT:-18789}:18789", "${OPENCLAW_BRIDGE_PORT:-18790}:18790"],
@@ -223,6 +225,7 @@ export const openclawFramework: AgentFrameworkDefinition = {
 		const cliService: Record<string, unknown> = {
 			image: `\${OPENCLAW_IMAGE:-${defaultImage}}`,
 			network_mode: "service:openclaw-gateway",
+			user: "1000:1000",
 			cap_drop: ["NET_RAW", "NET_ADMIN"],
 			security_opt: ["no-new-privileges:true"],
 			environment: cliEnv,

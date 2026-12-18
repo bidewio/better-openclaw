@@ -1,10 +1,15 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { generate } from "../../generate.js";
 import { normalizeForHash } from "../../integrity/lockfile.js";
 import { getAllPresets } from "../../presets/registry.js";
 import type { GenerationInput } from "../../types.js";
-import { generateKubernetesTarget, k8sName } from "./index.js";
+import { DECODE_ENV, generateKubernetesTarget, k8sName, releaseName, SEED_FN } from "./index.js";
 import { expandStatic, parseDotenv, shellSplit, toQuantity, toRuntime } from "./interpolate.js";
 
 /**
@@ -32,14 +37,43 @@ function renderChart(
 		while (innermost.test(src)) {
 			src = src.replace(innermost, (_m, cond: string, body: string) => {
 				const prof = cond.match(/^\(index \.Values\.profiles "([^"]+)"\)$/);
+				const route = cond.match(
+					/^and \.Values\.gateway\.enabled \(index \.Values\.routes "([^"]+)"\)$/,
+				);
 				const on = prof
 					? (values.profiles as Record<string, boolean>)[prof[1] ?? ""]
-					: lookup(cond);
+					: route
+						? lookup(".Values.gateway.enabled") &&
+							(values.routes as Record<string, boolean>)[route[1] ?? ""]
+						: lookup(cond);
 				return on ? body : "";
 			});
 		}
 		src = src
 			.replace(/\{\{ "\{\{" \}\}/g, "\uE001")
+			.replace(
+				/\{\{ printf "%s-%s" "([^"]+)" \(print "([^"]+)" \(index \.Values\.images "([^"]+)"\) \.Values\.envSecret \.Values\.envChecksum \| sha256sum \| trunc 8\) \}\}/g,
+				(_m, base: string, spec: string, svc: string) =>
+					`${base}-${createHash("sha256")
+						.update(
+							spec +
+								(values.images as Record<string, string>)[svc] +
+								String(values.envSecret) +
+								String(values.envChecksum),
+						)
+						.digest("hex")
+						.slice(0, 8)}`,
+			)
+			.replace(/\{\{ printf "%s-jobs" \.Release\.Name \}\}/g, "demo-jobs")
+			.replace(/\{\{ \.Values\.envChecksum \| quote \}\}/g, JSON.stringify(values.envChecksum))
+			.replace(
+				/\{\{ print (\(\.Files\.Get "[^"]+"\) ?)+ \| sha256sum \| trunc 16 \| quote \}\}/g,
+				'"files-checksum"',
+			)
+			.replace(
+				/\{\{ \.Values\.storage\.sharedAccessMode \| default "ReadWriteOnce" \}\}/g,
+				String((values.storage as { sharedAccessMode: string }).sharedAccessMode),
+			)
 			.replace(/\{\{ \.Release\.Name \}\}/g, "demo")
 			.replace(/\{\{ \.Release\.Service \}\}/g, "Helm")
 			.replace(/\{\{ \.Values\.envSecret \}\}/g, String(values.envSecret))
@@ -172,10 +206,8 @@ describe("Kubernetes target", () => {
 		};
 		const seeds = gw.spec.template.spec.initContainers.filter((c) => c.name.startsWith("seed-"));
 		expect(seeds.length).toBe(2);
-		expect(seeds.map((s) => s.command[2]).join("\n")).toContain(
-			"/target/skills/deep-research/SKILL.md",
-		);
-		// Handed to the gateway's own user (PUID/PGID), not opened to everyone:
+		expect(seeds.map((s) => s.command[2]).join("\n")).toContain('"skills/deep-research/SKILL.md"');
+		// Handed to the gateway's own user (`user: 1000:1000`), not opened to everyone:
 		// OpenClaw refuses a config directory others can write.
 		for (const s of seeds) {
 			expect(s.command[2]).toContain("chown -R 1000:1000 /target");
@@ -240,14 +272,13 @@ describe("Kubernetes target", () => {
 		expect(docs.some((d) => d.kind === "HTTPRoute")).toBe(false);
 	});
 
-	it("renders every preset", () => {
-		for (const p of getAllPresets()) {
-			const { docs } = chartFor(p.id);
-			expect(docs.length, p.id).toBeGreaterThan(0);
-			for (const d of docs) {
-				const name = (d.metadata as { name: string }).name;
-				expect(name, `${p.id}: ${name}`).toMatch(/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/);
-			}
+	// One test per preset, each with its own time budget.
+	it.each(getAllPresets().map((p) => p.id))("renders the %s preset", (id) => {
+		const { docs } = chartFor(id);
+		expect(docs.length, id).toBeGreaterThan(0);
+		for (const d of docs) {
+			const name = (d.metadata as { name: string }).name;
+			expect(name, `${id}: ${name}`).toMatch(/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/);
 		}
 	});
 
@@ -278,5 +309,176 @@ describe("Kubernetes target", () => {
 		expect(r.skipped).toEqual([
 			{ service: "portainer", reason: expect.stringContaining("Docker socket") },
 		]);
+	});
+});
+
+describe("Kubernetes target after review", () => {
+	it("decodes .env in install.sh exactly as the generator does", () => {
+		const dotenv = [
+			"PLAIN=abc",
+			"EMPTY=",
+			`QUOTED_JSON="{\\"k\\":\\"v\\"}"`,
+			"SINGLE='a ${PLAIN} b'",
+			"SELF=${SELF:-http://localhost:8000}",
+			"REF=x-${PLAIN}-${EMPTY:-dflt}-${UNSET-unset}",
+			"",
+		].join("\n");
+		const dir = mkdtempSync(join(tmpdir(), "boc-env-"));
+		writeFileSync(join(dir, ".env"), dotenv);
+		writeFileSync(
+			join(dir, "env-defaults"),
+			"EMPTY\t:-\tfilled\nNEW\t:-\tfrom-default\nPLAIN\t:-\tnot-used\n",
+		);
+		const out = execFileSync("awk", [DECODE_ENV, join(dir, ".env"), join(dir, "env-defaults")], {
+			encoding: "utf-8",
+		});
+		const fromAwk = new Map(
+			out
+				.trim()
+				.split("\n")
+				.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)] as [string, string]),
+		);
+		const fromTs = parseDotenv(dotenv);
+		for (const k of ["PLAIN", "QUOTED_JSON", "SINGLE", "SELF", "REF"]) {
+			expect(fromAwk.get(k), k).toBe(fromTs.get(k));
+		}
+		expect(fromTs.get("QUOTED_JSON")).toBe('{"k":"v"}');
+		expect(fromTs.get("SELF")).toBe("http://localhost:8000");
+		expect(fromTs.get("REF")).toBe("x-abc-dflt-unset");
+		// Defaults fill only what .env leaves empty or unset.
+		expect(fromAwk.get("EMPTY")).toBe("filled");
+		expect(fromAwk.get("NEW")).toBe("from-default");
+		expect(fromAwk.get("PLAIN")).toBe("abc");
+	});
+
+	it("reads a defaulted variable from the Secret, so a later .env change still gets the default", () => {
+		const env = parseDotenv("BIND=lan\n");
+		const defaults = new Map([["BIND", { op: ":-" as const, value: "lan" }]]);
+		expect(toRuntime("${BIND:-lan}", env, "R_", defaults)).toEqual({ kind: "secret", key: "BIND" });
+		const { files } = chartFor("minimal");
+		expect(files["kubernetes/env-defaults"]).toMatch(/^OPENCLAW_GATEWAY_BIND\t:-\tlan$/m);
+	});
+
+	it("seeds once, takes chart updates the app hasn't touched, and keeps local edits", () => {
+		const dir = mkdtempSync(join(tmpdir(), "boc-seed-"));
+		// The function writes under /target; point it at the temp dir instead.
+		const fn = SEED_FN.replaceAll("/target/", `${dir}/t/`);
+		const seed = (chartText: string) => {
+			writeFileSync(join(dir, "src"), chartText);
+			return execFileSync(
+				"sh",
+				["-c", `set -e\nseeded=0\n${fn}\nseed "${dir}/src" "conf/app.json"`],
+				{
+					encoding: "utf-8",
+				},
+			);
+		};
+		const read = (p: string) => execFileSync("cat", [join(dir, "t", p)], { encoding: "utf-8" });
+		seed("v1");
+		expect(read("conf/app.json")).toBe("v1");
+		expect(seed("v2")).toContain("updated conf/app.json");
+		expect(read("conf/app.json")).toBe("v2");
+		writeFileSync(join(dir, "t/conf/app.json"), "edited by the app");
+		expect(seed("v3")).toContain("kept local changes");
+		expect(read("conf/app.json")).toBe("edited by the app");
+		expect(read("conf/app.json.chart-new")).toBe("v3");
+		// Same chart version again: nothing to say.
+		expect(seed("v3")).toBe("");
+	});
+
+	it("names one-shot Jobs by what they run and makes dependents wait for completion", () => {
+		const result = generate({
+			...base,
+			services: ["n8n", "postgresql"],
+			skillPacks: [],
+		} as GenerationInput);
+		const values = parseAllDocuments(
+			result.files["kubernetes/demo/values.yaml"] ?? "",
+		)[0]?.toJS() as Record<string, unknown>;
+		const docs = renderChart(result.files, "demo", values);
+		const job = docs.find((d) => d.kind === "Job") as { metadata: { name: string } } | undefined;
+		expect(job?.metadata.name).toMatch(/^postgres-setup-[0-9a-f]{8}$/);
+		const n8n = docs.find(
+			(d) => d.kind !== "Service" && (d.metadata as { name: string }).name === "n8n",
+		) as {
+			spec: {
+				template: {
+					spec: {
+						serviceAccountName?: string;
+						initContainers: { name: string; image: string; args?: string[] }[];
+					};
+				};
+			};
+		};
+		const wait = n8n.spec.template.spec.initContainers.find((c) => c.image.includes("kubectl"));
+		expect(wait?.args).toContain(`job/${job?.metadata.name}`);
+		expect(n8n.spec.template.spec.serviceAccountName).toBe("demo-jobs");
+		expect(Object.keys(result.files)).toContain("kubernetes/demo/templates/job-waiter-rbac.yaml");
+		// A new .env checksum gives the Job a new name, so it runs again.
+		const again = renderChart(result.files, "demo", { ...values, envChecksum: "changed" });
+		const job2 = again.find((d) => d.kind === "Job") as { metadata: { name: string } };
+		expect(job2.metadata.name).not.toBe(job?.metadata.name);
+	});
+
+	it("keeps loopback-only APIs off public routes unless asked", () => {
+		const { values, docs } = chartFor("minimal", {
+			services: ["ollama"],
+			proxy: "none",
+		} as Partial<GenerationInput>);
+		expect((values.routes as Record<string, boolean>).ollama).toBe(false);
+		expect((values.routes as Record<string, boolean>)["openclaw-gateway"]).toBe(true);
+		expect(
+			docs.some(
+				(d) => d.kind === "HTTPRoute" && (d.metadata as { name: string }).name === "ollama",
+			),
+		).toBe(false);
+	});
+
+	it("keeps pods that share a volume on one node", () => {
+		const { docs } = chartFor("minimal", { services: ["ffmpeg"] } as Partial<GenerationInput>);
+		const sharing = docs.filter(
+			(d) =>
+				(d.spec as { template?: { metadata?: { labels?: Record<string, string> } } })?.template
+					?.metadata?.labels?.["shares.boc.sh/ffmpeg-shared"] === "true",
+		);
+		expect(sharing.length).toBe(2);
+		for (const d of sharing) {
+			expect(JSON.stringify(d)).toContain('"topologyKey":"kubernetes.io/hostname"');
+		}
+	});
+
+	it("routes the gateway even when Compose keeps only the proxy's ports", () => {
+		const { docs } = chartFor("minimal", { proxyOnlyPorts: true } as Partial<GenerationInput>);
+		expect(
+			docs.some(
+				(d) =>
+					d.kind === "HTTPRoute" && (d.metadata as { name: string }).name === "openclaw-gateway",
+			),
+		).toBe(true);
+	});
+
+	it("refuses a direct OpenClaw install and a COMPOSE_FILE it can't load", () => {
+		expect(() =>
+			chartFor("minimal", { openclawInstallMethod: "direct" } as Partial<GenerationInput>),
+		).toThrow(/docker install method/);
+		const files = {
+			".env": "COMPOSE_FILE=docker-compose.yml;docker-compose.ai.yml\n",
+			"docker-compose.yml": "services:\n  a:\n    image: busybox:1.37.0\n",
+		};
+		expect(() =>
+			generateKubernetesTarget(files, { projectName: "x", agentService: "a", coreVersion: "0" }),
+		).toThrow(/docker-compose\.ai\.yml/);
+		const ok = generateKubernetesTarget(
+			{ ...files, "docker-compose.ai.yml": "services:\n  b:\n    image: busybox:1.37.0\n" },
+			{ projectName: "x", agentService: "a", coreVersion: "0" },
+		);
+		expect(Object.keys(ok.files)).toContain("kubernetes/x/templates/b.yaml");
+	});
+
+	it("keeps release names within Helm's limit", () => {
+		expect(releaseName("short")).toBe("short");
+		const long = "a".repeat(60);
+		expect(releaseName(long).length).toBeLessThanOrEqual(53);
+		expect(releaseName(long)).toBe(releaseName(long));
 	});
 });

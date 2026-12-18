@@ -28,7 +28,7 @@ if [ -f .env ] && [ "$(id -u)" != 0 ]; then
   if ! grep -q "^PUID=" .env 2>/dev/null; then
     echo "PUID=$(id -u)" >> .env
     echo "PGID=$(id -g)" >> .env
-  elif grep -q "^PUID=1000$" .env && [ "$(id -u)" != 1000 ]; then
+  elif grep -q "^PUID=1000$" .env && grep -q "^PGID=1000$" .env && [ "$(id -u)" != 1000 ]; then
     sed -i.bak -e "s/^PUID=1000$/PUID=$(id -u)/" -e "s/^PGID=1000$/PGID=$(id -g)/" .env && rm -f .env.bak
   fi
 fi

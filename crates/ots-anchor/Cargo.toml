@@ -1,0 +1,34 @@
+[package]
+name = "ots-anchor"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "OpenTimestamps proofs in Rust: parse, verify and create .ots files, anchored to Bitcoin and Solana"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/bidewio/better-openclaw/tree/main/crates/ots-anchor"
+keywords = ["opentimestamps", "timestamping", "bitcoin", "solana", "provenance"]
+categories = ["cryptography", "command-line-utilities"]
+readme = "README.md"
+exclude = ["tests/vectors/*"]
+
+[features]
+default = ["client", "cli"]
+# Calendar client, Bitcoin header lookups (Esplora) and Solana RPC: needs the network.
+client = ["dep:ureq", "dep:serde_json", "dep:rand"]
+cli = ["client"]
+
+[dependencies]
+sha2 = "0.10"
+sha1 = "0.10"
+ripemd = "0.1"
+sha3 = "0.10"
+hex = "0.4"
+thiserror = "2"
+ureq = { version = "2", optional = true, default-features = false, features = ["tls", "json"] }
+serde_json = { version = "1", optional = true }
+rand = { version = "0.8", optional = true }
+
+[[bin]]
+name = "ots-anchor"
+path = "src/bin/ots-anchor.rs"
+required-features = ["cli"]

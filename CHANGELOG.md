@@ -16,6 +16,7 @@ published together with the same version. The web changelog
 - Fix: the PostgreSQL setup job passes passwords as psql variables instead of splicing them into SQL, so any character works, and it fails when creating a role or database or setting a password fails. Before, a failed `ALTER ROLE` still reported success.
 - Fix: n8n's `DB_POSTGRESDB_PASSWORD` is written in `.env` as `${N8N_DB_PASSWORD}`, so rotating the password is one change. The same applies to every key that must equal another key defined above it.
 - Fix: hardened PostgreSQL (and TimescaleDB) keeps the capabilities its entrypoint needs; `capDropCompatible: false` is honoured; Convex gets `DISABLE_BEACON=true`, a 64-hex `INSTANCE_SECRET` in `.env`, and no bogus `DATABASE_URL`; `openclaw-cli` moved to the `cli` profile so `up --wait` doesn't fail on it.
+- Agent test environments: `--environment <id>` adds seed data, tasks and checks; `env seed`, `env baseline`, `env reset`, `env tasks`, `env check`. First environment: `data-analyst`.
 
 ## 1.1.0 (2026-12-10)
 

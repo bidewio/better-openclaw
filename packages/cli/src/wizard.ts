@@ -488,8 +488,8 @@ export async function runWizard(
 					label: "Sandbox",
 					hint: "E2B, Daytona, Modal, Vercel, Koyeb, Beam, Tensorlake, Northflank, Novita, boat, Agent37",
 				},
-				// The chart deploys OpenClaw as a container, so it's not offered with a host install.
-				...(openclawInstallMethod === "direct"
+				// The chart runs everything in the cluster: not offered with host installs.
+				...(openclawInstallMethod === "direct" || deploymentType === "bare-metal"
 					? []
 					: [
 							{

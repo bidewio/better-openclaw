@@ -493,12 +493,13 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
 
         echo "Setting up database 'n8n' with user 'n8n'..."
 
-        psql -c "SELECT 1 FROM pg_roles WHERE rolname='n8n'" | grep -q 1 || psql -c "CREATE ROLE n8n WITH LOGIN PASSWORD
-        '$$N8N_DB_PASSWORD'"
+        psql -tc "SELECT 1 FROM pg_roles WHERE rolname='n8n'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE ROLE n8n
+        WITH LOGIN" || FAILED=1
 
-        psql -c "ALTER ROLE n8n WITH LOGIN PASSWORD '$$N8N_DB_PASSWORD'"
+        echo "ALTER ROLE n8n WITH LOGIN PASSWORD :'pw';" | psql -v ON_ERROR_STOP=1 -v pw="$$N8N_DB_PASSWORD" || FAILED=1
 
-        psql -tc "SELECT 1 FROM pg_database WHERE datname='n8n'" | grep -q 1 || psql -c "CREATE DATABASE n8n OWNER n8n"
+        psql -tc "SELECT 1 FROM pg_database WHERE datname='n8n'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE
+        DATABASE n8n OWNER n8n" || FAILED=1
 
         psql -c "GRANT ALL PRIVILEGES ON DATABASE n8n TO n8n" || FAILED=1
 
@@ -1025,12 +1026,13 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
 
         echo "Setting up database 'n8n' with user 'n8n'..."
 
-        psql -c "SELECT 1 FROM pg_roles WHERE rolname='n8n'" | grep -q 1 || psql -c "CREATE ROLE n8n WITH LOGIN PASSWORD
-        '$$N8N_DB_PASSWORD'"
+        psql -tc "SELECT 1 FROM pg_roles WHERE rolname='n8n'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE ROLE n8n
+        WITH LOGIN" || FAILED=1
 
-        psql -c "ALTER ROLE n8n WITH LOGIN PASSWORD '$$N8N_DB_PASSWORD'"
+        echo "ALTER ROLE n8n WITH LOGIN PASSWORD :'pw';" | psql -v ON_ERROR_STOP=1 -v pw="$$N8N_DB_PASSWORD" || FAILED=1
 
-        psql -tc "SELECT 1 FROM pg_database WHERE datname='n8n'" | grep -q 1 || psql -c "CREATE DATABASE n8n OWNER n8n"
+        psql -tc "SELECT 1 FROM pg_database WHERE datname='n8n'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE
+        DATABASE n8n OWNER n8n" || FAILED=1
 
         psql -c "GRANT ALL PRIVILEGES ON DATABASE n8n TO n8n" || FAILED=1
 

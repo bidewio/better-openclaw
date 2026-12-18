@@ -10,7 +10,14 @@ import { normalizeForHash } from "../../integrity/lockfile.js";
 import { getAllPresets } from "../../presets/registry.js";
 import type { GenerationInput } from "../../types.js";
 import { DECODE_ENV, generateKubernetesTarget, k8sName, releaseName, SEED_FN } from "./index.js";
-import { expandStatic, parseDotenv, shellSplit, toQuantity, toRuntime } from "./interpolate.js";
+import {
+	defaultKey,
+	expandStatic,
+	parseDotenv,
+	shellSplit,
+	toQuantity,
+	toRuntime,
+} from "./interpolate.js";
 
 /**
  * A stand-in for `helm template` that understands exactly the actions the
@@ -65,6 +72,13 @@ function renderChart(
 						.slice(0, 8)}`,
 			)
 			.replace(/\{\{ printf "%s-jobs" \.Release\.Name \}\}/g, "demo-jobs")
+			.replace(
+				/\{\{ if eq \(\.Values\.storage\.sharedAccessMode \| default "ReadWriteOnce"\) "ReadWriteOnce" \}\}(.*?)\{\{ else \}\}\{\}\{\{ end \}\}/g,
+				(_m, rwo: string) =>
+					(values.storage as { sharedAccessMode: string }).sharedAccessMode === "ReadWriteOnce"
+						? rwo
+						: "{}",
+			)
 			.replace(/\{\{ \.Values\.envChecksum \| quote \}\}/g, JSON.stringify(values.envChecksum))
 			.replace(
 				/\{\{ print (\(\.Files\.Get "[^"]+"\) ?)+ \| sha256sum \| trunc 16 \| quote \}\}/g,
@@ -141,7 +155,12 @@ describe("compose interpolation for Kubernetes", () => {
 	it("reads references without a usable default from the Secret at runtime", () => {
 		expect(toRuntime("${SECRET}", env, "R_")).toEqual({ kind: "secret", key: "SECRET" });
 		expect(toRuntime("${LATER}", env, "R_")).toEqual({ kind: "secret", key: "LATER" });
-		expect(toRuntime("${EMPTY:-x}", env, "R_")).toEqual({ kind: "literal", value: "x" });
+		expect(toRuntime("${EMPTY:-x}", env, "R_")).toEqual({
+			kind: "secret",
+			key: defaultKey("EMPTY", ":-", "x"),
+		});
+		// A default that references another variable is resolved now.
+		expect(toRuntime("${EMPTY:-${SECRET}}", env, "R_").kind).not.toBe("secret");
 		expect(toRuntime("postgres://u:${SECRET}@db/x", env, "R_")).toEqual({
 			kind: "composite",
 			value: "postgres://u:$(R_SECRET)@db/x",
@@ -327,7 +346,7 @@ describe("Kubernetes target after review", () => {
 		writeFileSync(join(dir, ".env"), dotenv);
 		writeFileSync(
 			join(dir, "env-defaults"),
-			"EMPTY\t:-\tfilled\nNEW\t:-\tfrom-default\nPLAIN\t:-\tnot-used\n",
+			"D_EMPTY\tEMPTY\t:-\tfilled\nD_NEW\tNEW\t:-\tfrom-default\nD_PLAIN\tPLAIN\t:-\tnot-used\nD_DASH\tEMPTY\t-\tnot-used\n",
 		);
 		const out = execFileSync("awk", [DECODE_ENV, join(dir, ".env"), join(dir, "env-defaults")], {
 			encoding: "utf-8",
@@ -345,18 +364,33 @@ describe("Kubernetes target after review", () => {
 		expect(fromTs.get("QUOTED_JSON")).toBe('{"k":"v"}');
 		expect(fromTs.get("SELF")).toBe("http://localhost:8000");
 		expect(fromTs.get("REF")).toBe("x-abc-dflt-unset");
-		// Defaults fill only what .env leaves empty or unset.
-		expect(fromAwk.get("EMPTY")).toBe("filled");
-		expect(fromAwk.get("NEW")).toBe("from-default");
-		expect(fromAwk.get("PLAIN")).toBe("abc");
+		// Each defaulted reference gets its own key: the variable, or its default.
+		expect(fromAwk.get("EMPTY")).toBe("");
+		expect(fromAwk.get("D_EMPTY")).toBe("filled");
+		expect(fromAwk.get("D_NEW")).toBe("from-default");
+		expect(fromAwk.get("D_PLAIN")).toBe("abc");
+		// `-` applies only when the variable is unset; EMPTY is set (to "").
+		expect(fromAwk.get("D_DASH")).toBe("");
 	});
 
-	it("reads a defaulted variable from the Secret, so a later .env change still gets the default", () => {
+	it("reads each defaulted reference from its own Secret key", () => {
+		// So a later .env change still gets the default, and two services may give
+		// one variable different defaults.
 		const env = parseDotenv("BIND=lan\n");
-		const defaults = new Map([["BIND", { op: ":-" as const, value: "lan" }]]);
-		expect(toRuntime("${BIND:-lan}", env, "R_", defaults)).toEqual({ kind: "secret", key: "BIND" });
+		expect(toRuntime("${BIND:-lan}", env, "R_")).toEqual({
+			kind: "secret",
+			key: defaultKey("BIND", ":-", "lan"),
+		});
+		expect(toRuntime("${BIND:-loopback}", env, "R_")).toEqual({
+			kind: "secret",
+			key: defaultKey("BIND", ":-", "loopback"),
+		});
+		expect(toRuntime("${BIND}", env, "R_")).toEqual({ kind: "secret", key: "BIND" });
+		const mixed = toRuntime("http://${HOST:-localhost}:${PORT}", parseDotenv("PORT=1\n"), "R_");
+		expect(mixed.kind).toBe("composite");
 		const { files } = chartFor("minimal");
-		expect(files["kubernetes/env-defaults"]).toMatch(/^OPENCLAW_GATEWAY_BIND\t:-\tlan$/m);
+		const key = defaultKey("OPENCLAW_GATEWAY_BIND", ":-", "lan");
+		expect(files["kubernetes/env-defaults"]).toContain(`${key}\tOPENCLAW_GATEWAY_BIND\t:-\tlan\n`);
 	});
 
 	it("seeds once, takes chart updates the app hasn't touched, and keeps local edits", () => {
@@ -445,6 +479,38 @@ describe("Kubernetes target after review", () => {
 		for (const d of sharing) {
 			expect(JSON.stringify(d)).toContain('"topologyKey":"kubernetes.io/hostname"');
 		}
+		// With ReadWriteMany storage they may spread.
+		const { files, values } = chartFor("minimal", {
+			services: ["ffmpeg"],
+		} as Partial<GenerationInput>);
+		const rwx = renderChart(files, "demo", {
+			...values,
+			storage: { ...(values.storage as object), sharedAccessMode: "ReadWriteMany" },
+		});
+		expect(JSON.stringify(rwx)).not.toContain("podAffinity");
+		expect(JSON.stringify(rwx)).toContain('"ReadWriteMany"');
+	});
+
+	it("keeps source-built services in the chart, off until values names a pushed image", () => {
+		const files = {
+			".env": "",
+			"docker-compose.yml":
+				"services:\n  app:\n    image: busybox:1.37.0\n  custom:\n    build: ./custom\n",
+		};
+		const r = generateKubernetesTarget(files, {
+			projectName: "x",
+			agentService: "app",
+			coreVersion: "0",
+		});
+		expect(r.skipped).toEqual([]);
+		const values = parseAllDocuments(r.files["kubernetes/x/values.yaml"] ?? "")[0]?.toJS() as {
+			images: Record<string, string>;
+		};
+		expect(values.images.custom).toBe("");
+		expect(r.files["kubernetes/x/templates/custom.yaml"]).toMatch(
+			/^\{\{- if \(index \.Values\.images "custom"\) \}\}/,
+		);
+		expect(r.files["kubernetes/README.md"]).toContain("images.custom");
 	});
 
 	it("routes the gateway even when Compose keeps only the proxy's ports", () => {
@@ -461,6 +527,9 @@ describe("Kubernetes target after review", () => {
 		expect(() =>
 			chartFor("minimal", { openclawInstallMethod: "direct" } as Partial<GenerationInput>),
 		).toThrow(/docker install method/);
+		expect(() =>
+			chartFor("minimal", { deploymentType: "bare-metal" } as Partial<GenerationInput>),
+		).toThrow(/bare-metal/);
 		const files = {
 			".env": "COMPOSE_FILE=docker-compose.yml;docker-compose.ai.yml\n",
 			"docker-compose.yml": "services:\n  a:\n    image: busybox:1.37.0\n",

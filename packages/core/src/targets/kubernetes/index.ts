@@ -262,6 +262,7 @@ export function generateKubernetesTarget(
 	const { services, namedVolumes, texts } = loadServices(files, env);
 	// `${VAR:-x}` defaults the installer writes into the Secret when `.env` leaves VAR empty.
 	const defaults = collectDefaults(texts);
+	const defaultedNames = new Set([...defaults.values()].map((d) => d.name));
 	const activeProfiles = new Set((env.get("COMPOSE_PROFILES") ?? "").split(",").filter(Boolean));
 	const chart = k8sName(opts.projectName);
 	const release = releaseName(chart);
@@ -275,6 +276,7 @@ export function generateKubernetesTarget(
 	const included = new Map<string, ComposeService>();
 	const ownershipCaps: string[] = [];
 	const routes: Record<string, boolean> = {};
+	const needsImage: string[] = [];
 	let needsJobWaiter = false;
 
 	// 1. Decide which services the chart can carry.
@@ -302,14 +304,12 @@ export function generateKubernetesTarget(
 			continue;
 		}
 		const image = svc.image ? expandStatic(svc.image, env) : "";
-		if (!image) {
-			skipped.push({
-				service: name,
-				reason:
-					"built from source: give it a published image in the Compose file (`image:`), then regenerate the chart",
-			});
+		if (!image && !svc.build) {
+			skipped.push({ service: name, reason: "has no image to run" });
 			continue;
 		}
+		// Built from source: in the chart, but off until values.yaml names a pushed image.
+		if (!image) needsImage.push(name);
 		const hostMount = (svc.volumes ?? [])
 			.map((v) => parseMount(v, env, files, namedVolumes))
 			.find((m) => m?.kind === "host" && /docker\.sock/.test(m.source));
@@ -392,13 +392,13 @@ export function generateKubernetesTarget(
 		};
 		for (const [key, value] of envEntries) {
 			ownNames.add(key);
-			containerEnv.push(runtimeEntry(key, toRuntime(value, env, HELPER_PREFIX, defaults)));
+			containerEnv.push(runtimeEntry(key, toRuntime(value, env, HELPER_PREFIX)));
 		}
 		const asArgs = (v: string | string[] | undefined): string[] | undefined => {
 			if (v === undefined) return undefined;
 			const list = Array.isArray(v) ? v.map(String) : shellSplit(v);
 			return list.map((a) => {
-				const r = toRuntime(a, env, HELPER_PREFIX, defaults);
+				const r = toRuntime(a, env, HELPER_PREFIX);
 				if (r.kind === "secret") {
 					helperRefs.add(r.key);
 					return `$(${HELPER_PREFIX}${r.key})`;
@@ -415,7 +415,7 @@ export function generateKubernetesTarget(
 		const probeString = (s: string) =>
 			s
 				.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?])([^}]*))?\}/g, (m, v: string) => {
-					if (env.get(v) || defaults.has(v)) {
+					if (env.get(v) || defaultedNames.has(v)) {
 						probeEnv.add(v);
 						return m;
 					}
@@ -715,15 +715,20 @@ export function generateKubernetesTarget(
 				: {}),
 			...(sharedClaims.length
 				? {
-						// ReadWriteOnce claims are usable by several pods on the same node.
-						affinity: {
-							podAffinity: {
-								requiredDuringSchedulingIgnoredDuringExecution: sharedClaims.map((c) => ({
-									labelSelector: { matchLabels: { [`shares.boc.sh/${c}`]: "true" } },
-									topologyKey: "kubernetes.io/hostname",
-								})),
-							},
-						},
+						// A ReadWriteOnce claim is usable by several pods only on one node; with
+						// ReadWriteMany the pods may spread.
+						affinity: t.expr(
+							`{{ if eq (.Values.storage.sharedAccessMode | default "ReadWriteOnce") "ReadWriteOnce" }}${JSON.stringify(
+								{
+									podAffinity: {
+										requiredDuringSchedulingIgnoredDuringExecution: sharedClaims.map((c) => ({
+											labelSelector: { matchLabels: { [`shares.boc.sh/${c}`]: "true" } },
+											topologyKey: "kubernetes.io/hostname",
+										})),
+									},
+								},
+							)}{{ else }}{}{{ end }}`,
+						),
 					}
 				: {}),
 			...(initContainers.length ? { initContainers } : {}),
@@ -828,6 +833,9 @@ export function generateKubernetesTarget(
 			profiles[profile] = activeProfiles.has(profile);
 			body = `{{- if (index .Values.profiles ${JSON.stringify(profile)}) }}\n${body}{{- end }}\n`;
 		}
+		if (needsImage.includes(name)) {
+			body = `{{- if (index .Values.images ${JSON.stringify(name)}) }}\n${body}{{- end }}\n`;
+		}
 		out[`${root}/templates/${id}.yaml`] = body;
 	}
 
@@ -840,7 +848,7 @@ export function generateKubernetesTarget(
 	if (needsJobWaiter) out[`${root}/templates/job-waiter-rbac.yaml`] = JOB_WAITER_RBAC;
 	const defaultsFile = [...defaults]
 		.sort(([a], [b]) => a.localeCompare(b))
-		.map(([k, d]) => `${k}\t${d.op}\t${d.value}`)
+		.map(([k, d]) => `${k}\t${d.name}\t${d.op}\t${d.value}`)
 		.join("\n");
 
 	// 3. Chart files, values, install script, README.
@@ -885,6 +893,7 @@ export function generateKubernetesTarget(
 		Object.entries(routes)
 			.filter(([, on]) => !on)
 			.map(([id]) => id),
+		needsImage,
 	);
 	return { files: out, skipped, warnings };
 }
@@ -974,7 +983,7 @@ subjects:
 
 /**
  * Decodes ../.env the way Compose does (quotes, `${VAR}` / `${VAR:-x}` / `${VAR-x}`
- * from keys above), then fills defaults from env-defaults for keys left empty or unset.
+ * from keys above), then adds one key per defaulted Compose reference (env-defaults).
  * Mirrors parseDotenv in interpolate.ts.
  */
 export const DECODE_ENV = String.raw`
@@ -1007,10 +1016,14 @@ FILENAME == ARGV[1] {
   next
 }
 {
-  split($0, f, "\t"); k = f[1]; op = f[2]; d = f[3]
+  # KEY <tab> VAR <tab> OP <tab> DEFAULT: KEY gets VAR, or DEFAULT when VAR is
+  # empty (:-) or unset (-).
+  split($0, f, "\t"); k = f[1]; var = f[2]; op = f[3]; d = f[4]
   if (k == "") next
-  if (op == ":-" && (!(k in val) || val[k] == "")) { if (!(k in val)) order[++n] = k; val[k] = d }
-  else if (op == "-" && !(k in val)) { order[++n] = k; val[k] = d }
+  if (op == ":-") v = (var in val && val[var] != "") ? val[var] : d
+  else v = (var in val) ? val[var] : d
+  if (!(k in val)) order[++n] = k
+  val[k] = v
 }
 END { for (i = 1; i <= n; i++) print order[i] "=" val[order[i]] }
 `;
@@ -1028,6 +1041,7 @@ RELEASE="\${RELEASE:-${release}}"
 ENV_SECRET="\${ENV_SECRET:-${DEFAULT_SECRET}}"
 [ -f ../.env ] || { echo "../.env not found"; exit 1; }
 [ "\${#RELEASE}" -le ${MAX_RELEASE} ] || { echo "RELEASE is \${#RELEASE} characters; Helm allows ${MAX_RELEASE}."; exit 1; }
+[[ "$RELEASE" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$ ]] || { echo "RELEASE may use lowercase letters, digits, - and . (Helm's rule): $RELEASE"; exit 1; }
 for arg in "$@"; do
   case "$arg" in
     *envSecret=*) echo "Use ENV_SECRET=<name> ./install.sh instead of --set envSecret: the Secret is created under that name."; exit 1 ;;
@@ -1060,6 +1074,7 @@ function readme(
 	warnings: string[],
 	hasDomain: boolean,
 	privateRoutes: string[],
+	needsImage: string[],
 ): string {
 	return [
 		`# ${project} on Kubernetes`,
@@ -1095,6 +1110,23 @@ function readme(
 				]
 			: []),
 		"",
+		...(needsImage.length
+			? [
+					"## Built from source",
+					"",
+					`${needsImage.map((n) => `\`${n}\``).join(", ")} ${needsImage.length > 1 ? "are" : "is"} built from source in Compose, and a cluster can't build. ${needsImage.length > 1 ? "They are" : "It is"} in the chart but off until you push an image and name it:`,
+					"",
+					"```bash",
+					...needsImage.map(
+						(n) =>
+							`docker build -t registry.example.com/${n}:1 <its build context> && docker push registry.example.com/${n}:1\n./install.sh --set images.${n}=registry.example.com/${n}:1`,
+					),
+					"```",
+					"",
+					"Services that wait for it stay pending until it runs.",
+					"",
+				]
+			: []),
 		"## Not carried over",
 		"",
 		...(skipped.length

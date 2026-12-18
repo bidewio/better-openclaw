@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /**
  * Compose-style `${VAR}` handling for the Kubernetes target.
  *
@@ -46,48 +47,52 @@ function expandDotenvRefs(value: string, defined: Map<string, string>): string {
 	});
 }
 
-/** A `${VAR:-x}` / `${VAR-x}` default, the same everywhere the stack uses VAR. */
-export type EnvDefault = { op: ":-" | "-"; value: string };
+/** A `${VAR:-x}` / `${VAR-x}` reference: VAR, or x when VAR is empty (`:-`) or unset (`-`). */
+export type EnvDefault = { name: string; op: ":-" | "-"; value: string };
 
 /**
- * Defaults the stack gives each variable in its Compose files. A variable whose
- * references disagree (different defaults, or one with and one without) is left out.
+ * The Secret key holding a defaulted reference's value. install.sh computes it from
+ * `.env` at every install, so the default applies whenever `.env` leaves VAR empty,
+ * and two services may give the same variable different defaults.
  */
+export function defaultKey(name: string, op: string, value: string): string {
+	return `BOC_DEFAULT_${name}_${createHash("sha256").update(`${op}${value}`).digest("hex").slice(0, 8)}`;
+}
+
+function defaulted(op: string | undefined, def: string | undefined): op is ":-" | "-" {
+	// A default that itself references a variable stays a chart literal.
+	return (op === ":-" || op === "-") && def !== undefined && !def.includes("$");
+}
+
+/** Every defaulted reference in the stack's Compose files, by its Secret key. */
 export function collectDefaults(texts: string[]): Map<string, EnvDefault> {
-	const seen = new Map<string, EnvDefault | null>();
+	const out = new Map<string, EnvDefault>();
 	for (const text of texts) {
 		for (const m of text.matchAll(REF)) {
-			const name = m[1] ?? "";
-			const op = m[2];
-			const d: EnvDefault | null = op === ":-" || op === "-" ? { op, value: m[3] ?? "" } : null;
-			if (!seen.has(name)) {
-				seen.set(name, d);
-				continue;
-			}
-			const prev = seen.get(name);
-			if (prev === null && d === null) continue;
-			if (!prev || !d || prev.op !== d.op || prev.value !== d.value) seen.set(name, null);
+			const [name, op, value] = [m[1] ?? "", m[2], m[3]];
+			if (defaulted(op, value))
+				out.set(defaultKey(name, op, value ?? ""), { name, op, value: value ?? "" });
 		}
 	}
-	// Only references with a default matter here; `null` means none or conflicting.
-	const out = new Map<string, EnvDefault>();
-	for (const [k, v] of seen) if (v && !/\$/.test(v.value)) out.set(k, v);
 	return out;
 }
 
 /** Whether the variable should be read from the env Secret at runtime. */
-function fromSecret(
-	name: string,
-	env: Map<string, string>,
-	fallback: string | undefined,
-	defaults?: Map<string, EnvDefault>,
-): boolean {
-	// The installer writes the default into the Secret when `.env` leaves it empty,
-	// so the default still applies if `.env` changes after the chart is generated.
-	if (defaults?.has(name)) return true;
-	// Defaults that differ between uses: `${VAR:-x}` with VAR empty means x here.
+function fromSecret(name: string, env: Map<string, string>, fallback: string | undefined): boolean {
+	// Only for defaults that reference other variables: `${VAR:-x}` with VAR empty is x here.
 	if ((env.get(name) ?? "") === "" && fallback) return false;
 	return true;
+}
+
+/** The Secret key a reference reads, or undefined when it becomes a chart literal. */
+function secretKeyFor(
+	name: string,
+	op: string | undefined,
+	def: string | undefined,
+	env: Map<string, string>,
+): string | undefined {
+	if (defaulted(op, def)) return defaultKey(name, op, def ?? "");
+	return fromSecret(name, env, def) ? name : undefined;
 }
 
 /** Replace every reference with its value at generation time (for images, ports, sizes). */
@@ -116,21 +121,21 @@ export function toRuntime(
 	value: string,
 	env: Map<string, string>,
 	helperPrefix: string,
-	defaults?: Map<string, EnvDefault>,
 ): RuntimeValue {
 	const whole = value.match(/^\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?])([^}]*))?\}$/);
-	if (whole?.[1] && fromSecret(whole[1], env, whole[3], defaults))
-		return { kind: "secret", key: whole[1] };
+	const wholeKey = whole?.[1] ? secretKeyFor(whole[1], whole[2], whole[3], env) : undefined;
+	if (wholeKey) return { kind: "secret", key: wholeKey };
 
 	const refs: string[] = [];
 	let dynamic = false;
 	const out = value
 		.replace(ESCAPED_DOLLAR, "\uE000")
 		.replace(REF, (_m, name: string, op: string | undefined, def: string | undefined) => {
-			if (fromSecret(name, env, def, defaults)) {
+			const key = secretKeyFor(name, op, def, env);
+			if (key) {
 				dynamic = true;
-				if (!refs.includes(name)) refs.push(name);
-				return `$(${helperPrefix}${name})`;
+				if (!refs.includes(key)) refs.push(key);
+				return `$(${helperPrefix}${key})`;
 			}
 			const v = env.get(name);
 			if (op?.startsWith(":")) return v ? v : (def ?? "");

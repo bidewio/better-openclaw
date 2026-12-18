@@ -67,6 +67,19 @@ export function applyEnvQuirksToDotenv(
 	}
 	const before = new Map(values);
 	for (const def of defs) applyEnvQuirks(def, values, generateSecrets);
+	// A key that must equal another is written as a reference to it, so changing the
+	// source (a password rotation) changes both. Compose and the Kubernetes installer
+	// both expand `${KEY}` from keys above it, so this only applies when the source
+	// comes first.
+	const order = [...values.keys()];
+	for (const def of defs) {
+		for (const q of def.envQuirks ?? []) {
+			if (q.fix.type !== "sync_with" || !q.fix.syncKey) continue;
+			const from = order.indexOf(q.fix.syncKey);
+			const to = order.indexOf(q.key);
+			if (from >= 0 && to > from) values.set(q.key, `\${${q.fix.syncKey}}`);
+		}
+	}
 	const seen = new Set<string>();
 	const lines = content.split("\n").map((line) => {
 		const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=/);

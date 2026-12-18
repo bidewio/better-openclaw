@@ -126,6 +126,20 @@ export function generate(
 		estimatedMemoryMB: resolved.estimatedMemoryMB,
 	});
 
+	if (input.deployTarget === "kubernetes") {
+		// The chart runs every service in the cluster: nothing may be left to the host.
+		if (input.openclawInstallMethod === "direct") {
+			throw new StackConfigError(
+				"The Kubernetes target needs OpenClaw in a container: use the docker install method, not direct.",
+			);
+		}
+		if (input.deploymentType === "bare-metal") {
+			throw new StackConfigError(
+				"The Kubernetes target runs every service in the cluster: use the docker deployment type, not bare-metal.",
+			);
+		}
+	}
+
 	const isBareMetal = input.deploymentType === "bare-metal";
 	let resolvedForCompose = resolved;
 	let nativeIds = new Set<string>();
@@ -203,13 +217,6 @@ export function generate(
 		// Without a domain no proxy routes are generated, so dropping ports would cut off every service.
 		throw new StackConfigError(
 			"proxyOnlyPorts needs a domain: proxy routes are generated per domain.",
-		);
-	}
-
-	if (input.deployTarget === "kubernetes" && input.openclawInstallMethod === "direct") {
-		// A direct install runs OpenClaw on the host, so the chart would have no gateway to deploy.
-		throw new StackConfigError(
-			"The Kubernetes target needs OpenClaw in a container: use the docker install method, not direct.",
 		);
 	}
 

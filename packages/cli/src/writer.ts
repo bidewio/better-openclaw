@@ -101,9 +101,23 @@ export async function withOpenClawAccess<T>(
 		return await change();
 	} catch (err) {
 		if (!isOwnedByContainer(err, projectDir) || !reclaimOpenClawDir(projectDir)) throw err;
-		return await change();
+		try {
+			return await change();
+		} finally {
+			// The gateway may be running: give it its files back whatever happened.
+			if (!chownOpenClawDir(projectDir, GATEWAY_OWNER)) {
+				console.log(
+					pc.yellow(
+						`  Couldn't hand ${resolve(projectDir, "openclaw")} back to the gateway; \`docker compose up -d\` will.`,
+					),
+				);
+			}
+		}
 	}
 }
+
+/** The OpenClaw image's own user (`node`), which its init step gives the mounts to. */
+const GATEWAY_OWNER = "1000:1000";
 
 /**
  * Read a project file. Files the gateway owns (openclaw/ after its init step, often
@@ -132,7 +146,12 @@ export function readProjectFile(projectDir: string, path: string): string {
 			],
 			{ encoding: "utf8" },
 		);
-		if (result.status !== 0) throw err;
+		if (result.status !== 0) {
+			if (/no such file/i.test(result.stderr ?? "")) {
+				throw Object.assign(new Error(`${full}: no such file`), { code: "ENOENT", path: full });
+			}
+			throw err;
+		}
 		return result.stdout;
 	}
 }
@@ -150,8 +169,16 @@ export function reclaimOpenClawDir(projectDir: string): boolean {
 	const uid = process.getuid?.();
 	const gid = process.getgid?.();
 	if (uid === undefined || gid === undefined) return false;
-	const dir = resolve(projectDir, "openclaw");
-	console.log(pc.dim(`  ${dir} belongs to the gateway's user; taking it back to write it.`));
+	console.log(
+		pc.dim(
+			`  ${resolve(projectDir, "openclaw")} belongs to the gateway's user; borrowing it to write.`,
+		),
+	);
+	return chownOpenClawDir(projectDir, `${uid}:${gid}`);
+}
+
+/** chown openclaw/ with a throwaway container (no sudo needed). */
+function chownOpenClawDir(projectDir: string, owner: string): boolean {
 	const result = spawnSync(
 		"docker",
 		[
@@ -160,11 +187,11 @@ export function reclaimOpenClawDir(projectDir: string): boolean {
 			"--network",
 			"none",
 			"-v",
-			`${dir}:/d`,
+			`${resolve(projectDir, "openclaw")}:/d`,
 			"busybox:1.37.0",
 			"chown",
 			"-R",
-			`${uid}:${gid}`,
+			owner,
 			"/d",
 		],
 		{ stdio: "ignore" },

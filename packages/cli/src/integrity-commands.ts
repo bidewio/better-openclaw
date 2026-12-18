@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
 	type FileDrift,
 	hashFiles,
@@ -35,8 +35,13 @@ export interface VerifyReport {
 function diskDrift(dir: string, expected: Record<string, string>): FileDrift[] {
 	const onDisk: Record<string, string> = {};
 	for (const path of Object.keys(expected)) {
-		const full = join(dir, path);
-		if (existsSync(full)) onDisk[path] = readProjectFile(dir, path);
+		// Read even when existsSync can't see the file (a directory the gateway owns can
+		// hide it); only a file that really isn't there counts as missing.
+		try {
+			onDisk[path] = readProjectFile(dir, path);
+		} catch (err) {
+			if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+		}
 	}
 	const actual = hashFiles(onDisk);
 	const drift: FileDrift[] = [];

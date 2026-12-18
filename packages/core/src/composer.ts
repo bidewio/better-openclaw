@@ -460,15 +460,16 @@ export function buildPostgresSetup(
 
 	for (const req of dbReqs) {
 		// Each service's setup is wrapped so a failure doesn't block the others.
-		// Uses psql -v ON_ERROR_STOP=0 so SQL errors don't abort psql.
+		// Each step that can fail sets FAILED, so the Job (and anything waiting on it) fails too.
 		scriptLines.push(
 			`echo "Setting up database '${req.dbName}' with user '${req.dbUser}'..."`,
-			// Create user if not exists (pure SQL, no createuser binary quirks)
-			`psql -c "SELECT 1 FROM pg_roles WHERE rolname='${req.dbUser}'" | grep -q 1 || psql -c "CREATE ROLE ${req.dbUser} WITH LOGIN PASSWORD '$$${req.passwordEnvVar}'"`,
-			// Always sync the password to match current env
-			`psql -c "ALTER ROLE ${req.dbUser} WITH LOGIN PASSWORD '$$${req.passwordEnvVar}'"`,
+			// Create the role if missing, then always set its password from the env. The
+			// password goes in as a psql variable (:'pw' quotes it), never spliced into SQL,
+			// and is read from stdin because psql doesn't interpolate -c commands.
+			`psql -tc "SELECT 1 FROM pg_roles WHERE rolname='${req.dbUser}'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE ROLE ${req.dbUser} WITH LOGIN" || FAILED=1`,
+			`echo "ALTER ROLE ${req.dbUser} WITH LOGIN PASSWORD :'pw';" | psql -v ON_ERROR_STOP=1 -v pw="$$${req.passwordEnvVar}" || FAILED=1`,
 			// Create database if not exists
-			`psql -tc "SELECT 1 FROM pg_database WHERE datname='${req.dbName}'" | grep -q 1 || psql -c "CREATE DATABASE ${req.dbName} OWNER ${req.dbUser}"`,
+			`psql -tc "SELECT 1 FROM pg_database WHERE datname='${req.dbName}'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${req.dbName} OWNER ${req.dbUser}" || FAILED=1`,
 			// Grant privileges (idempotent)
 			`psql -c "GRANT ALL PRIVILEGES ON DATABASE ${req.dbName} TO ${req.dbUser}" || FAILED=1`,
 			`echo "  Done: ${req.dbName}"`,

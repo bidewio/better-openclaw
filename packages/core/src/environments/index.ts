@@ -1,4 +1,5 @@
 import { dataAnalystEnvironment } from "./data-analyst.js";
+import { oncallDatabaseEnvironment } from "./oncall-database.js";
 import {
 	type AgentEnvironment,
 	AgentEnvironmentSchema,
@@ -8,8 +9,8 @@ import {
 export type { AgentEnvironment, EnvCheck, EnvironmentManifest, EnvStep, EnvTask } from "./types.js";
 export { AgentEnvironmentSchema } from "./types.js";
 
-const ENVIRONMENTS: AgentEnvironment[] = [dataAnalystEnvironment].map((e) =>
-	AgentEnvironmentSchema.parse(e),
+const ENVIRONMENTS: AgentEnvironment[] = [dataAnalystEnvironment, oncallDatabaseEnvironment].map(
+	(e) => AgentEnvironmentSchema.parse(e),
 );
 
 export function getAllEnvironments(): AgentEnvironment[] {

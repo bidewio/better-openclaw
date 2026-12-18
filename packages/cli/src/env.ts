@@ -230,7 +230,7 @@ export interface CheckResult {
 	tasks: { id: string; passed: boolean; checks: { passed: boolean; error?: string }[] }[];
 }
 
-/** Score tasks: each check's query must return true. */
+/** Score tasks: each check's query must return true, or its command exit 0. */
 export function checkEnvironment(
 	dir: string,
 	taskIds: string[] = [],
@@ -243,6 +243,11 @@ export function checkEnvironment(
 	const results = tasks.map((t) => {
 		const checks = t.checks.map((c) => {
 			try {
+				if (c.kind === "exec") {
+					// Passing means exiting 0; a non-zero exit throws and lands below.
+					run("docker", ["compose", "exec", "-T", c.service, ...c.command], { cwd: dir });
+					return { passed: true };
+				}
 				const out = run("docker", ["compose", "exec", "-T", c.service, "sh", "-c", `${PSQL} -tA`], {
 					cwd: dir,
 					input: `${c.query};\n`,

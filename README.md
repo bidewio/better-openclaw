@@ -156,7 +156,7 @@ Only services with a native recipe run on the host; others remain in Docker. Cur
 
 ### Agent test environments
 
-`--environment <id>` adds a world to test an agent in: seed data, tasks written as you'd give them to the agent, and checks that score the result. `env list` shows what's available; `data-analyst` is an online shop's PostgreSQL database with three tasks.
+`--environment <id>` adds a world to test an agent in: seed data, tasks written as you'd give them to the agent, and checks that score the result. `env list` shows what's available: `data-analyst` is an online shop's PostgreSQL database with three analysis tasks, and `oncall-database` puts the agent on call for four PostgreSQL incidents, scored by whether each broken thing works again.
 
 ```bash
 npx create-better-openclaw my-env --services postgresql --environment data-analyst

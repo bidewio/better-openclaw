@@ -23,7 +23,7 @@ import {
 } from "./snapshots.js";
 import { currentEnv } from "./stack-ops.js";
 import { readLedgerEntries, readLock, readRevision, recordStack } from "./stack-record.js";
-import { writeProject } from "./writer.js";
+import { withOpenClawAccess, writeProject } from "./writer.js";
 
 export interface DataRisk {
 	service: string;
@@ -168,9 +168,11 @@ export async function runRollback(
 	let ledgerSeq: number | undefined;
 	if (!configMatches) {
 		// Remove generated files the target revision did not have.
-		for (const path of Object.keys(current?.files ?? {})) {
-			if (!(path in files)) rmSync(join(dir, path), { force: true });
-		}
+		await withOpenClawAccess(dir, () => {
+			for (const path of Object.keys(current?.files ?? {})) {
+				if (!(path in files)) rmSync(join(dir, path), { force: true });
+			}
+		});
 		await writeProject(dir, files, { force: true });
 		const { entry } = recordStack(dir, rev.lock.input, { ...regenerated, files }, "rollback", {
 			ref: `revision ${seq}${opts.withData ? ` with data ${opts.withData}` : ""}`,

@@ -10,6 +10,8 @@ export type AgentFrameworkId = AgentFramework;
 export interface GatewayBuildResult {
 	gatewayService: Record<string, unknown>;
 	cliService: Record<string, unknown> | null;
+	/** One-shot services that must finish before the gateway starts, keyed by service name. */
+	initServices?: Record<string, Record<string, unknown>>;
 	allVolumes: Set<string>;
 }
 

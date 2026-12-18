@@ -488,6 +488,16 @@ export async function runWizard(
 					label: "Sandbox",
 					hint: "E2B, Daytona, Modal, Vercel, Koyeb, Beam, Tensorlake, Northflank, Novita, boat, Agent37",
 				},
+				// The chart runs everything in the cluster: not offered with host installs.
+				...(openclawInstallMethod === "direct" || deploymentType === "bare-metal"
+					? []
+					: [
+							{
+								value: "kubernetes" as const,
+								label: "Kubernetes",
+								hint: "Helm chart and install script for any cluster",
+							},
+						]),
 				{
 					value: "nemoclaw" as const,
 					label: "NemoClaw",

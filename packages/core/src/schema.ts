@@ -69,7 +69,14 @@ export const OpenclawImageVariantSchema = z.enum(["official", "coolify", "alpine
 
 export const OpenclawInstallMethodSchema = z.enum(["docker", "direct"]);
 
-export const DeployTargetSchema = z.enum(["local", "cloud-init", "nemoclaw", "vps", "sandbox"]);
+export const DeployTargetSchema = z.enum([
+	"local",
+	"cloud-init",
+	"nemoclaw",
+	"vps",
+	"sandbox",
+	"kubernetes",
+]);
 
 export const VpsProviderSchema = z.enum(["hetzner", "digitalocean", "linode", "ssh"]);
 

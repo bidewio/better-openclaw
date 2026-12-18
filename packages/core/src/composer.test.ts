@@ -204,7 +204,9 @@ describe("compose", () => {
 		// Minio may or may not have a healthcheck – the gateway depends_on
 		// condition should reflect the definition accurately
 		const gatewayDeps = parsed.services["openclaw-gateway"].depends_on;
+		expect(gatewayDeps["openclaw-init"]).toEqual({ condition: "service_completed_successfully" });
 		for (const [id, dep] of Object.entries(gatewayDeps)) {
+			if (id === "openclaw-init") continue;
 			const svc = resolved.services.find((s) => s.definition.id === id);
 			if (svc?.definition.healthcheck) {
 				expect((dep as { condition: string }).condition).toBe("service_healthy");

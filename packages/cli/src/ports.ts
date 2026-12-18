@@ -21,7 +21,8 @@ export interface PortPlan {
 
 /** True when the stack runs on a machine other than the one generating it. */
 export function runsElsewhere(deployTarget?: string, deployment?: string): boolean {
-	if (deployTarget === "vps" || deployTarget === "sandbox") return true;
+	if (deployTarget === "vps" || deployTarget === "sandbox" || deployTarget === "kubernetes")
+		return true;
 	return deployment !== undefined && deployment !== "local";
 }
 

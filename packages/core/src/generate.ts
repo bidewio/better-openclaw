@@ -14,6 +14,7 @@ import { generateClaudeMd } from "./generators/claude-md.js";
 import { generateCloneScripts } from "./generators/clone-repos.js";
 import { generateCloudInit } from "./generators/cloud-init.js";
 import { generateEnvFiles } from "./generators/env.js";
+import { applyEnvQuirksToDotenv } from "./generators/env-quirks.js";
 import { generateExternalSkillsInstaller } from "./generators/external-skills.js";
 import { generateGsdScripts } from "./generators/get-shit-done.js";
 import { generateGrafanaConfig, generateGrafanaDashboard } from "./generators/grafana.js";
@@ -27,6 +28,12 @@ import { generatePostgresInit } from "./generators/postgres-init.js";
 import { generatePrometheusConfig } from "./generators/prometheus.js";
 import { generateReadme } from "./generators/readme.js";
 import { generateScripts } from "./generators/scripts.js";
+import {
+	generateSearxngSettings,
+	SEARXNG_SETTINGS_PATH,
+	withSearxngSecret,
+	withSearxngSettings,
+} from "./generators/searxng.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { generateStackManifest } from "./generators/stack-manifest.js";
 import { generateTraefikConfig } from "./generators/traefik.js";
@@ -35,6 +42,7 @@ import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
 import { getServiceById } from "./services/registry.js";
+import { generateKubernetesTarget } from "./targets/kubernetes/index.js";
 import { generateSandboxTarget } from "./targets/sandbox/index.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
@@ -45,6 +53,7 @@ import type {
 	ResolverInput,
 } from "./types.js";
 import { validate } from "./validator.js";
+import { CORE_VERSION } from "./version.js";
 
 /** Resolver/compose only support linux image platforms; normalize for bare-metal (windows/macos). */
 function getComposePlatform(platform: Platform): "linux/amd64" | "linux/arm64" {
@@ -128,6 +137,20 @@ export function generate(
 		estimatedMemoryMB: resolved.estimatedMemoryMB,
 	});
 
+	if (input.deployTarget === "kubernetes") {
+		// The chart runs every service in the cluster: nothing may be left to the host.
+		if (input.openclawInstallMethod === "direct") {
+			throw new StackConfigError(
+				"The Kubernetes target needs OpenClaw in a container: use the docker install method, not direct.",
+			);
+		}
+		if (input.deploymentType === "bare-metal") {
+			throw new StackConfigError(
+				"The Kubernetes target runs every service in the cluster: use the docker deployment type, not bare-metal.",
+			);
+		}
+	}
+
 	const isBareMetal = input.deploymentType === "bare-metal";
 	let resolvedForCompose = resolved;
 	let nativeIds = new Set<string>();
@@ -210,17 +233,22 @@ export function generate(
 
 	// Docker Compose (multi-file output)
 	const proxyOnly = input.proxyOnlyPorts === true && input.proxy !== "none";
+	const composeForKubernetes: Record<string, string> = {};
 	const agents = agentWebRoutes(
 		composeResult.files["docker-compose.yml"] ?? "",
 		input.primaryFramework,
 	);
+	const hasSearxng = resolved.services.some((s) => s.definition.id === "searxng");
 	for (const [filename, content] of Object.entries(composeResult.files)) {
-		let out = content;
+		let out = hasSearxng ? withSearxngSettings(content) : content;
 		// Traefik labels for agent containers outside the registry (non-OpenClaw gateways, companions).
 		if (filename === "docker-compose.yml" && input.proxy === "traefik" && input.domain) {
 			out = withAgentTraefikLabels(out, agents, input.domain);
 		}
 		files[filename] = proxyOnly ? keepOnlyProxyPorts(out) : out;
+		// The Kubernetes translator drops the proxy and finds services by their ports,
+		// so it reads the compose files before their host ports are stripped.
+		composeForKubernetes[filename] = out;
 	}
 
 	// Environment files (when bare-metal with native services, host vars use host.docker.internal)
@@ -237,6 +265,16 @@ export function generate(
 		deployTarget: input.deployTarget,
 		notificationProviders: input.notificationProviders,
 	});
+	// Service-specific value rules (Convex's 32-byte secrets, DISABLE_BEACON=true, ...),
+	// the same ones add-on stacks apply. Existing values (keepEnv) still win.
+	const defs = resolved.services.map((s) => s.definition);
+	envFiles.env = applyEnvQuirksToDotenv(envFiles.env, defs, input.generateSecrets !== false);
+	envFiles.envExample = applyEnvQuirksToDotenv(envFiles.envExample, defs, false);
+	if (hasSearxng) {
+		envFiles.env = withSearxngSecret(envFiles.env, input.generateSecrets !== false);
+		envFiles.envExample = withSearxngSecret(envFiles.envExample, false);
+		files[SEARXNG_SETTINGS_PATH] = generateSearxngSettings();
+	}
 	if (options?.keepEnv !== undefined) envFiles.env = keepEnvValues(envFiles.env, options.keepEnv);
 	files[".env.example"] = envFiles.envExample;
 	files[".env"] = envFiles.env;
@@ -454,6 +492,20 @@ export function generate(
 		for (const [path, content] of Object.entries(targetFiles)) {
 			files[path] = content;
 		}
+	}
+
+	// Kubernetes: a Helm chart translated from the compose files and generated config
+	if (input.deployTarget === "kubernetes") {
+		const k8s = generateKubernetesTarget(
+			{ ...files, ...composeForKubernetes },
+			{
+				projectName: input.projectName,
+				agentService: `${input.primaryFramework ?? "openclaw"}-gateway`,
+				domain: input.domain,
+				coreVersion: CORE_VERSION,
+			},
+		);
+		Object.assign(files, k8s.files);
 	}
 
 	// NemoClaw deploy target (NVIDIA hardened sandbox)

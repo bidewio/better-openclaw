@@ -66,9 +66,9 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.4.15",
+    "@biomejs/biome": "^2.6.11",
     "@types/node": "^25.8.0",
-    "tsdown": "^0.22.0",
+    "tsdown": "^0.23.10",
     "typescript": "^5.9.3",
     "vitest": "^4.1.6"
   },

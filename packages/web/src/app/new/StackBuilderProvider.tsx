@@ -104,6 +104,8 @@ interface StackBuilderContextType {
 	handlePreset: (presetId: string) => void;
 	handleReset: () => void;
 	handleDownload: (opts?: DownloadOptions) => Promise<void>;
+	/** What the stack is generated from: the same request the download sends. */
+	generationInput: Parameters<typeof generateStack>[0];
 }
 
 const StackBuilderContext = createContext<StackBuilderContextType | null>(null);
@@ -447,7 +449,37 @@ export function StackBuilderProvider({ children }: { children: ReactNode }) {
 		],
 	);
 
+	const generationInput = useMemo(
+		() => ({
+			projectName: projectName || "my-stack",
+			services: Array.from(selectedServices),
+			skillPacks: Array.from(selectedSkillPacks),
+			aiProviders: Array.from(selectedAiProviders),
+			gsdRuntimes: Array.from(selectedGsdRuntimes),
+			primaryFramework: selectedPrimaryFramework,
+			companionFrameworks: Array.from(selectedCompanionFrameworks),
+			proxy: "none",
+			gpu: false,
+			platform,
+			deployment: "local",
+			deploymentType,
+			monitoring: false,
+		}),
+		[
+			projectName,
+			selectedServices,
+			selectedSkillPacks,
+			selectedAiProviders,
+			selectedGsdRuntimes,
+			selectedPrimaryFramework,
+			selectedCompanionFrameworks,
+			platform,
+			deploymentType,
+		],
+	);
+
 	const value = {
+		generationInput,
 		selectedServices,
 		setSelectedServices,
 		projectName,

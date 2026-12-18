@@ -17,9 +17,18 @@ permissions:
   contents: read
 
 jobs:
-  data-analyst:
+  environment:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # restored: a query whose answer shows the reset brought back the seeded state
+          - id: data-analyst
+            restored: "select count(*) = 3000 from shop.orders"
+          - id: oncall-database
+            restored: "select count(*) = 100000 from ops.audit_log"
     env:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: agent-environments@github-actions
@@ -35,7 +44,7 @@ jobs:
       - run: pnpm --filter @better-openclaw/core --filter create-better-openclaw build
 
       - name: Generate
-        run: $CLI stack --services postgresql --environment data-analyst --no-monitoring --reproducible
+        run: $CLI stack --services postgresql --environment ${{ matrix.id }} --no-monitoring --reproducible
 
       - name: Start, seed, save the baseline
         working-directory: stack
@@ -55,7 +64,7 @@ jobs:
         working-directory: stack
         run: |
           docker compose exec -T postgresql sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-            < "$GITHUB_WORKSPACE/.github/agent-env/data-analyst.solution.sql"
+            < "$GITHUB_WORKSPACE/.github/agent-env/${{ matrix.id }}.solution.sql"
           $CLI env check
 
       - name: Reset returns to the baseline
@@ -65,8 +74,8 @@ jobs:
           $CLI --json env check > after.json || true
           cat after.json
           test "$(jq .passed after.json)" = 0
-          orders=$(docker compose exec -T postgresql sh -c 'psql -tA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*) from shop.orders"')
-          test "$orders" = 3000
+          restored=$(docker compose exec -T postgresql sh -c 'psql -tA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh "${{ matrix.restored }}")
+          test "$restored" = t
 
       - name: Diagnostics
         if: failure()

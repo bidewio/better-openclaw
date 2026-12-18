@@ -27,6 +27,26 @@ describe("agent environments", () => {
 		}
 	});
 
+	it("oncall-database scores behaviour as well as state", () => {
+		const env = getEnvironmentById("oncall-database");
+		expect(env?.tasks.map((t) => t.id)).toEqual([
+			"app-login",
+			"event-inserts",
+			"slow-dashboard",
+			"audit-cleanup",
+		]);
+		// Each incident but the cleanup is judged by trying the thing that was broken.
+		for (const id of ["app-login", "event-inserts", "slow-dashboard"]) {
+			expect(
+				env?.tasks.find((t) => t.id === id)?.checks.some((c) => c.kind === "exec"),
+				id,
+			).toBe(true);
+		}
+		// The login check goes over TCP with the password, as the app does.
+		const login = env?.tasks.find((t) => t.id === "app-login")?.checks[0];
+		expect(login?.kind === "exec" && login.command.join(" ")).toContain("-h 127.0.0.1");
+	});
+
 	it("seed data is deterministic", () => {
 		const sql = (getEnvironmentById("data-analyst")?.files["seed/shop.sql"] ?? "").replace(
 			/--.*$/gm,

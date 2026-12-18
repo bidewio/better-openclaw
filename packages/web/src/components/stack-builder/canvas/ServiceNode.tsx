@@ -11,17 +11,13 @@ const ZONE_LABEL = { public: "public", internal: "internal", data: "data" } as c
 function handles() {
 	return (
 		<>
-			<Handle
-				type="target"
-				position={Position.Top}
-				isConnectable={false}
-				className="!h-1.5 !w-1.5 !border-0 !bg-border"
-			/>
+			<Handle type="target" position={Position.Top} className="!h-2 !w-2 !border-0 !bg-border" />
+			{/* Drag from here to another box, or into empty space to see what it connects to. */}
 			<Handle
 				type="source"
 				position={Position.Bottom}
-				isConnectable={false}
-				className="!h-1.5 !w-1.5 !border-0 !bg-border"
+				title="Drag to connect"
+				className="!h-3 !w-3 !border-2 !border-background !bg-primary/70 transition-transform hover:!scale-125 hover:!bg-primary"
 			/>
 		</>
 	);

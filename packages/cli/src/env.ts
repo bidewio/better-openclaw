@@ -40,6 +40,22 @@ const BaselineSchema = z.object({
 });
 export type Baseline = z.infer<typeof BaselineSchema>;
 
+/**
+ * What a failed command said, without Docker Compose's own warnings (an unset
+ * API key in `.env` prints one per variable on every `compose exec`).
+ */
+export function errorDetail(err: unknown): string {
+	const raw =
+		err instanceof Error && "stderr" in err
+			? String((err as { stderr: unknown }).stderr)
+			: String(err);
+	return raw
+		.split("\n")
+		.filter((line) => !/level=warning msg=/.test(line))
+		.join("\n")
+		.trim();
+}
+
 export function readManifest(dir: string): EnvironmentManifest {
 	const path = join(resolve(dir), "env", "environment.json");
 	if (!existsSync(path)) {
@@ -66,7 +82,10 @@ function runStep(dir: string, step: EnvStep, run: EnvRunner): void {
 		);
 		return;
 	}
-	run("docker", ["compose", "exec", "-T", step.service, ...step.command], { cwd: dir });
+	run("docker", ["compose", "exec", "-T", step.service, ...step.command], {
+		cwd: dir,
+		...(step.stdin ? { input: readFileSync(join(resolve(dir), "env", step.stdin), "utf8") } : {}),
+	});
 }
 
 export function seedEnvironment(dir: string, run: EnvRunner = defaultEnvRunner): number {
@@ -75,10 +94,7 @@ export function seedEnvironment(dir: string, run: EnvRunner = defaultEnvRunner):
 		try {
 			runStep(dir, step, run);
 		} catch (err) {
-			const detail =
-				err instanceof Error && "stderr" in err
-					? String((err as { stderr: unknown }).stderr)
-					: String(err);
+			const detail = errorDetail(err);
 			throw new Error(
 				`Seed step ${i + 1} (${step.kind} on ${step.service}) failed. Already seeded? Use \`env reset\` instead.\n${detail.trim()}`,
 			);
@@ -254,11 +270,10 @@ export function checkEnvironment(
 				});
 				return { passed: out.trim() === "t" };
 			} catch (err) {
-				const msg =
-					err instanceof Error && "stderr" in err
-						? String((err as { stderr: unknown }).stderr)
-						: String(err);
-				return { passed: false, error: msg.trim().split("\n")[0] };
+				// An exec check that exits non-zero has simply not passed yet; only
+				// say more when the command printed an error of its own.
+				const msg = errorDetail(err).split("\n")[0];
+				return msg ? { passed: false, error: msg } : { passed: false };
 			}
 		});
 		return { id: t.id, passed: checks.every((c) => c.passed), checks };

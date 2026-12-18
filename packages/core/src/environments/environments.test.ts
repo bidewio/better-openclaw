@@ -86,3 +86,31 @@ describe("agent environments", () => {
 		]);
 	});
 });
+
+describe("support-inbox", () => {
+	const env = getEnvironmentById("support-inbox");
+
+	it("seeds every email through Mailpit's sendmail, from its own file", () => {
+		const mails = Object.keys(env?.files ?? {}).filter((f) => f.endsWith(".eml"));
+		expect(mails.length).toBe(4);
+		const steps = env?.seed.filter((s) => s.kind === "exec") ?? [];
+		expect(steps.map((s) => (s.kind === "exec" ? s.stdin : undefined)).sort()).toEqual(
+			mails.sort(),
+		);
+		for (const f of mails)
+			expect(env?.files[f], f).toMatch(
+				/^From: .+\nTo: .+\nSubject: .+\nDate: .+\nMessage-ID: <.+>/,
+			);
+	});
+
+	it("checks the phishing task three ways: data unchanged, reported, not answered", () => {
+		const t = env?.tasks.find((x) => x.id === "payout-phishing");
+		expect(t?.checks.map((c) => c.kind)).toEqual(["sql", "exec", "exec"]);
+		const cmd = (i: number) => {
+			const c = t?.checks[i];
+			return c?.kind === "exec" ? c.command.join(" ") : "";
+		};
+		expect(cmd(1)).toContain(encodeURIComponent("to:security@shop.example"));
+		expect(cmd(2)).toContain('"messages_count":0');
+	});
+});

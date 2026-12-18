@@ -23,6 +23,11 @@ export const EnvStepSchema = z.discriminatedUnion("kind", [
 		service: z.string(),
 		/** Argument vector, run with `docker compose exec -T`. */
 		command: z.array(z.string()).min(1),
+		/** File under env/ fed to the command's standard input (an email, a fixture). */
+		stdin: z
+			.string()
+			.regex(/^[a-z0-9][a-z0-9._/-]*$/)
+			.optional(),
 	}),
 ]);
 export type EnvStep = z.infer<typeof EnvStepSchema>;

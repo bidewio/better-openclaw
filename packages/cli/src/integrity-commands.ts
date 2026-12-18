@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
 	type FileDrift,
@@ -12,6 +12,7 @@ import {
 } from "@better-openclaw/core";
 import pc from "picocolors";
 import { readLedgerEntries, readLock } from "./stack-record.js";
+import { readProjectFile } from "./writer.js";
 
 export interface RuntimeMismatch {
 	service: string;
@@ -35,7 +36,7 @@ function diskDrift(dir: string, expected: Record<string, string>): FileDrift[] {
 	const onDisk: Record<string, string> = {};
 	for (const path of Object.keys(expected)) {
 		const full = join(dir, path);
-		if (existsSync(full)) onDisk[path] = readFileSync(full, "utf8");
+		if (existsSync(full)) onDisk[path] = readProjectFile(dir, path);
 	}
 	const actual = hashFiles(onDisk);
 	const drift: FileDrift[] = [];

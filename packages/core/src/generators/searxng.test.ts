@@ -18,9 +18,11 @@ describe("SearXNG settings", () => {
 	it("mounts settings that turn the JSON API on, with the secret in .env", () => {
 		const files = gen(["searxng"]);
 		expect(files["searxng/settings.yml"]).toMatch(/formats:\n\s+- html\n\s+- json/);
-		const svc = (parse(files["docker-compose.yml"] ?? "") as {
-			services: Record<string, { volumes: string[]; environment: Record<string, string> }>;
-		}).services.searxng;
+		const svc = (
+			parse(files["docker-compose.yml"] ?? "") as {
+				services: Record<string, { volumes: string[]; environment: Record<string, string> }>;
+			}
+		).services.searxng;
 		expect(svc?.volumes).toContain("./searxng/settings.yml:/etc/searxng-boc/settings.yml:ro");
 		expect(svc?.environment.SEARXNG_SETTINGS_PATH).toBe("/etc/searxng-boc/settings.yml");
 		expect(files[".env"]).toMatch(/^SEARXNG_SECRET=[0-9a-f]{64}$/m);

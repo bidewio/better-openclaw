@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chmod, mkdir, readdir, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import type { OperationsLogger } from "@better-openclaw/core";
 import pc from "picocolors";
 
@@ -102,6 +102,38 @@ export async function withOpenClawAccess<T>(
 	} catch (err) {
 		if (!isOwnedByContainer(err, projectDir) || !reclaimOpenClawDir(projectDir)) throw err;
 		return await change();
+	}
+}
+
+/**
+ * Read a project file. Files the gateway owns (openclaw/ after its init step, often
+ * mode 600) are read through a throwaway read-only container when this user can't
+ * read them, which leaves their ownership alone while the gateway runs.
+ */
+export function readProjectFile(projectDir: string, path: string): string {
+	const full = resolve(projectDir, path);
+	try {
+		return readFileSync(full, "utf8");
+	} catch (err) {
+		if (!isOwnedByContainer(err, projectDir)) throw err;
+		const dir = resolve(projectDir, "openclaw");
+		const result = spawnSync(
+			"docker",
+			[
+				"run",
+				"--rm",
+				"--network",
+				"none",
+				"-v",
+				`${dir}:/d:ro`,
+				"busybox:1.37.0",
+				"cat",
+				`/d/${relative(dir, full)}`,
+			],
+			{ encoding: "utf8" },
+		);
+		if (result.status !== 0) throw err;
+		return result.stdout;
 	}
 }
 

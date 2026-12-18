@@ -6,6 +6,7 @@ published together with the same version. The web changelog
 
 ## Unreleased
 
+- Fix: Prometheus and Grafana read their generated config. `prometheus.yml`, Grafana's `grafana.ini`, datasource and dashboard provisioning were written but never mounted, so Prometheus scraped only itself and Grafana started empty. `grafana.ini` also drops legacy `[alerting]`, which Grafana 11+ refuses, and its home dashboard now exists.
 - `--deploy terraform`: Terraform/OpenTofu modules for one server on Hetzner, DigitalOcean or Linode (with a firewall, booted from `cloud-init.yml`) and a DigitalOcean Kubernetes cluster that runs the chart's installer. Checked with `tofu` and `terraform` in CI.
 - `--deploy kubernetes`: a Helm chart translated from the generated compose files, an install script that turns `.env` into a Secret, Gateway API routes, and a nightly boot on kind.
 - Fix: PostgreSQL no longer mounts `postgres/init-databases.sh` when no service needs its own database. The file wasn't generated, so Docker created a directory in its place and the postgres entrypoint failed on it.

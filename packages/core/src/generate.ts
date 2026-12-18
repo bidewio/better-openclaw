@@ -13,6 +13,7 @@ import { generateCaddyfile } from "./generators/caddy.js";
 import { generateClaudeMd } from "./generators/claude-md.js";
 import { generateCloneScripts } from "./generators/clone-repos.js";
 import { generateCloudInit } from "./generators/cloud-init.js";
+import { type ServiceConfig, withServiceConfig } from "./generators/config-mounts.js";
 import { generateEnvFiles } from "./generators/env.js";
 import { applyEnvQuirksToDotenv } from "./generators/env-quirks.js";
 import { generateExternalSkillsInstaller } from "./generators/external-skills.js";
@@ -31,8 +32,8 @@ import { generateScripts } from "./generators/scripts.js";
 import {
 	generateSearxngSettings,
 	SEARXNG_SETTINGS_PATH,
+	searxngServiceConfig,
 	withSearxngSecret,
-	withSearxngSettings,
 } from "./generators/searxng.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { generateStackManifest } from "./generators/stack-manifest.js";
@@ -244,9 +245,34 @@ export function generate(
 		composeResult.files["docker-compose.yml"] ?? "",
 		input.primaryFramework,
 	);
-	const hasSearxng = resolved.services.some((s) => s.definition.id === "searxng");
+	const hasService = (id: string) => resolved.services.some((s) => s.definition.id === id);
+	const hasSearxng = hasService("searxng");
+	// Generated config the services read (the files themselves are written below).
+	const serviceConfig: Record<string, ServiceConfig> = {
+		...(hasSearxng ? { searxng: searxngServiceConfig } : {}),
+		...(hasService("prometheus")
+			? {
+					prometheus: {
+						mounts: [
+							{ source: "prometheus/prometheus.yml", target: "/etc/prometheus/prometheus.yml" },
+						],
+					},
+				}
+			: {}),
+		...(hasService("grafana")
+			? {
+					grafana: {
+						mounts: [
+							{ source: "config/grafana/grafana.ini", target: "/etc/grafana/grafana.ini" },
+							{ source: "config/grafana/provisioning", target: "/etc/grafana/provisioning" },
+							{ source: "config/grafana/dashboards", target: "/var/lib/grafana/dashboards" },
+						],
+					},
+				}
+			: {}),
+	};
 	for (const [filename, content] of Object.entries(composeResult.files)) {
-		let out = hasSearxng ? withSearxngSettings(content) : content;
+		let out = withServiceConfig(content, serviceConfig);
 		// Traefik labels for agent containers outside the registry (non-OpenClaw gateways, companions).
 		if (filename === "docker-compose.yml" && input.proxy === "traefik" && input.domain) {
 			out = withAgentTraefikLabels(out, agents, input.domain);

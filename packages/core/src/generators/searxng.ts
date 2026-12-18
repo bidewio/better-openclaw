@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import type { ServiceConfig } from "./config-mounts.js";
 
 /**
  * SearXNG settings for full stacks. The image seeds a settings file that only
@@ -30,21 +30,11 @@ export function generateSearxngSettings(): string {
 	].join("\n");
 }
 
-/** Mount the settings file into the searxng service of a compose file, if it has one. */
-export function withSearxngSettings(compose: string): string {
-	const doc = parseYaml(compose) as {
-		services?: Record<string, { volumes?: string[]; environment?: Record<string, string> }>;
-	} | null;
-	const svc = doc?.services?.searxng;
-	if (!doc || !svc) return compose;
-	svc.volumes = [...(svc.volumes ?? []), `./${SEARXNG_SETTINGS_PATH}:${CONTAINER_PATH}:ro`];
-	svc.environment = {
-		...(svc.environment ?? {}),
-		SEARXNG_SETTINGS_PATH: CONTAINER_PATH,
-		SEARXNG_SECRET: "${SEARXNG_SECRET}",
-	};
-	return stringifyYaml(doc, { lineWidth: 120, nullStr: "" });
-}
+/** How the searxng service picks up the settings (see withServiceConfig). */
+export const searxngServiceConfig: ServiceConfig = {
+	mounts: [{ source: SEARXNG_SETTINGS_PATH, target: CONTAINER_PATH }],
+	environment: { SEARXNG_SETTINGS_PATH: CONTAINER_PATH, SEARXNG_SECRET: "${SEARXNG_SECRET}" },
+};
 
 /** Add SEARXNG_SECRET to a generated .env when it isn't there. */
 export function withSearxngSecret(env: string, generate: boolean): string {

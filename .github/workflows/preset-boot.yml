@@ -97,6 +97,21 @@ jobs:
           $CLI verify --dir stack --runtime
           $CLI history --dir stack
 
+      - name: Monitoring reads its generated config
+        if: hashFiles('stack/prometheus/prometheus.yml') != ''
+        working-directory: stack
+        run: |
+          # Prometheus loaded our scrape config (the image's own has only "prometheus").
+          docker compose exec -T prometheus wget -qO- http://localhost:9090/api/v1/status/config \
+            | grep -q 'job_name: openclaw-gateway'
+          # Grafana provisioned the Prometheus datasource and the stack dashboard.
+          if docker compose ps --services | grep -qx grafana; then
+            pass="$(grep '^GF_SECURITY_ADMIN_PASSWORD=' .env | cut -d= -f2-)"
+            api() { docker compose exec -T grafana curl -sf -u "admin:${pass}" "http://localhost:3000$1"; }
+            api /api/datasources/name/Prometheus | grep -q '"type":"prometheus"'
+            api "/api/search?query=OpenClaw" | grep -q '"type":"dash-db"'
+          fi
+
       - name: Fork
         if: matrix.preset == 'minimal'
         run: |

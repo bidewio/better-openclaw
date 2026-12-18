@@ -44,6 +44,7 @@ import { resolve } from "./resolver.js";
 import { getServiceById } from "./services/registry.js";
 import { generateKubernetesTarget } from "./targets/kubernetes/index.js";
 import { generateSandboxTarget } from "./targets/sandbox/index.js";
+import { generateTerraformTarget } from "./targets/terraform.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
 	GeneratedFiles,
@@ -137,6 +138,11 @@ export function generate(
 		estimatedMemoryMB: resolved.estimatedMemoryMB,
 	});
 
+	if (input.deployTarget === "terraform" && input.vpsProvider === "ssh") {
+		throw new StackConfigError(
+			"Terraform creates the server, so it takes hetzner, digitalocean or linode; for an existing machine use --deploy vps --vps-provider ssh.",
+		);
+	}
 	if (input.deployTarget === "kubernetes") {
 		// The chart runs every service in the cluster: nothing may be left to the host.
 		if (input.openclawInstallMethod === "direct") {
@@ -469,7 +475,11 @@ export function generate(
 	}
 
 	// Cloud-init deploy target (also the user data for "vps" provisioning)
-	if (input.deployTarget === "cloud-init" || input.deployTarget === "vps") {
+	if (
+		input.deployTarget === "cloud-init" ||
+		input.deployTarget === "vps" ||
+		input.deployTarget === "terraform"
+	) {
 		const mainCompose = composeResult.files["docker-compose.yml"] ?? "";
 		files["cloud-init.yml"] = generateCloudInit({
 			composeYaml: mainCompose,
@@ -494,8 +504,13 @@ export function generate(
 		}
 	}
 
-	// Kubernetes: a Helm chart translated from the compose files and generated config
-	if (input.deployTarget === "kubernetes") {
+	// Kubernetes: a Helm chart translated from the compose files and generated config.
+	// Terraform's cluster module installs it too, when every service can run in a cluster.
+	const chartForTerraform =
+		input.deployTarget === "terraform" &&
+		input.openclawInstallMethod !== "direct" &&
+		input.deploymentType !== "bare-metal";
+	if (input.deployTarget === "kubernetes" || chartForTerraform) {
 		const k8s = generateKubernetesTarget(
 			{ ...files, ...composeForKubernetes },
 			{
@@ -506,6 +521,15 @@ export function generate(
 			},
 		);
 		Object.assign(files, k8s.files);
+	}
+
+	// Terraform / OpenTofu: a server booted with cloud-init.yml, and a cluster running the chart
+	if (input.deployTarget === "terraform") {
+		const ir = buildStackIR(resolved, input);
+		Object.assign(
+			files,
+			generateTerraformTarget(ir, { provider: input.vpsProvider, withCluster: chartForTerraform }),
+		);
 	}
 
 	// NemoClaw deploy target (NVIDIA hardened sandbox)

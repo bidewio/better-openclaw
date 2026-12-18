@@ -49,12 +49,12 @@ const generateCmd = new Command("generate")
 	.option("--output-format <fmt>", "Output format: directory, tar, zip", "directory")
 	.option(
 		"--deploy <target>",
-		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (launchers for 11 sandbox platforms), kubernetes (Helm chart), nemoclaw",
+		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (launchers for 11 sandbox platforms), kubernetes (Helm chart), terraform (Terraform/OpenTofu server or cluster), nemoclaw",
 		"local",
 	)
 	.option(
 		"--vps-provider <provider>",
-		"With --deploy vps: hetzner, digitalocean, linode, ssh (default: all)",
+		"With --deploy vps or terraform: hetzner, digitalocean, linode, ssh (vps only) (default: all)",
 	)
 	.option(
 		"--sandbox-provider <provider>",

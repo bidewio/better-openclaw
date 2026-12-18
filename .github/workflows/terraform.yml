@@ -1,0 +1,63 @@
+name: Terraform modules
+
+# Generates stacks with `--deploy terraform` and checks every module with
+# OpenTofu and Terraform: formatting, provider install, and validation.
+# Nothing is applied (that would need cloud accounts).
+on:
+  pull_request:
+    paths:
+      - "packages/core/src/targets/terraform.ts"
+      - "packages/core/src/targets/vps.ts"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [tofu, terraform]
+        proxy: [caddy, none]
+    env:
+      DISABLE_ANALYTICS: "true"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @better-openclaw/core --filter create-better-openclaw build
+
+      - name: Generate
+        run: |
+          domain=""
+          [ "${{ matrix.proxy }}" = none ] || domain="--domain example.com"
+          node packages/cli/dist/index.mjs stack --preset researcher --yes --reproducible \
+            --deploy terraform --proxy ${{ matrix.proxy }} $domain
+
+      - if: matrix.tool == 'tofu'
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_wrapper: false
+      - if: matrix.tool == 'terraform'
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Format, init and validate every module
+        working-directory: stack/terraform
+        run: |
+          ${{ matrix.tool }} fmt -check -diff -recursive
+          for dir in server/* cluster/*; do
+            [ -d "$dir" ] || continue
+            echo "::group::$dir"
+            (cd "$dir" && ${{ matrix.tool }} init -backend=false -input=false && ${{ matrix.tool }} validate)
+            echo "::endgroup::"
+          done

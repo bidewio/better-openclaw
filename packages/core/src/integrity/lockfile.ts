@@ -89,7 +89,13 @@ export function normalizeForHash(path: string, content: string): string {
 	if (isEnvFile(path)) return envKeysOf(content).join("\n");
 	if (path.endsWith(".json")) {
 		try {
-			return canonicalJson(stripTimestamps(JSON.parse(content)));
+			const parsed = JSON.parse(content);
+			// OpenClaw keeps its own bookkeeping in openclaw.json's `meta` (the version
+			// that last wrote it, migrations it ran) and rewrites it at every start.
+			if (path.endsWith("openclaw.json") && parsed && typeof parsed === "object") {
+				delete (parsed as Record<string, unknown>).meta;
+			}
+			return canonicalJson(stripTimestamps(parsed));
 		} catch {
 			// Not valid JSON: fall through to line handling.
 		}

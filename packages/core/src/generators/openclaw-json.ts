@@ -528,7 +528,9 @@ export function generateOpenClawConfig(
 				// current OpenClaw reads the map as a legacy allowlist and refuses to start.
 				modelPolicy: { allow: Object.keys(agentsModels) },
 				workspace: isDocker ? "/home/node/.openclaw/workspace" : "./workspace",
-				compaction: { mode: "safeguard" },
+				// OpenClaw 2026.12 retired `mode: "safeguard"` (its compaction default now) and
+				// rewrites the file without it; written as it keeps it, so the file stays put.
+				compaction: {},
 				maxConcurrent: 4,
 				subagents: {
 					maxConcurrent: 8,
@@ -556,6 +558,8 @@ export function generateOpenClawConfig(
 						}
 					: {}),
 			},
+			// The default agent, which OpenClaw adds to the file itself when it is missing.
+			entries: { main: {} },
 		},
 		messages: {
 			ackReactionScope: "group-mentions",

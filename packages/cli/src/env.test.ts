@@ -7,6 +7,7 @@ import {
 	checkEnvironment,
 	createBaseline,
 	type EnvRunner,
+	errorDetail,
 	resetEnvironment,
 	seedEnvironment,
 } from "./env.js";
@@ -132,5 +133,19 @@ describe("env commands", () => {
 		const dir = stack();
 		const { run } = fakeDocker(dir);
 		expect(() => resetEnvironment(dir, { run })).toThrow(/No baseline/);
+	});
+});
+
+describe("errorDetail", () => {
+	it("drops Docker Compose warnings and keeps what the command said", () => {
+		const err = Object.assign(new Error("exit 1"), {
+			stderr:
+				'time="2026-12-18T18:26:09Z" level=warning msg="The \\"GROQ_API_KEY\\" variable is not set."\npsql: error: connection refused\n',
+		});
+		expect(errorDetail(err)).toBe("psql: error: connection refused");
+		const quiet = Object.assign(new Error("exit 1"), {
+			stderr: 'time="x" level=warning msg="The \\"A\\" variable is not set."\n',
+		});
+		expect(errorDetail(quiet)).toBe("");
 	});
 });

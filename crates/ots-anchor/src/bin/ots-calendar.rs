@@ -15,23 +15,33 @@ use tiny_http::{Header, Method, Request, Response, Server};
 const USAGE: &str = "ots-calendar: an OpenTimestamps calendar anchored to Solana
 
 Usage:
-  ots-calendar --data <dir> --public-url <url> --keypair <file> [options]
+  ots-calendar --data <dir> --public-url <url> (--keypair <file> | --seed <hex>) [options]
+  ots-calendar health [--url <url>]     exit 0 when the calendar answers
 
-Options:
-  --rpc <url>         Solana JSON-RPC endpoint (default: https://api.devnet.solana.com)
-  --cluster <name>    Cluster written into proofs: mainnet-beta, devnet, testnet...
+Options (each also read from the environment variable shown):
+  --data <dir>        OTS_DATA
+  --public-url <url>  OTS_PUBLIC_URL: the address clients reach, written into proofs
+  --keypair <file>    OTS_KEYPAIR: a Solana CLI keypair file
+  --seed <hex>        OTS_SEED: or the payer's 32-byte secret seed, as 64 hex digits
+  --rpc <url>         OTS_RPC: Solana JSON-RPC endpoint (default: https://api.devnet.solana.com)
+  --cluster <name>    OTS_CLUSTER: written into proofs: mainnet-beta, devnet, testnet...
                       (default: devnet)
-  --listen <addr>     Address to serve on (default: 0.0.0.0:14788)
-  --interval <secs>   Seconds between anchoring rounds (default: 600)
+  --listen <addr>     OTS_LISTEN: address to serve on (default: 0.0.0.0:14788)
+  --interval <secs>   OTS_INTERVAL: seconds between anchoring rounds (default: 600)
 
-The keypair is a Solana CLI keypair file (solana-keygen new -o calendar.json)
-and pays one transaction fee per round. Clients stamp with
+The payer (solana-keygen new -o calendar.json, or any 32-byte seed) pays one
+transaction fee per round; its address is logged at start and shown at /. Clients stamp with
   ots-anchor stamp <file> --calendar <public-url>";
+
+enum Payer {
+    File(PathBuf),
+    Seed(String),
+}
 
 struct Config {
     data: PathBuf,
     public_url: String,
-    keypair: PathBuf,
+    payer: Payer,
     rpc: String,
     cluster: String,
     listen: String,
@@ -39,15 +49,34 @@ struct Config {
 }
 
 fn parse(args: &[String]) -> Result<Config, String> {
+    // A flag, else its OTS_* variable (non-empty).
     let get = |name: &str| -> Option<String> {
-        let i = args.iter().position(|a| a == &format!("--{name}"))?;
-        args.get(i + 1).cloned()
+        let flag = format!("--{name}");
+        if let Some(i) = args.iter().position(|a| a == &flag) {
+            return args.get(i + 1).cloned();
+        }
+        let var = format!("OTS_{}", name.to_uppercase().replace('-', "_"));
+        std::env::var(var).ok().filter(|v| !v.trim().is_empty())
     };
-    let need = |v: Option<String>, name: &str| v.ok_or(format!("--{name} is required\n\n{USAGE}"));
+    let need = |v: Option<String>, name: &str| {
+        v.ok_or(format!(
+            "--{name} (or OTS_{}) is required\n\n{USAGE}",
+            name.to_uppercase().replace('-', "_")
+        ))
+    };
+    let payer = match (get("keypair"), get("seed")) {
+        (Some(file), _) => Payer::File(file.into()),
+        (None, Some(seed)) => Payer::Seed(seed),
+        (None, None) => {
+            return Err(format!(
+                "a payer is required: --keypair or --seed\n\n{USAGE}"
+            ))
+        }
+    };
     Ok(Config {
         data: need(get("data"), "data")?.into(),
         public_url: need(get("public-url"), "public-url")?,
-        keypair: need(get("keypair"), "keypair")?.into(),
+        payer,
         rpc: get("rpc").unwrap_or("https://api.devnet.solana.com".into()),
         cluster: get("cluster").unwrap_or("devnet".into()),
         listen: get("listen").unwrap_or("0.0.0.0:14788".into()),
@@ -59,6 +88,26 @@ fn parse(args: &[String]) -> Result<Config, String> {
             .transpose()?
             .unwrap_or(600),
     })
+}
+
+/// For container health checks: the slim image has no curl.
+fn health(args: &[String]) -> ExitCode {
+    let url = args
+        .iter()
+        .position(|a| a == "--url")
+        .and_then(|i| args.get(i + 1).cloned())
+        .unwrap_or_else(|| {
+            let listen = std::env::var("OTS_LISTEN").unwrap_or("0.0.0.0:14788".into());
+            let port = listen.rsplit(':').next().unwrap_or("14788").to_string();
+            format!("http://127.0.0.1:{port}/")
+        });
+    match ureq::get(&url).timeout(Duration::from_secs(5)).call() {
+        Ok(_) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{url}: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn now() -> u64 {
@@ -74,9 +123,12 @@ fn log(msg: &str) {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") || args.is_empty() {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
+    }
+    if args.first().map(String::as_str) == Some("health") {
+        return health(&args[1..]);
     }
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
@@ -89,9 +141,20 @@ fn main() -> ExitCode {
 
 fn run(args: Vec<String>) -> Result<(), String> {
     let cfg = parse(&args)?;
-    let key_text = std::fs::read_to_string(&cfg.keypair)
-        .map_err(|e| format!("{}: {e}", cfg.keypair.display()))?;
-    let payer = Keypair::from_json(&key_text).map_err(|e| e.to_string())?;
+    let payer = match &cfg.payer {
+        Payer::File(path) => {
+            let text =
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            Keypair::from_json(&text).map_err(|e| e.to_string())?
+        }
+        Payer::Seed(hex_seed) => {
+            let seed: [u8; 32] = hex::decode(hex_seed.trim())
+                .ok()
+                .and_then(|b| b.try_into().ok())
+                .ok_or("the seed must be 32 bytes as 64 hex digits")?;
+            Keypair::from_seed(seed)
+        }
+    };
     let payer_b58 = base58::encode(&payer.pubkey());
     let cal = Calendar::open(&cfg.data, &cfg.public_url).map_err(|e| e.to_string())?;
     let cal = Arc::new(Mutex::new(cal));

@@ -6,6 +6,7 @@ published together with the same version. The web changelog
 
 ## Unreleased
 
+- `--deploy terraform`: Terraform/OpenTofu modules for one server on Hetzner, DigitalOcean or Linode (with a firewall, booted from `cloud-init.yml`) and a DigitalOcean Kubernetes cluster that runs the chart's installer. Checked with `tofu` and `terraform` in CI.
 - `--deploy kubernetes`: a Helm chart translated from the generated compose files, an install script that turns `.env` into a Secret, Gateway API routes, and a nightly boot on kind.
 - Fix: PostgreSQL no longer mounts `postgres/init-databases.sh` when no service needs its own database. The file wasn't generated, so Docker created a directory in its place and the postgres entrypoint failed on it.
 - Fix: generated `openclaw.json` is accepted by the current OpenClaw image (2026.12). Keys it no longer has are gone, exec policy is written as `tools.exec.mode`, the model list carries an explicit `modelPolicy`, and web search uses the stack's SearXNG when present (Brave otherwise) with its plugin enabled. Before this, the gateway refused to start in every generated stack.

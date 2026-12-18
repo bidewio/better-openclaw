@@ -76,6 +76,7 @@ export const DeployTargetSchema = z.enum([
 	"vps",
 	"sandbox",
 	"kubernetes",
+	"terraform",
 ]);
 
 export const VpsProviderSchema = z.enum(["hetzner", "digitalocean", "linode", "ssh"]);

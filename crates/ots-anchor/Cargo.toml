@@ -16,6 +16,10 @@ default = ["client", "cli"]
 # Calendar client, Bitcoin header lookups (Esplora) and Solana RPC: needs the network.
 client = ["dep:ureq", "dep:serde_json", "dep:rand"]
 cli = ["client"]
+# Posting memo transactions to Solana.
+solana = ["client", "dep:ed25519-dalek", "dep:base64"]
+# The aggregating calendar server (the `ots-calendar` binary).
+calendar = ["solana", "dep:tiny_http"]
 
 [dependencies]
 sha2 = "0.10"
@@ -27,8 +31,16 @@ thiserror = "2"
 ureq = { version = "2", optional = true, default-features = false, features = ["tls", "json"] }
 serde_json = { version = "1", optional = true }
 rand = { version = "0.8", optional = true }
+ed25519-dalek = { version = "2", optional = true }
+base64 = { version = "0.22", optional = true }
+tiny_http = { version = "0.12", optional = true }
 
 [[bin]]
 name = "ots-anchor"
 path = "src/bin/ots-anchor.rs"
 required-features = ["cli"]
+
+[[bin]]
+name = "ots-calendar"
+path = "src/bin/ots-calendar.rs"
+required-features = ["calendar"]

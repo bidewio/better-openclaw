@@ -67,25 +67,26 @@ export async function writeProject(
 		}
 	}
 
-	await withOpenClawAccess(projectDir, () =>
-		writeFiles(projectDir, files, sortedPaths, options?.logger),
-	);
+	// The archive is made inside the same access window: when openclaw/ had to be
+	// borrowed for the write, its files are readable only until it's handed back.
+	await withOpenClawAccess(projectDir, async () => {
+		await writeFiles(projectDir, files, sortedPaths, options?.logger);
 
-	options?.logger?.log({
-		level: "info",
-		category: "file_operation",
-		message: `Written ${sortedPaths.length} files to ${projectDir}`,
-		outcome: "success",
-		filesAffected: { created: sortedPaths },
+		options?.logger?.log({
+			level: "info",
+			category: "file_operation",
+			message: `Written ${sortedPaths.length} files to ${projectDir}`,
+			outcome: "success",
+			filesAffected: { created: sortedPaths },
+		});
+
+		options?.afterWrite?.();
+
+		const fmt = options?.outputFormat;
+		if (fmt === "tar" || fmt === "zip") {
+			await createArchive(projectDir, fmt);
+		}
 	});
-
-	options?.afterWrite?.();
-
-	// Create archive if requested
-	const fmt = options?.outputFormat;
-	if (fmt === "tar" || fmt === "zip") {
-		await createArchive(projectDir, fmt);
-	}
 }
 
 /**
@@ -147,7 +148,9 @@ export function readProjectFile(projectDir: string, path: string): string {
 			{ encoding: "utf8" },
 		);
 		if (result.status !== 0) {
-			if (/no such file/i.test(result.stderr ?? "")) {
+			// Only busybox cat's own report about the file means it's missing; any other
+			// failure (Docker, the mount) keeps the original error.
+			if (/^cat: can't open '\/d\/.*': No such file or directory$/m.test(result.stderr ?? "")) {
 				throw Object.assign(new Error(`${full}: no such file`), { code: "ENOENT", path: full });
 			}
 			throw err;

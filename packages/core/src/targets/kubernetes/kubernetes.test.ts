@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -549,5 +549,36 @@ describe("Kubernetes target after review", () => {
 		const long = "a".repeat(60);
 		expect(releaseName(long).length).toBeLessThanOrEqual(53);
 		expect(releaseName(long)).toBe(releaseName(long));
+	});
+});
+
+describe("install.sh checks", () => {
+	const script = () => chartFor("minimal").files["kubernetes/install.sh"] ?? "";
+	const releaseCheck = (name: string) => {
+		const line = script()
+			.split("\n")
+			.find((l) => l.startsWith('[[ "$RELEASE" =~'));
+		const r = spawnSync("bash", ["-c", `RELEASE=${JSON.stringify(name)}\n${line}`], {
+			encoding: "utf-8",
+		});
+		return r.status === 0;
+	};
+
+	it("accepts only release names Helm accepts", () => {
+		for (const ok of ["demo", "my-stack", "a.b", "x1.y-2"]) expect(releaseCheck(ok), ok).toBe(true);
+		for (const bad of ["BAD", "a_b", "-a", "a-", "a..b", "a b"])
+			expect(releaseCheck(bad), bad).toBe(false);
+	});
+
+	it("keeps earlier overrides and needs a Helm that can", () => {
+		expect(script()).toContain("--reset-then-reuse-values");
+		const block = script().slice(
+			script().indexOf('case "$helm_version"'),
+			script().indexOf("esac") + 4,
+		);
+		const accepts = (v: string) =>
+			spawnSync("bash", ["-c", `helm_version=${v}\n${block}`], { encoding: "utf-8" }).status === 0;
+		for (const ok of ["v3.14.0", "v3.19.2", "v4.0.1"]) expect(accepts(ok), ok).toBe(true);
+		for (const bad of ["v3.13.3", "v3.2.0", "v2.17.0", ""]) expect(accepts(bad), bad).toBe(false);
 	});
 });

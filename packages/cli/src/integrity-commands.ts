@@ -40,7 +40,9 @@ function diskDrift(dir: string, expected: Record<string, string>): FileDrift[] {
 		try {
 			onDisk[path] = readProjectFile(dir, path);
 		} catch (err) {
-			if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+			// ENOTDIR: a file now stands where a directory of the stack was.
+			const code = (err as NodeJS.ErrnoException).code;
+			if (code !== "ENOENT" && code !== "ENOTDIR") throw err;
 		}
 	}
 	const actual = hashFiles(onDisk);

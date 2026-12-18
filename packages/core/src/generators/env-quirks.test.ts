@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { generate } from "../generate.js";
 import { getServiceById } from "../services/registry.js";
+import { parseDotenv } from "../targets/kubernetes/interpolate.js";
 import type { GenerationInput } from "../types.js";
 import { applyEnvQuirksToDotenv } from "./env-quirks.js";
 
-const env = (content: string) =>
-	new Map(
-		content
-			.split("\n")
-			.map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/))
-			.filter((m): m is RegExpMatchArray => !!m)
-			.map((m) => [m[1] ?? "", m[2] ?? ""]),
-	);
+// As Compose reads .env: `${KEY}` references expanded.
+const env = (content: string) => parseDotenv(content);
 
 describe("env quirks in compose stacks", () => {
 	it("gives Convex the secrets it accepts, as add-on stacks do", () => {
@@ -67,5 +62,26 @@ describe("hindsight", () => {
 			true,
 		);
 		expect(out).toContain("HINDSIGHT_DB_PASSWORD=s3cr3t\n");
+	});
+});
+
+describe("keys that must be equal", () => {
+	it("writes the later key as a reference to the earlier one, in either declaration order", () => {
+		const gen = (services: string[]) =>
+			generate({
+				projectName: "s",
+				services,
+				skillPacks: [],
+				aiProviders: [],
+				proxy: "none",
+				generateSecrets: true,
+				openclawVersion: "latest",
+			} as unknown as GenerationInput).files[".env"] ?? "";
+		// n8n: the quirk sits on the later key.
+		expect(gen(["n8n", "postgresql"])).toMatch(/^DB_POSTGRESDB_PASSWORD=\$\{N8N_DB_PASSWORD\}$/m);
+		// Convex: the quirk sits on the earlier key, so the later one references it.
+		const convex = gen(["convex"]);
+		expect(convex).toMatch(/^INSTANCE_SECRET=[0-9a-f]{64}$/m);
+		expect(convex).toMatch(/^CONVEX_INSTANCE_SECRET=\$\{INSTANCE_SECRET\}$/m);
 	});
 });

@@ -9,8 +9,8 @@ import { pickSizeTier } from "./vps.js";
  *
  * `server/<provider>/` creates one server with a firewall and boots it with the
  * generated cloud-init.yml, the same user data the VPS scripts use.
- * `cluster/digitalocean/` creates a managed Kubernetes cluster and runs the
- * chart's install.sh against it, so `.env` never enters Terraform's state.
+ * `cluster/<provider>/` creates a managed Kubernetes cluster (DOKS or LKE) and
+ * runs the chart's install.sh against it, so `.env` never enters Terraform's state.
  *
  * API tokens come from the providers' own environment variables, not variables.
  */
@@ -308,55 +308,58 @@ output "agent_url" {
 	};
 }
 
-/** DigitalOcean Kubernetes, then the chart's install.sh with the new cluster's kubeconfig. */
-function digitaloceanCluster(ir: StackIR): Record<string, string> {
+/** Managed Kubernetes: the providers that offer it. Hetzner has none. */
+export type ClusterProvider = "digitalocean" | "linode";
+export const CLUSTER_PROVIDERS: ClusterProvider[] = ["digitalocean", "linode"];
+const CLUSTER_PRODUCT: Record<ClusterProvider, string> = {
+	digitalocean: "DigitalOcean Kubernetes (DOKS)",
+	linode: "Linode Kubernetes Engine (LKE)",
+};
+
+interface ClusterParts {
+	provider: keyof typeof PROVIDERS;
+	region: string;
+	nodeSize: string;
+	versionHelp: string;
+	/** Data sources and the cluster resource, named `<type>.stack`. */
+	resources: string;
+	/** Expressions for the cluster id and its raw kubeconfig. */
+	id: string;
+	kubeconfig: string;
+}
+
+function clusterParts(ir: StackIR, provider: ClusterProvider): ClusterParts {
 	const size = pickSizeTier(ir.resources.estimatedMemoryMB);
+	if (provider === "linode") {
+		return {
+			provider: "linode",
+			region: "us-east",
+			nodeSize: size.linode,
+			versionHelp: 'Kubernetes minor version, e.g. \\"1.34\\". Empty: the first version LKE lists.',
+			resources: `data "linode_lke_versions" "available" {}
+
+resource "linode_lke_cluster" "stack" {
+  label       = var.name
+  region      = var.region
+  k8s_version = coalesce(var.kubernetes_version, data.linode_lke_versions.available.versions[0].id)
+
+  pool {
+    type  = var.node_size
+    count = var.node_count
+  }
+}`,
+			id: "linode_lke_cluster.stack.id",
+			kubeconfig: "base64decode(linode_lke_cluster.stack.kubeconfig)",
+		};
+	}
 	return {
-		"versions.tf": versionsTf(["digitalocean", "local"]),
-		"variables.tf": `variable "name" {
-  description = "Cluster name."
-  type        = string
-  default     = ${hcl(ir.projectName)}
-}
-
-variable "region" {
-  type    = string
-  default = "nyc3"
-}
-
-variable "node_size" {
-  description = "Node size. The default fits the whole stack (${ir.resources.estimatedMemoryMB} MB estimated) on one node, plus system pods."
-  type        = string
-  default     = ${hcl(size.digitalocean)}
-}
-
-variable "node_count" {
-  type    = number
-  default = 1
-}
-
-variable "kubernetes_version_prefix" {
-  description = "Newest available patch of this minor version, e.g. \\"1.34.\\". Empty: the newest."
-  type        = string
-  default     = ""
-}
-
-variable "gateway" {
-  description = "Publish routes through a Gateway API controller. A new DOKS cluster has none: install one (and its CRDs) first, and set gateway.domain and gateway.parentRefs in the chart's values."
-  type        = bool
-  default     = false
-}
-
-variable "install" {
-  description = "Run ../../../kubernetes/install.sh against the cluster after it's created. Needs kubectl and Helm 3.14+ where Terraform runs."
-  type        = bool
-  default     = true
-}
-`,
-		"main.tf": `provider "digitalocean" {}
-
-data "digitalocean_kubernetes_versions" "available" {
-  version_prefix = var.kubernetes_version_prefix
+		provider: "digitalocean",
+		region: "nyc3",
+		nodeSize: size.digitalocean,
+		versionHelp:
+			'Newest available patch of this minor version, e.g. \\"1.34.\\". Empty: the newest.',
+		resources: `data "digitalocean_kubernetes_versions" "available" {
+  version_prefix = var.kubernetes_version
 }
 
 resource "digitalocean_kubernetes_cluster" "stack" {
@@ -370,12 +373,65 @@ resource "digitalocean_kubernetes_cluster" "stack" {
     size       = var.node_size
     node_count = var.node_count
   }
+}`,
+		id: "digitalocean_kubernetes_cluster.stack.id",
+		kubeconfig: "digitalocean_kubernetes_cluster.stack.kube_config[0].raw_config",
+	};
 }
+
+/** A managed cluster, then the chart's install.sh with the new cluster's kubeconfig. */
+function clusterModule(ir: StackIR, provider: ClusterProvider): Record<string, string> {
+	const c = clusterParts(ir, provider);
+	return {
+		"versions.tf": versionsTf([c.provider, "local"]),
+		"variables.tf": `variable "name" {
+  description = "Cluster name."
+  type        = string
+  default     = ${hcl(ir.projectName)}
+}
+
+variable "region" {
+  type    = string
+  default = ${hcl(c.region)}
+}
+
+variable "node_size" {
+  description = "Node size. The default fits the whole stack (${ir.resources.estimatedMemoryMB} MB estimated) on one node, plus system pods."
+  type        = string
+  default     = ${hcl(c.nodeSize)}
+}
+
+variable "node_count" {
+  type    = number
+  default = 1
+}
+
+variable "kubernetes_version" {
+  description = "${c.versionHelp}"
+  type        = string
+  default     = ""
+}
+
+variable "gateway" {
+  description = "Publish routes through a Gateway API controller. A new ${CLUSTER_PRODUCT[provider].replace(/ \(.*/, "")} cluster has none: install one (and its CRDs) first, and set gateway.domain and gateway.parentRefs in the chart's values."
+  type        = bool
+  default     = false
+}
+
+variable "install" {
+  description = "Run ../../../kubernetes/install.sh against the cluster after it's created. Needs kubectl and Helm 3.14+ where Terraform runs."
+  type        = bool
+  default     = true
+}
+`,
+		"main.tf": `provider "${c.provider}" {}
+
+${c.resources}
 
 # Written next to this module so kubectl and helm can use it; kept out of git.
 resource "local_sensitive_file" "kubeconfig" {
   filename        = "\${path.module}/kubeconfig"
-  content         = digitalocean_kubernetes_cluster.stack.kube_config[0].raw_config
+  content         = ${c.kubeconfig}
   file_permission = "0600"
 }
 
@@ -384,7 +440,7 @@ resource "local_sensitive_file" "kubeconfig" {
 # changing .env, run kubernetes/install.sh yourself (KUBECONFIG=<this>/kubeconfig).
 resource "terraform_data" "install" {
   count            = var.install ? 1 : 0
-  triggers_replace = [digitalocean_kubernetes_cluster.stack.id]
+  triggers_replace = [${c.id}]
 
   provisioner "local-exec" {
     command = "bash \${path.module}/../../../kubernetes/install.sh --set gateway.enabled=\${var.gateway}"
@@ -395,7 +451,7 @@ resource "terraform_data" "install" {
 }
 `,
 		"outputs.tf": `output "cluster_id" {
-  value = digitalocean_kubernetes_cluster.stack.id
+  value = ${c.id}
 }
 
 output "kubeconfig_path" {
@@ -415,7 +471,12 @@ crash.log
 kubeconfig
 `;
 
-function readme(ir: StackIR, providers: TerraformProvider[], withCluster: boolean): string {
+function readme(
+	ir: StackIR,
+	providers: TerraformProvider[],
+	clusters: ClusterProvider[],
+	withChart: boolean,
+): string {
 	const size = pickSizeTier(ir.resources.estimatedMemoryMB);
 	const def: Record<TerraformProvider, string> = {
 		hetzner: size.hetzner,
@@ -447,15 +508,22 @@ function readme(ir: StackIR, providers: TerraformProvider[], withCluster: boolea
 			.map((p) => (p === 22 ? "22 (SSH, narrow it with `ssh_source_ranges`)" : String(p)))
 			.join(", ")}.`,
 		"",
-		...(withCluster
+		...(clusters.length
 			? [
-					"## Kubernetes on DigitalOcean",
+					"## Kubernetes",
 					"",
-					"`cluster/digitalocean/` creates a managed cluster, writes its kubeconfig next to the module, and runs `../kubernetes/install.sh` against it. The installer reads `../.env` when it runs, so your secrets stay out of Terraform's state. It needs `kubectl` and Helm 3.14+ on the machine running Terraform (or set `install=false` and run it yourself).",
+					"Each `cluster/<provider>/` module creates a managed cluster, writes its kubeconfig next to the module, and runs `../kubernetes/install.sh` against it. The installer reads `../.env` when it runs, so your secrets stay out of Terraform's state. It needs `kubectl` and Helm 3.14+ on the machine running Terraform (or set `install=false` and run it yourself).",
+					"",
+					"| Module | Service | Token | Default node |",
+					"|---|---|---|---|",
+					...clusters.map(
+						(p) =>
+							`| \`cluster/${p}/\` | ${CLUSTER_PRODUCT[p]} | \`${TOKEN_ENV[p]}\` | ${def[p]} |`,
+					),
 					"",
 					"```bash",
-					"cd cluster/digitalocean",
-					"export DIGITALOCEAN_TOKEN=...",
+					`cd cluster/${clusters[0]}`,
+					`export ${TOKEN_ENV[clusters[0] ?? "digitalocean"]}=...`,
 					"tofu init && tofu apply",
 					`KUBECONFIG=$(tofu output -raw kubeconfig_path) kubectl -n ${k8sName(ir.projectName)} get pods`,
 					"```",
@@ -463,6 +531,13 @@ function readme(ir: StackIR, providers: TerraformProvider[], withCluster: boolea
 					`After changing \`../.env\`, run \`../kubernetes/install.sh\` again with that \`KUBECONFIG\` (release \`${releaseName(k8sName(ir.projectName))}\`). Terraform reruns the installer only when it replaces the cluster.`,
 					"",
 					"Routes are off on a new cluster, which has no Gateway API controller. Reach the agent with `kubectl port-forward`, or install a controller and apply with `-var gateway=true`.",
+					"",
+				]
+			: []),
+		...(withChart && providers.includes("hetzner")
+			? [
+					...(clusters.length ? [] : ["## Kubernetes", ""]),
+					"Hetzner has no managed Kubernetes, so there's no `cluster/hetzner/`: use `server/hetzner/`, or run `../kubernetes/install.sh` against a cluster you run there.",
 					"",
 				]
 			: []),
@@ -495,13 +570,13 @@ export function generateTerraformTarget(
 			files[`terraform/server/${p}/${name}`] = content;
 		}
 	}
-	const withCluster = opts.withCluster && providers.includes("digitalocean");
-	if (withCluster) {
-		for (const [name, content] of Object.entries(digitaloceanCluster(ir))) {
-			files[`terraform/cluster/digitalocean/${name}`] = content;
+	const clusters = opts.withCluster ? CLUSTER_PROVIDERS.filter((p) => providers.includes(p)) : [];
+	for (const p of clusters) {
+		for (const [name, content] of Object.entries(clusterModule(ir, p))) {
+			files[`terraform/cluster/${p}/${name}`] = content;
 		}
 	}
 	files["terraform/.gitignore"] = GITIGNORE;
-	files["terraform/README.md"] = readme(ir, providers, withCluster);
+	files["terraform/README.md"] = readme(ir, providers, clusters, opts.withCluster);
 	return files;
 }

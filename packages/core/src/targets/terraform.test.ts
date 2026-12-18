@@ -29,7 +29,7 @@ const resolveFrom = (dir: string, rel: string) => {
 };
 
 describe("Terraform target", () => {
-	it("emits a server module per provider and a DigitalOcean cluster module", () => {
+	it("emits a server module per provider and a cluster module where there's managed Kubernetes", () => {
 		const files = gen();
 		for (const p of ["hetzner", "digitalocean", "linode"]) {
 			for (const f of ["versions.tf", "variables.tf", "main.tf", "outputs.tf"]) {
@@ -39,6 +39,13 @@ describe("Terraform target", () => {
 		expect(files["terraform/cluster/digitalocean/main.tf"]).toContain(
 			"digitalocean_kubernetes_cluster",
 		);
+		expect(files["terraform/cluster/linode/main.tf"]).toContain("linode_lke_cluster");
+		// LKE hands out its kubeconfig base64-encoded.
+		expect(files["terraform/cluster/linode/main.tf"]).toContain(
+			"base64decode(linode_lke_cluster.stack.kubeconfig)",
+		);
+		expect(Object.keys(files).some((f) => f.startsWith("terraform/cluster/hetzner/"))).toBe(false);
+		expect(files["terraform/README.md"]).toContain("Linode Kubernetes Engine");
 		expect(files["terraform/README.md"]).toContain("tofu apply");
 		expect(files["terraform/.gitignore"]).toMatch(/\*\.tfstate/);
 	});
@@ -48,9 +55,11 @@ describe("Terraform target", () => {
 		const server = files["terraform/server/hetzner/main.tf"] ?? "";
 		const userData = server.match(/file\("\$\{path\.module\}\/([^"]+)"\)/)?.[1] ?? "";
 		expect(files[resolveFrom("terraform/server/hetzner", userData)]).toBeDefined();
-		const cluster = files["terraform/cluster/digitalocean/main.tf"] ?? "";
-		const installer = cluster.match(/bash \$\{path\.module\}\/(\S+install\.sh)/)?.[1] ?? "";
-		expect(resolveFrom("terraform/cluster/digitalocean", installer)).toBe("kubernetes/install.sh");
+		for (const p of ["digitalocean", "linode"]) {
+			const cluster = files[`terraform/cluster/${p}/main.tf`] ?? "";
+			const installer = cluster.match(/bash \$\{path\.module\}\/(\S+install\.sh)/)?.[1] ?? "";
+			expect(resolveFrom(`terraform/cluster/${p}`, installer), p).toBe("kubernetes/install.sh");
+		}
 		expect(files["kubernetes/install.sh"]).toBeDefined();
 	});
 
@@ -68,8 +77,14 @@ describe("Terraform target", () => {
 			expect.arrayContaining(["terraform/server/linode/main.tf"]),
 		);
 		expect(files["terraform/server/hetzner/main.tf"]).toBeUndefined();
-		// The cluster module is DigitalOcean's.
+		expect(files["terraform/cluster/linode/main.tf"]).toBeDefined();
 		expect(files["terraform/cluster/digitalocean/main.tf"]).toBeUndefined();
+	});
+
+	it("says Hetzner has no managed cluster when it's the only provider", () => {
+		const files = gen({ vpsProvider: "hetzner" });
+		expect(Object.keys(files).some((f) => f.startsWith("terraform/cluster/"))).toBe(false);
+		expect(files["terraform/README.md"]).toContain("Hetzner has no managed Kubernetes");
 	});
 
 	it("keeps secrets and tokens out of the modules", () => {

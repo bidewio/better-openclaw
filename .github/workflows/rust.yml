@@ -26,8 +26,60 @@ jobs:
           workspaces: crates/ots-anchor
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+      - run: cargo clippy --all-targets --features calendar -- -D warnings
+      - run: cargo test --features calendar
       - name: Without network features
         run: cargo build --no-default-features
       - name: Verify against a real Bitcoin header
         run: cargo test -- --ignored
+
+  # The calendar against a real Solana validator: stamp, anchor, upgrade, verify.
+  calendar-localnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crates/ots-anchor
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/ots-anchor
+      - run: cargo build --features calendar
+      - name: Install the Solana CLI
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Start a test validator and fund the calendar
+        run: |
+          solana-test-validator --reset --quiet --ledger /tmp/ledger &
+          for i in $(seq 60); do solana -u localhost cluster-version >/dev/null 2>&1 && break; sleep 2; done
+          solana-keygen new --no-bip39-passphrase --silent -o /tmp/calendar.json
+          solana -u localhost airdrop 2 "$(solana-keygen pubkey /tmp/calendar.json)"
+      - name: Stamp, anchor, upgrade and verify
+        run: |
+          B=$PWD/target/debug
+          URL=http://127.0.0.1:14788
+          RPC=http://127.0.0.1:8899
+          "$B/ots-calendar" --data /tmp/cal --public-url $URL --keypair /tmp/calendar.json \
+            --rpc $RPC --cluster localnet --listen 127.0.0.1:14788 --interval 5 > /tmp/calendar.log 2>&1 &
+          cd "$(mktemp -d)"
+          echo "first" > a.txt; echo "second" > b.txt
+          for i in $(seq 30); do curl -sf $URL/ >/dev/null && break; sleep 1; done
+          "$B/ots-anchor" stamp a.txt b.txt --calendar $URL
+          # A round every 5s; finalization takes ~15s on a test validator.
+          anchored() { "$B/ots-anchor" info "$1" | grep -q "verify Solana"; }
+          for i in $(seq 40); do
+            "$B/ots-anchor" upgrade a.txt.ots b.txt.ots --calendar $URL
+            anchored a.txt.ots && anchored b.txt.ots && break
+            sleep 3
+          done
+          "$B/ots-anchor" info a.txt.ots
+          "$B/ots-anchor" verify a.txt.ots --solana-rpc $RPC
+          "$B/ots-anchor" verify b.txt.ots --solana-rpc $RPC
+          echo tampered >> a.txt
+          ! "$B/ots-anchor" verify a.txt.ots --solana-rpc $RPC
+      - name: Calendar log
+        if: always()
+        run: cat /tmp/calendar.log || true

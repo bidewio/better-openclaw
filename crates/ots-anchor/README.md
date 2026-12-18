@@ -10,9 +10,13 @@ OpenTimestamps proofs in Rust, with Solana as a second anchor next to Bitcoin.
   as an unknown attestation, which the format allows, so these proofs still
   open everywhere.
 
-Status: first milestone. Parsing, serialisation, the calendar client, Bitcoin
-verification and the Solana attestation format are in. Posting to Solana, the
-aggregating calendar server and the WASM and Node builds come next.
+- Runs an **OpenTimestamps calendar anchored to Solana** (`ots-calendar`):
+  it batches digests into a Merkle tree and posts each round's root in one
+  memo transaction.
+
+Status: second milestone. Parsing, serialisation, the calendar client, Bitcoin
+verification, the Solana attestation, posting to Solana and the calendar
+server are in. The WASM and Node builds come next.
 
 ## Command line
 
@@ -20,11 +24,42 @@ aggregating calendar server and the WASM and Node builds come next.
 cargo install --path .              # from this directory
 ots-anchor stamp report.pdf         # writes report.pdf.ots (pending)
 ots-anchor upgrade report.pdf.ots   # a few hours later: anchored in Bitcoin
+                                    # (add --calendar <url> to trust your own calendar)
 ots-anchor verify report.pdf.ots    # checks the file and every attestation
 ots-anchor info report.pdf.ots      # prints the proof tree
 ```
 
 `verify` takes `--esplora <url>` and `--solana-rpc <url>` to use your own nodes.
+
+## Calendar server
+
+```bash
+cargo install --path . --features calendar
+solana-keygen new -o calendar.json            # pays one fee per round
+ots-calendar --data ./cal --public-url https://ots.example.com \
+  --keypair calendar.json --rpc https://api.mainnet-beta.solana.com --cluster mainnet-beta
+```
+
+It speaks the calendar protocol the reference client uses, so any
+OpenTimestamps client can stamp with it:
+
+- `POST /digest` takes a digest (up to 64 bytes) and answers with a pending
+  proof: the time prepended, an HMAC appended, and a pending attestation
+  naming `--public-url`.
+- `GET /timestamp/<hex>` answers with the rest of the proof once its round is
+  anchored, or 404 while it's pending.
+
+Every `--interval` seconds (default 600) the waiting commitments are sealed
+into a round, joined in a Merkle tree the way the Bitcoin calendars do it, and
+the root is posted, hex-encoded, in an SPL Memo transaction. Once that
+transaction is finalized, each commitment's proof ends in a Solana
+attestation. A round's journal and transaction signature are kept on disk, so
+a restart waits for the transaction it already sent instead of posting again;
+one that never lands is sent again with a fresh blockhash.
+
+Defaults point at devnet. The transaction is built without the Solana SDK;
+its bytes are pinned by a test vector from the reference implementation, and
+CI runs the whole flow against `solana-test-validator`.
 
 ## Library
 

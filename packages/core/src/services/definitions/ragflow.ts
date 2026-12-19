@@ -99,7 +99,7 @@ export const ragflowDefinition: ServiceDefinition = {
 		},
 		{
 			key: "MINIO_USER",
-			defaultValue: "minioadmin",
+			defaultValue: "${MINIO_ROOT_USER}",
 			secret: false,
 			description: "MinIO access key",
 			required: true,

@@ -73,7 +73,7 @@ export const chatwootWorkerDefinition: ServiceDefinition = {
 		retries: 5,
 		startPeriod: "45s",
 	},
-	dependsOn: ["postgresql", "redis"],
+	dependsOn: ["postgresql", "redis", "chatwoot-prepare"],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
 
@@ -84,7 +84,7 @@ export const chatwootWorkerDefinition: ServiceDefinition = {
 	tags: ["support", "chat", "crm", "inbox", "customer-success", "worker"],
 	maturity: "stable",
 
-	requires: ["postgresql", "redis"],
+	requires: ["postgresql", "redis", "chatwoot-prepare"],
 	recommends: [],
 	conflictsWith: [],
 

@@ -21,6 +21,7 @@ export { caddyDefinition } from "./caddy.js";
 export { calComDefinition } from "./cal-com.js";
 export { calibreWebDefinition } from "./calibre-web.js";
 export { chatwootDefinition } from "./chatwoot.js";
+export { chatwootPrepareDefinition } from "./chatwoot-prepare.js";
 export { chatwootWorkerDefinition } from "./chatwoot-worker.js";
 export { chromadbDefinition } from "./chromadb.js";
 export { claudeCodeDefinition } from "./claude-code.js";
@@ -247,6 +248,7 @@ import { caddyDefinition } from "./caddy.js";
 import { calComDefinition } from "./cal-com.js";
 import { calibreWebDefinition } from "./calibre-web.js";
 import { chatwootDefinition } from "./chatwoot.js";
+import { chatwootPrepareDefinition } from "./chatwoot-prepare.js";
 import { chatwootWorkerDefinition } from "./chatwoot-worker.js";
 import { chromadbDefinition } from "./chromadb.js";
 import { claudeCodeDefinition } from "./claude-code.js";
@@ -494,6 +496,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	rocketchatDefinition,
 	mattermostDefinition,
 	chatwootDefinition,
+	chatwootPrepareDefinition,
 	chatwootWorkerDefinition,
 	stableDiffusionDefinition,
 	comfyuiDefinition,

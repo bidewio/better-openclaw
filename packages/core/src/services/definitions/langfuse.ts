@@ -31,7 +31,7 @@ export const langfuseDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: nodeHealth("http://127.0.0.1:3000/api/public/health"),
+		test: nodeHealth("/api/public/health"),
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,

@@ -66,5 +66,9 @@ export const LANGFUSE_SHARED_ENV: Env[] = [
 export const LANGFUSE_REQUIRES = ["postgresql", "clickhouse", "redis", "minio", "langfuse-s3-init"];
 
 /** Node is in both images; curl and wget aren't guaranteed. */
-export const nodeHealth = (url: string) =>
-	`node -e "fetch('${url}').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"`;
+/**
+ * Probe a path on the container's own hostname. Next.js standalone binds to
+ * $HOSTNAME, which Docker sets to the container id, so 127.0.0.1 isn't listening.
+ */
+export const nodeHealth = (path: string, port = 3000) =>
+	`node -e "fetch('http://'+require('os').hostname()+':${port}${path}').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"`;

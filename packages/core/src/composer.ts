@@ -158,6 +158,15 @@ function withMemoryLimit(svc: Record<string, unknown>, envKey: string, fallback:
 }
 
 /**
+ * A value written into the compose file as is. Compose substitutes `$name`
+ * as well as `${name}`, so a literal `$` (a password hash: `$6$rounds=…`)
+ * is doubled; `${VAR}` references are left to interpolate.
+ */
+export function composeLiteral(value: string): string {
+	return value.replace(/\$\$|\$(?!\{)/g, "$$$$");
+}
+
+/**
  * What a dependent waits for: a one-shot job (restartPolicy "no") to exit 0,
  * a service with a health check to be healthy, anything else to start.
  */
@@ -212,7 +221,7 @@ export function buildCompanionService(
 	if (def.environment.length > 0) {
 		const env: Record<string, string> = {};
 		for (const e of def.environment) {
-			env[e.key] = e.secret ? `\${${e.key}}` : e.defaultValue;
+			env[e.key] = e.secret ? `\${${e.key}}` : composeLiteral(e.defaultValue);
 		}
 		svc.environment = env;
 	}

@@ -65,7 +65,9 @@ describe("compose", () => {
 
 		// Redis should have a healthcheck
 		expect(parsed.services.redis.healthcheck).toBeDefined();
-		expect(parsed.services.redis.healthcheck.test).toContain("redis-cli ping");
+		// It authenticates: Redis requires its password.
+		expect(parsed.services.redis.healthcheck.test[1]).toContain("--no-auth-warning ping");
+		expect(parsed.services.redis.command).toBe("redis-server --requirepass ${REDIS_PASSWORD}");
 
 		// Redis should have restart policy
 		expect(parsed.services.redis.restart).toBe("unless-stopped");

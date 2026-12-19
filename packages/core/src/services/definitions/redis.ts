@@ -34,8 +34,11 @@ export const redisDefinition: ServiceDefinition = {
 			required: true,
 		},
 	],
+	// Require the password every client is given (REDIS_URL and friends carry it).
+	command: "redis-server --requirepass ${REDIS_PASSWORD}",
 	healthcheck: {
-		test: "redis-cli ping",
+		// redis-cli exits 0 on an error reply, so look for the PONG.
+		test: 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG',
 		interval: "10s",
 		timeout: "5s",
 		retries: 3,

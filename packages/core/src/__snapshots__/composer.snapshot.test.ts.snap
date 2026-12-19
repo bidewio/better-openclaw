@@ -175,13 +175,14 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
@@ -445,13 +446,14 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   n8n:
     image: docker.n8n.io/n8nio/n8n:1.123.21
     environment:
@@ -966,13 +968,14 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   searxng:
     image: searxng/searxng:2026.2.23-4964d664f
     ports:
@@ -1266,13 +1269,14 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
@@ -1513,13 +1517,14 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   searxng:
     image: searxng/searxng:2026.2.23-4964d664f
     ports:

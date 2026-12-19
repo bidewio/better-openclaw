@@ -18,7 +18,9 @@ export const clickhouseDefinition: ServiceDefinition = {
 			exposed: true,
 		},
 		{
-			host: 9000,
+			// 9000 on the host is the S3 storage's (minio), which Langfuse and others
+			// use alongside ClickHouse. Containers still reach clickhouse:9000.
+			host: 9009,
 			container: 9000,
 			description: "ClickHouse Native TCP protocol",
 			exposed: true,

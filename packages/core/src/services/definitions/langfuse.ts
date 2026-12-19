@@ -1,4 +1,5 @@
 import type { ServiceDefinition } from "../../types.js";
+import { LANGFUSE_REQUIRES, LANGFUSE_SHARED_ENV, nodeHealth } from "./langfuse-env.js";
 
 export const langfuseDefinition: ServiceDefinition = {
 	id: "langfuse",
@@ -20,43 +21,25 @@ export const langfuseDefinition: ServiceDefinition = {
 	],
 	volumes: [],
 	environment: [
-		{
-			key: "DATABASE_URL",
-			defaultValue: "postgresql://langfuse:${LANGFUSE_DB_PASSWORD}@postgresql:5432/langfuse",
-			secret: true,
-			description: "PostgreSQL connection URL",
-			required: true,
-		},
+		...LANGFUSE_SHARED_ENV,
 		{
 			key: "NEXTAUTH_SECRET",
 			defaultValue: "${LANGFUSE_NEXTAUTH_SECRET}",
 			secret: true,
-			description: "NextAuth.js secret for session signing",
-			required: true,
-		},
-		{
-			key: "NEXTAUTH_URL",
-			defaultValue: "http://localhost:3033",
-			secret: false,
-			description: "Public URL for NextAuth callbacks",
-			required: true,
-		},
-		{
-			key: "SALT",
-			defaultValue: "${LANGFUSE_SALT}",
-			secret: true,
-			description: "Salt for hashing API keys",
+			description: "NextAuth session secret",
 			required: true,
 		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:3000/api/public/health || exit 1",
+		test: nodeHealth("http://127.0.0.1:3000/api/public/health"),
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,
-		startPeriod: "30s",
+		// The web container runs the Postgres and ClickHouse migrations first.
+		startPeriod: "120s",
 	},
-	dependsOn: ["postgresql"],
+	// Langfuse v4 runs a web and a worker container on Postgres, ClickHouse, Redis and S3.
+	dependsOn: [...LANGFUSE_REQUIRES, "langfuse-worker"],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
 
@@ -67,10 +50,10 @@ export const langfuseDefinition: ServiceDefinition = {
 	tags: ["llm", "observability", "tracing", "ai", "debugging", "cost-tracking"],
 	maturity: "stable",
 
-	requires: ["postgresql"],
+	requires: [...LANGFUSE_REQUIRES, "langfuse-worker"],
 	recommends: [],
 	conflictsWith: [],
 
-	minMemoryMB: 512,
+	minMemoryMB: 1024,
 	gpuRequired: false,
 };

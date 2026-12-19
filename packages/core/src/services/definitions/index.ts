@@ -87,6 +87,8 @@ export { kongDefinition } from "./kong.js";
 export { lagoDefinition } from "./lago.js";
 export { langflowDefinition } from "./langflow.js";
 export { langfuseDefinition } from "./langfuse.js";
+export { langfuseS3InitDefinition } from "./langfuse-s3-init.js";
+export { langfuseWorkerDefinition } from "./langfuse-worker.js";
 export { lasuiteMeetAgentsDefinition } from "./lasuite-meet-agents.js";
 export { lasuiteMeetBackendDefinition } from "./lasuite-meet-backend.js";
 export { lasuiteMeetFrontendDefinition } from "./lasuite-meet-frontend.js";
@@ -308,6 +310,8 @@ import { kongDefinition } from "./kong.js";
 import { lagoDefinition } from "./lago.js";
 import { langflowDefinition } from "./langflow.js";
 import { langfuseDefinition } from "./langfuse.js";
+import { langfuseS3InitDefinition } from "./langfuse-s3-init.js";
+import { langfuseWorkerDefinition } from "./langfuse-worker.js";
 import { lasuiteMeetAgentsDefinition } from "./lasuite-meet-agents.js";
 import { lasuiteMeetBackendDefinition } from "./lasuite-meet-backend.js";
 import { lasuiteMeetFrontendDefinition } from "./lasuite-meet-frontend.js";
@@ -565,6 +569,8 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	mariadbDefinition,
 	// ── New Services ──────────────────────────────────────────────────────────
 	langfuseDefinition,
+	langfuseWorkerDefinition,
+	langfuseS3InitDefinition,
 	openhandsDefinition,
 	airflowDefinition,
 	lagoDefinition,

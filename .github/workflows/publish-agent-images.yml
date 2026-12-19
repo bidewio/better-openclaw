@@ -58,6 +58,10 @@ jobs:
             context: images/firecrawl-nuq-postgres
             version: "2.11.900"
             platforms: linux/amd64,linux/arm64
+          - name: strapi
+            context: images/strapi
+            version: "5.57.0"
+            platforms: linux/amd64,linux/arm64
     steps:
       - uses: actions/checkout@v6
       - uses: docker/setup-qemu-action@v3
@@ -101,4 +105,12 @@ jobs:
               docker exec nuq psql -U postgres -tAc "select count(*) from information_schema.tables where table_schema = 'nuq'" | grep -qv '^0$'
               docker exec nuq psql -U postgres -tAc "select count(*) from cron.job" | grep -qv '^0$'
               docker rm -f nuq ;;
+            strapi)
+              # Starts with only the secrets the stack provides, and answers /_health.
+              docker run -d --name strapi -p 1337:1337 \
+                -e APP_KEYS=a,b -e API_TOKEN_SALT=s -e ADMIN_JWT_SECRET=s \
+                -e TRANSFER_TOKEN_SALT=s -e JWT_SECRET=s -e ENCRYPTION_KEY=s smoke
+              for i in $(seq 60); do curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:1337/_health | grep -q '^20' && break; sleep 3; done
+              curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:1337/_health | grep -q '^20' || { docker logs strapi; exit 1; }
+              docker rm -f strapi ;;
           esac

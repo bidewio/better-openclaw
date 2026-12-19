@@ -70,7 +70,8 @@ export const twentyDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:3000/healthz || exit 1",
+		// Node is in the image; curl isn't.
+		test: "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))\"",
 		interval: "30s",
 		timeout: "10s",
 		retries: 3,

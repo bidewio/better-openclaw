@@ -8,11 +8,10 @@ export const strapiDefinition: ServiceDefinition = {
 	category: "knowledge",
 	icon: "📰",
 
-	// naskio/strapi fails with "Cannot find module 'react'" (naskio/docker-strapi#23,
-	// open). vshadbolt/strapi takes the same variables and /srv/app, and its
-	// entrypoint installs the admin's react and pg peers. amd64 tag; arm64 hosts
-	// need 5.57.0-arm64.
-	image: "vshadbolt/strapi",
+	// Third-party Strapi images scaffold a project at first start, which failed
+	// (naskio/strapi: missing react; vshadbolt/strapi: EBUSY on /srv/app).
+	// images/strapi builds the project and admin panel into the image instead.
+	image: "ghcr.io/bidewio/strapi",
 	imageTag: "5.57.0",
 	ports: [
 		{
@@ -25,10 +24,13 @@ export const strapiDefinition: ServiceDefinition = {
 	volumes: [
 		{
 			name: "strapi-data",
-			// One level up: the project creator removes and recreates /srv/app, which
-			// fails (EBUSY) when /srv/app is itself the mount point.
-			containerPath: "/srv",
-			description: "Strapi application data, sqlite DB, uploads, and generated assets",
+			containerPath: "/opt/app/.tmp",
+			description: "The SQLite database",
+		},
+		{
+			name: "strapi-uploads",
+			containerPath: "/opt/app/public/uploads",
+			description: "Uploaded media",
 		},
 	],
 	environment: [
@@ -62,7 +64,7 @@ export const strapiDefinition: ServiceDefinition = {
 		},
 		{
 			key: "DATABASE_FILENAME",
-			defaultValue: "/srv/app/data/data.db",
+			defaultValue: ".tmp/data.db",
 			secret: false,
 			description: "Path to the Strapi sqlite database file",
 			required: true,
@@ -102,15 +104,21 @@ export const strapiDefinition: ServiceDefinition = {
 			description: "JWT secret used by Strapi auth flows",
 			required: true,
 		},
+		{
+			key: "ENCRYPTION_KEY",
+			defaultValue: "",
+			secret: true,
+			description: "Key Strapi 5 encrypts stored secrets with (admin config)",
+			required: true,
+		},
 	],
 	healthcheck: {
-		// /_health answers 204 once Strapi is serving. The first start creates and
-		// installs a project, which takes minutes.
+		// /_health answers 204 once Strapi is serving.
 		test: "node -e \"fetch('http://127.0.0.1:1337/_health').then(r=>process.exit(r.status<400?0:1),()=>process.exit(1))\"",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,
-		startPeriod: "600s",
+		startPeriod: "60s",
 	},
 	dependsOn: [],
 	restartPolicy: "unless-stopped",

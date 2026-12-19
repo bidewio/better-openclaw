@@ -1,5 +1,5 @@
 import type { ServiceDefinition } from "../../types.js";
-import { LANGFUSE_REQUIRES, LANGFUSE_SHARED_ENV, nodeHealth } from "./langfuse-env.js";
+import { LANGFUSE_REQUIRES, LANGFUSE_SHARED_ENV } from "./langfuse-env.js";
 
 /** Langfuse v4's background worker: ingestion, ClickHouse writes, evaluations. */
 export const langfuseWorkerDefinition: ServiceDefinition = {
@@ -15,13 +15,8 @@ export const langfuseWorkerDefinition: ServiceDefinition = {
 	ports: [],
 	volumes: [],
 	environment: LANGFUSE_SHARED_ENV,
-	healthcheck: {
-		test: nodeHealth("http://127.0.0.1:3030/api/health"),
-		interval: "30s",
-		timeout: "10s",
-		retries: 5,
-		startPeriod: "90s",
-	},
+	// No health check, as upstream: the worker is only healthy once the web
+	// container has run the migrations, and the web container starts after it.
 	dependsOn: LANGFUSE_REQUIRES,
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],

@@ -431,6 +431,8 @@ export function buildCompanionService(
 			"firecrawl-postgres": dropToUser,
 			// Its entrypoint (root) writes config into www-data's directory.
 			mautic: dropToUser,
+			// Its bundled nginx writes logs as root into www-data's dirs and binds :80.
+			ragflow: ["NET_BIND_SERVICE", ...dropToUser],
 			clickhouse: dropToUser,
 			timescaledb: dropToUser,
 			mariadb: dropToUser,

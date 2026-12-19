@@ -109,6 +109,8 @@ export const relaticleDefinition: ServiceDefinition = {
 		{
 			name: "relaticle-storage",
 			containerPath: "/var/www/html/storage/app",
+			// The app and its Horizon worker read and write the same uploads.
+			shared: true,
 			description: "Persistent file storage for uploads and attachments",
 		},
 	],

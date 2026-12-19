@@ -52,9 +52,6 @@ jobs:
     env:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: preset-boot@github-actions
-      # The tools profile needs credentials (Tailscale) and source builds
-      # (Mission Control, after scripts/clone-repos.sh); leave it out here.
-      COMPOSE_PROFILES: monitoring
     steps:
       - name: Free disk space
         run: |
@@ -71,6 +68,16 @@ jobs:
 
       - name: Generate
         run: node packages/cli/dist/index.mjs stack --preset ${{ matrix.preset }} --yes --reproducible
+
+      # The stack's own profiles, plus monitoring, minus tools: tools needs
+      # credentials (Tailscale) and source builds (Mission Control, after
+      # scripts/clone-repos.sh). Setting COMPOSE_PROFILES outright would
+      # override stack/.env and drop every other profile the preset uses.
+      - name: Profiles
+        run: |
+          own=$( { grep -m1 '^COMPOSE_PROFILES=' stack/.env || true; } | cut -d= -f2- | tr ',' '\n' \
+            | { grep -vx -e tools -e '' || true; } | paste -sd, -)
+          echo "COMPOSE_PROFILES=${own:+$own,}monitoring" | tee -a "$GITHUB_ENV"
 
       - name: Verify before boot
         run: node packages/cli/dist/index.mjs verify --dir stack

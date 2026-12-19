@@ -42,7 +42,14 @@ export function generateEnvFiles(
 	options: EnvGeneratorOptions,
 ): { envExample: string; env: string } {
 	const version = options.openclawVersion ?? "latest";
-	const lines: { comment: string; key: string; exampleValue: string; actualValue: string }[] = [];
+	const lines: {
+		comment: string;
+		key: string;
+		exampleValue: string;
+		actualValue: string;
+		/** A secret whose ${VAR} references are filled in once every value is known. */
+		resolve?: boolean;
+	}[] = [];
 
 	// Track all env var values for resolving references later
 	const envVarValues = new Map<string, string>();
@@ -515,13 +522,10 @@ export function generateEnvFiles(
 			if (hostValue) {
 				actualValue = hostValue;
 			} else if (envVar.secret) {
-				// Resolve env var references like ${N8N_DB_PASSWORD}
-				if (envVar.defaultValue.startsWith("${") && envVar.defaultValue.endsWith("}")) {
-					const refKey = envVar.defaultValue.slice(2, -1); // Extract var name from ${VAR_NAME}
-					actualValue = envVarValues.get(refKey) || envVar.defaultValue;
-				} else {
-					actualValue = secretValue;
-				}
+				// A default that references other variables (${N8N_DB_PASSWORD}, or a
+				// URL built around one) is kept as written and resolved once every
+				// value is known, below. Only a secret with no template is generated.
+				actualValue = envVar.defaultValue.includes("${") ? envVar.defaultValue : secretValue;
 			} else {
 				actualValue = envVar.defaultValue;
 			}
@@ -534,6 +538,7 @@ export function generateEnvFiles(
 				key: envVar.key,
 				exampleValue,
 				actualValue,
+				...(envVar.secret && !hostValue ? { resolve: true } : {}),
 			});
 		}
 	}
@@ -558,6 +563,54 @@ export function generateEnvFiles(
 				actualValue: envVar.secret ? "" : envVar.defaultValue,
 			});
 		}
+	}
+
+	// ── Shared secrets nothing else defines ─────────────────────────────────
+	// A secret like STRAPI_JWT_SECRET=${STRAPI_JWT_SECRET_VALUE} names a value no
+	// service defines; left alone, Compose substitutes an empty string. Each such
+	// name is generated once here, so every service naming it gets the same one.
+	const SECRET_NAME = /(PASSWORD|PASS|SECRET|KEY|KEYS|KEY_BASE|SALT|TOKEN)(_V\d+)?$/;
+	const shared: string[] = [];
+	for (const line of lines) {
+		if (!line.resolve) continue;
+		for (const [, key] of line.actualValue.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) {
+			if (key && !envVarValues.has(key) && SECRET_NAME.test(key) && !shared.includes(key)) {
+				shared.push(key);
+				envVarValues.set(key, options.generateSecrets ? generateSecretValue() : "");
+			}
+		}
+	}
+	if (shared.length > 0) {
+		lines.push({
+			comment:
+				"\n# ═══════════════════════════════════════════════════════════════════════════════\n# Shared Secrets\n# Referenced by the services above; generated once so they all agree\n# ═══════════════════════════════════════════════════════════════════════════════",
+			key: "",
+			exampleValue: "",
+			actualValue: "",
+		});
+		for (const key of shared) {
+			lines.push({
+				comment: formatComment(`Shared secret ${key}`, "Generated", true, true),
+				key,
+				exampleValue: `your_${key.toLowerCase()}_here`,
+				actualValue: envVarValues.get(key) ?? "",
+			});
+		}
+	}
+
+	// ── Resolve references in secrets ───────────────────────────────────────
+	// Secret defaults like `postgresql://u:${U_DB_PASSWORD}@db/u` take the value
+	// they name wherever the stack defines it (in any order). A name the stack
+	// doesn't define is left for Compose to interpolate.
+	const resolveRefs = (value: string, depth = 0): string =>
+		depth > 4
+			? value
+			: value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (ref, key: string) => {
+					const v = envVarValues.get(key);
+					return v === undefined || v === ref ? ref : resolveRefs(v, depth + 1);
+				});
+	for (const line of lines) {
+		if (line.resolve) line.actualValue = resolveRefs(line.actualValue);
 	}
 
 	// ── Build output strings ────────────────────────────────────────────────

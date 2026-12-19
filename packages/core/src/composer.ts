@@ -405,6 +405,11 @@ export function buildCompanionService(
 			postgresql: dropToUser,
 			"omnara-postgres": dropToUser,
 			timescaledb: dropToUser,
+			mariadb: dropToUser,
+			mysql: dropToUser,
+			// Its entrypoint chowns /vault and drops to the vault user (SKIP_SETCAP
+			// on the definition turns off the setcap it would otherwise need).
+			vault: dropToUser,
 		};
 		if (svc.cap_drop && capAddMap[def.id]) {
 			svc.cap_add = capAddMap[def.id];
@@ -707,6 +712,29 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		} else {
 			baseServiceIds.add(info.id);
 		}
+	}
+	// An always-on service can't depend on one that only starts with a profile:
+	// with the profile off, Compose rejects the whole project. Such dependencies
+	// (and theirs) move to the base file.
+	for (let moved = true; moved; ) {
+		moved = false;
+		for (const info of serviceInfos) {
+			if (!baseServiceIds.has(info.id)) continue;
+			const dependsOn = info.entry.depends_on as string[] | Record<string, unknown> | undefined;
+			const deps = Array.isArray(dependsOn) ? dependsOn : Object.keys(dependsOn ?? {});
+			for (const dep of deps) {
+				for (const group of Object.values(profileFileMap)) {
+					const i = group.services.findIndex((s) => s.id === dep);
+					if (i === -1) continue;
+					group.services.splice(i, 1);
+					baseServiceIds.add(dep);
+					moved = true;
+				}
+			}
+		}
+	}
+	for (const [file, group] of Object.entries(profileFileMap)) {
+		if (group.services.length === 0) delete profileFileMap[file];
 	}
 	const gatewayKey = `${framework.id}-gateway`;
 	const cliKey = `${framework.id}-cli`;

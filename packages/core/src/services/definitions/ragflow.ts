@@ -142,6 +142,13 @@ export const ragflowDefinition: ServiceDefinition = {
 			required: true,
 		},
 		{
+			key: "NATS_HOST",
+			defaultValue: "nats",
+			secret: false,
+			description: "Message queue (RAGFlow 1.x won't start without one)",
+			required: true,
+		},
+		{
 			key: "KVROCKS_HOST",
 			defaultValue: "redis",
 			secret: false,
@@ -182,7 +189,7 @@ export const ragflowDefinition: ServiceDefinition = {
 		retries: 5,
 		startPeriod: "300s",
 	},
-	dependsOn: ["mysql", "redis", "minio", "opensearch"],
+	dependsOn: ["mysql", "redis", "minio", "opensearch", "nats"],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
 
@@ -208,7 +215,7 @@ export const ragflowDefinition: ServiceDefinition = {
 	tags: ["rag", "knowledge", "retrieval", "ai-platform", "search", "documents"],
 	maturity: "beta",
 
-	requires: ["mysql", "redis", "minio", "opensearch"],
+	requires: ["mysql", "redis", "minio", "opensearch", "nats"],
 	recommends: ["open-webui", "qdrant", "meilisearch"],
 	conflictsWith: [],
 

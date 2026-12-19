@@ -60,7 +60,7 @@ jobs:
             platforms: linux/amd64,linux/arm64
           - name: strapi
             context: images/strapi
-            version: "5.57.0"
+            version: "5.67.0"
             platforms: linux/amd64,linux/arm64
     steps:
       - uses: actions/checkout@v6

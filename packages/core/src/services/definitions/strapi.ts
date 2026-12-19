@@ -11,8 +11,10 @@ export const strapiDefinition: ServiceDefinition = {
 	// Third-party Strapi images scaffold a project at first start, which failed
 	// (naskio/strapi: missing react; vshadbolt/strapi: EBUSY on /srv/app).
 	// images/strapi builds the project and admin panel into the image instead.
+	// 5.67.0: with 5.57.0, npm pulled a newer @strapi/admin than the design
+	// system Strapi bundles, and the admin build failed.
 	image: "ghcr.io/bidewio/strapi",
-	imageTag: "5.57.0",
+	imageTag: "5.67.0",
 	ports: [
 		{
 			host: 1337,

@@ -121,6 +121,7 @@ export { mysqlDefinition } from "./mysql.js";
 export { n8nDefinition } from "./n8n.js";
 export { nanobotDefinition } from "./nanobot.js";
 export { nanoclawDefinition } from "./nanoclaw.js";
+export { natsDefinition } from "./nats.js";
 export { navidromeDefinition } from "./navidrome.js";
 export { neo4jDefinition } from "./neo4j.js";
 export { nextcloudDefinition } from "./nextcloud.js";
@@ -346,6 +347,7 @@ import { mysqlDefinition } from "./mysql.js";
 import { n8nDefinition } from "./n8n.js";
 import { nanobotDefinition } from "./nanobot.js";
 import { nanoclawDefinition } from "./nanoclaw.js";
+import { natsDefinition } from "./nats.js";
 import { navidromeDefinition } from "./navidrome.js";
 import { neo4jDefinition } from "./neo4j.js";
 import { nextcloudDefinition } from "./nextcloud.js";
@@ -451,6 +453,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	redisDefinition,
 	qdrantDefinition,
 	n8nDefinition,
+	natsDefinition,
 	ffmpegDefinition,
 	minioDefinition,
 	postgresqlDefinition,

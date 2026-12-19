@@ -9,7 +9,9 @@ export const clickhouseDefinition: ServiceDefinition = {
 	icon: "🏠",
 
 	image: "clickhouse/clickhouse-server",
-	imageTag: "24.12",
+	// 26.8 LTS: Langfuse 4.x's migrations need a newer ClickHouse than 24.12
+	// ("Only literals can be skip index arguments").
+	imageTag: "26.8.69.10",
 	ports: [
 		{
 			host: 8123,

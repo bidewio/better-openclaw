@@ -656,7 +656,7 @@ describe("addon env: references in secrets", () => {
 	it("puts the real password into connection URLs instead of a random string", () => {
 		const e = env(["chatwoot", "airflow"]);
 		expect(e.get("DATABASE_URL")).toBe(
-			`postgresql://chatwoot:${e.get("CHATWOOT_DB_PASSWORD")}@chatwoot-postgres:5432/chatwoot`,
+			`postgresql://postgres:${e.get("CHATWOOT_DB_PASSWORD")}@chatwoot-postgres:5432/chatwoot`,
 		);
 		expect(e.get("AIRFLOW__DATABASE__SQL_ALCHEMY_CONN")).toContain(
 			`airflow:${e.get("AIRFLOW_DB_PASSWORD")}@`,

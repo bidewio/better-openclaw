@@ -28,27 +28,15 @@ export const chatwootPostgresDefinition: ServiceDefinition = {
 			key: "CHATWOOT_DB_PASSWORD",
 			defaultValue: "",
 			secret: true,
-			description: "Password of the chatwoot user, the owner of Chatwoot's database",
-			required: true,
-		},
-		{
-			key: "POSTGRES_USER",
-			defaultValue: "chatwoot",
-			secret: false,
-			description: "Database superuser",
-			required: true,
-		},
-		{
-			key: "POSTGRES_DB",
-			defaultValue: "chatwoot",
-			secret: false,
-			description: "Database name",
+			description: "Password of the postgres superuser in Chatwoot's database",
 			required: true,
 		},
 		{
 			key: "POSTGRES_PASSWORD",
 			// Not a secret on purpose: .env has one POSTGRES_PASSWORD (the shared
 			// postgresql's); this inlines ${CHATWOOT_DB_PASSWORD} for Compose to fill.
+			// POSTGRES_USER/POSTGRES_DB stay unset for the same reason: the shared
+			// postgres-setup job reads those names. Chatwoot creates its database.
 			defaultValue: "${CHATWOOT_DB_PASSWORD}",
 			secret: false,
 			description: "Database password (from CHATWOOT_DB_PASSWORD)",
@@ -56,7 +44,7 @@ export const chatwootPostgresDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "pg_isready -U chatwoot -d chatwoot",
+		test: "pg_isready -U postgres -d postgres",
 		interval: "10s",
 		timeout: "5s",
 		retries: 10,

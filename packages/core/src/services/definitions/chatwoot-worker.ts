@@ -38,7 +38,7 @@ const chatwootSharedEnv = [
 	},
 	{
 		key: "DATABASE_URL",
-		defaultValue: "postgresql://chatwoot:${CHATWOOT_DB_PASSWORD}@chatwoot-postgres:5432/chatwoot",
+		defaultValue: "postgresql://postgres:${CHATWOOT_DB_PASSWORD}@chatwoot-postgres:5432/chatwoot",
 		secret: true,
 		description: "PostgreSQL connection URL",
 		required: true,

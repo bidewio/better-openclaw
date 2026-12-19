@@ -49,13 +49,14 @@ export const saleorDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:8000/health/ || exit 1",
+		// Python is in the image; curl isn't guaranteed.
+		test: "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=5)\"",
 		interval: "30s",
 		timeout: "10s",
 		retries: 3,
 		startPeriod: "30s",
 	},
-	dependsOn: ["postgresql", "redis"],
+	dependsOn: ["postgresql", "redis", "saleor-migrate"],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
 
@@ -66,7 +67,7 @@ export const saleorDefinition: ServiceDefinition = {
 	tags: ["ecommerce", "graphql", "store", "products", "checkout", "payments"],
 	maturity: "stable",
 
-	requires: ["postgresql", "redis"],
+	requires: ["postgresql", "redis", "saleor-migrate"],
 	recommends: [],
 	conflictsWith: [],
 

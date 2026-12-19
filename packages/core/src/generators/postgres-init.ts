@@ -38,8 +38,7 @@ const DB_REQUIREMENTS: Record<string, Omit<DbRequirement, "serviceId" | "service
 	"cal-com": { dbName: "calcom", dbUser: "calcom", passwordEnvVar: "CALCOM_DB_PASSWORD" },
 	immich: { dbName: "immich", dbUser: "immich", passwordEnvVar: "IMMICH_DB_PASSWORD" },
 	authentik: { dbName: "authentik", dbUser: "authentik", passwordEnvVar: "AUTHENTIK_DB_PASSWORD" },
-	chatwoot: { dbName: "chatwoot", dbUser: "chatwoot", passwordEnvVar: "CHATWOOT_DB_PASSWORD" },
-	firecrawl: { dbName: "firecrawl", dbUser: "firecrawl", passwordEnvVar: "FIRECRAWL_DB_PASSWORD" },
+	// firecrawl: its own firecrawl-postgres (NuQ needs pg_cron preloaded).
 	flagsmith: { dbName: "flagsmith", dbUser: "flagsmith", passwordEnvVar: "FLAGSMITH_DB_PASSWORD" },
 	infisical: { dbName: "infisical", dbUser: "infisical", passwordEnvVar: "INFISICAL_DB_PASSWORD" },
 	keycloak: { dbName: "keycloak", dbUser: "keycloak", passwordEnvVar: "KEYCLOAK_DB_PASSWORD" },
@@ -61,6 +60,8 @@ const DB_REQUIREMENTS: Record<string, Omit<DbRequirement, "serviceId" | "service
 	langfuse: { dbName: "langfuse", dbUser: "langfuse", passwordEnvVar: "LANGFUSE_DB_PASSWORD" },
 	hedgedoc: { dbName: "hedgedoc", dbUser: "hedgedoc", passwordEnvVar: "HEDGEDOC_DB_PASSWORD" },
 	saleor: { dbName: "saleor", dbUser: "saleor", passwordEnvVar: "SALEOR_DB_PASSWORD" },
+	// Saleor's migration job: the same database, after postgres-setup has made it.
+	"saleor-migrate": { dbName: "saleor", dbUser: "saleor", passwordEnvVar: "SALEOR_DB_PASSWORD" },
 	hoppscotch: {
 		dbName: "hoppscotch",
 		dbUser: "hoppscotch",

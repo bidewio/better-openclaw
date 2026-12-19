@@ -38,8 +38,8 @@ export const planeDefinition: ServiceDefinition = {
 		},
 		{
 			key: "REDIS_URL",
-			defaultValue: "redis://redis:6379/0",
-			secret: false,
+			defaultValue: "redis://:${REDIS_PASSWORD}@redis:6379/0",
+			secret: true,
 			description: "Redis connection string for caching and background jobs",
 			required: true,
 		},

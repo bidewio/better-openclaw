@@ -20,6 +20,7 @@ import { generateExternalSkillsInstaller } from "./generators/external-skills.js
 import { generateGsdScripts } from "./generators/get-shit-done.js";
 import { generateGrafanaConfig, generateGrafanaDashboard } from "./generators/grafana.js";
 import { generateHealthCheck } from "./generators/health-check.js";
+import { generateMysqlInit } from "./generators/mysql-init.js";
 import { generateN8nWorkflows } from "./generators/n8n-workflows.js";
 import { generateNativeInstallScripts } from "./generators/native-services.js";
 import { generateNemoClaw } from "./generators/nemoclaw.js";
@@ -407,6 +408,10 @@ export function generate(
 	}
 
 	// PostgreSQL init script (creates per-service databases and users)
+	for (const engine of ["mysql", "mariadb"] as const) {
+		const init = generateMysqlInit(resolved, engine);
+		if (init) files[`${engine}/init-databases.sh`] = init;
+	}
 	const postgresInit = generatePostgresInit(resolved);
 	if (postgresInit) {
 		files["postgres/init-databases.sh"] = postgresInit;

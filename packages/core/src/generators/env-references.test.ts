@@ -32,6 +32,9 @@ function problems(f: Record<string, string>): string[] {
 	const defined = new Set([...env.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)=/gm)].map((m) => m[1]));
 	const out: string[] = [];
 	for (const [, key, value] of env.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/gm)) {
+		// Redis requires its password: a URL to it without credentials is refused.
+		if (/redis:\/\/redis[:/]/.test(value ?? ""))
+			out.push(`${key} connects to Redis without its password`);
 		for (const [, ref] of (value ?? "").matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) {
 			if (!defined.has(ref)) out.push(`${key} → \${${ref}} is never defined`);
 			else if (ref === key) out.push(`${key} → \${${ref}} names itself, so it's empty`);
@@ -68,7 +71,9 @@ describe("generated references resolve", () => {
 		const env = files(["chatwoot", "neo4j"])[".env"] ?? "";
 		const pw = env.match(/^CHATWOOT_DB_PASSWORD=(\w+)$/m)?.[1];
 		expect(pw).toMatch(/^\w{16,}$/);
-		expect(env).toContain(`DATABASE_URL=postgresql://chatwoot:${pw}@postgresql:5432/chatwoot`);
+		expect(env).toContain(
+			`DATABASE_URL=postgresql://postgres:${pw}@chatwoot-postgres:5432/chatwoot`,
+		);
 		// NEO4J_PASSWORD is defined after the variable that uses it.
 		const neo = env.match(/^NEO4J_PASSWORD=(\w+)$/m)?.[1];
 		expect(env).toContain(`NEO4J_AUTH=neo4j/${neo}`);

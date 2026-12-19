@@ -1,6 +1,7 @@
 import { Scalar, stringify } from "yaml";
 import { getFrameworkById } from "./frameworks/index.js";
 import type { AgentFrameworkDefinition, FrameworkComposeOptions } from "./frameworks/types.js";
+import { getMysqlDbRequirements } from "./generators/mysql-init.js";
 import { getDbRequirements } from "./generators/postgres-init.js";
 import { getPacksWithEnv } from "./skills/registry.js";
 import type { ComposeOptions, ResolverOutput, ServiceCategory } from "./types.js";
@@ -157,6 +158,15 @@ function withMemoryLimit(svc: Record<string, unknown>, envKey: string, fallback:
 }
 
 /**
+ * A value written into the compose file as is. Compose substitutes `$name`
+ * as well as `${name}`, so a literal `$` (a password hash: `$6$rounds=…`)
+ * is doubled; `${VAR}` references are left to interpolate.
+ */
+export function composeLiteral(value: string): string {
+	return value.replace(/\$\$|\$(?!\{)/g, "$$$$");
+}
+
+/**
  * What a dependent waits for: a one-shot job (restartPolicy "no") to exit 0,
  * a service with a health check to be healthy, anything else to start.
  */
@@ -211,7 +221,7 @@ export function buildCompanionService(
 	if (def.environment.length > 0) {
 		const env: Record<string, string> = {};
 		for (const e of def.environment) {
-			env[e.key] = e.secret ? `\${${e.key}}` : e.defaultValue;
+			env[e.key] = e.secret ? `\${${e.key}}` : composeLiteral(e.defaultValue);
 		}
 		svc.environment = env;
 	}
@@ -275,6 +285,20 @@ export function buildCompanionService(
 			}
 			return `${v.name}:${v.containerPath}`;
 		});
+	}
+
+	// MySQL / MariaDB: the same, for the services that use them.
+	if (def.id === "mysql" || def.id === "mariadb") {
+		const reqs = getMysqlDbRequirements(resolved, def.id);
+		if (reqs.length > 0) {
+			svc.volumes = [
+				...((svc.volumes as string[] | undefined) ?? []),
+				`./${def.id}/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro`,
+			];
+			const env = (svc.environment ?? {}) as Record<string, string>;
+			for (const req of reqs) env[req.passwordEnvVar] = `\${${req.passwordEnvVar}}`;
+			svc.environment = env;
+		}
 	}
 
 	// PostgreSQL: mount the init script and pass per-service DB passwords
@@ -404,6 +428,13 @@ export function buildCompanionService(
 			crowdsec: ["NET_BIND_SERVICE", "DAC_READ_SEARCH"],
 			postgresql: dropToUser,
 			"omnara-postgres": dropToUser,
+			"firecrawl-postgres": dropToUser,
+			"chatwoot-postgres": dropToUser,
+			// Its entrypoint (root) writes config into www-data's directory.
+			mautic: dropToUser,
+			// Its bundled nginx writes logs as root into www-data's dirs and binds :80.
+			ragflow: ["NET_BIND_SERVICE", ...dropToUser],
+			clickhouse: dropToUser,
 			timescaledb: dropToUser,
 			mariadb: dropToUser,
 			mysql: dropToUser,

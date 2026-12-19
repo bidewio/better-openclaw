@@ -63,6 +63,24 @@ export const lasuiteMeetBackendDefinition: ServiceDefinition = {
 			required: true,
 		},
 		{
+			key: "DJANGO_CONFIGURATION",
+			// Meet's settings classes nearly all derive from Production, which needs S3
+			// and enforces HTTPS. Demo is Production with filesystem storage: no S3.
+			// Signing in still needs an OIDC provider (OIDC_OP_* settings).
+			defaultValue: "Demo",
+			secret: false,
+			description:
+				"Settings class (django-configurations): Demo, or Production with S3 and OIDC configured",
+			required: true,
+		},
+		{
+			key: "REDIS_URL",
+			defaultValue: "redis://:${REDIS_PASSWORD}@redis:6379/1",
+			secret: true,
+			description: "Redis for cache and sessions (the redis service, which requires its password)",
+			required: true,
+		},
+		{
 			key: "DJANGO_SETTINGS_MODULE",
 			defaultValue: "meet.settings",
 			secret: false,

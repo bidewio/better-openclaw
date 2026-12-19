@@ -49,6 +49,8 @@ export const openWebuiDefinition: ServiceDefinition = {
 	recommends: ["ollama"],
 	conflictsWith: [],
 
-	minMemoryMB: 256,
+	// Loads a sentence-transformers embedding model at start; at 256 (512 MB
+	// limit) the kernel killed it silently, in a restart loop.
+	minMemoryMB: 1024,
 	gpuRequired: false,
 };

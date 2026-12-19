@@ -46,6 +46,14 @@ jobs:
             context: images/sculta
             version: "0.4.6"
             platforms: linux/amd64,linux/arm64
+          - name: claude-code
+            context: images/claude-code
+            version: "2.1.353"
+            platforms: linux/amd64,linux/arm64
+          - name: remotion-studio
+            context: images/remotion-studio
+            version: "4.0.550"
+            platforms: linux/amd64,linux/arm64
     steps:
       - uses: actions/checkout@v6
       - uses: docker/setup-qemu-action@v3
@@ -74,4 +82,11 @@ jobs:
             octopus) docker run --rm --entrypoint octopus smoke --version ;;
             openuse-relay) docker run --rm --entrypoint node smoke -e "require('/app/src/relay.js')" ;;
             sculta-server) docker run --rm --entrypoint sculta smoke --version ;;
+            claude-code) docker run --rm smoke claude --version ;;
+            remotion-studio)
+              # The Studio bundles the starter project and answers on :3000.
+              docker run -d --name studio -p 3000:3000 smoke
+              for i in $(seq 60); do curl -sf http://127.0.0.1:3000/ >/dev/null && break; sleep 3; done
+              curl -sf http://127.0.0.1:3000/ >/dev/null || { docker logs studio; exit 1; }
+              docker rm -f studio ;;
           esac

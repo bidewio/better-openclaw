@@ -1,6 +1,7 @@
 import { Scalar, stringify } from "yaml";
 import { getFrameworkById } from "./frameworks/index.js";
 import type { AgentFrameworkDefinition, FrameworkComposeOptions } from "./frameworks/types.js";
+import { getMysqlDbRequirements } from "./generators/mysql-init.js";
 import { getDbRequirements } from "./generators/postgres-init.js";
 import { getPacksWithEnv } from "./skills/registry.js";
 import type { ComposeOptions, ResolverOutput, ServiceCategory } from "./types.js";
@@ -275,6 +276,20 @@ export function buildCompanionService(
 			}
 			return `${v.name}:${v.containerPath}`;
 		});
+	}
+
+	// MySQL / MariaDB: the same, for the services that use them.
+	if (def.id === "mysql" || def.id === "mariadb") {
+		const reqs = getMysqlDbRequirements(resolved, def.id);
+		if (reqs.length > 0) {
+			svc.volumes = [
+				...((svc.volumes as string[] | undefined) ?? []),
+				`./${def.id}/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro`,
+			];
+			const env = (svc.environment ?? {}) as Record<string, string>;
+			for (const req of reqs) env[req.passwordEnvVar] = `\${${req.passwordEnvVar}}`;
+			svc.environment = env;
+		}
 	}
 
 	// PostgreSQL: mount the init script and pass per-service DB passwords

@@ -26,13 +26,10 @@ export const lokiDefinition: ServiceDefinition = {
 		},
 	],
 	environment: [],
-	healthcheck: {
-		test: "wget -q --spider http://localhost:3100/ready || exit 1",
-		interval: "30s",
-		timeout: "10s",
-		retries: 3,
-		startPeriod: "15s",
-	},
+	// No container health check: the image is distroless (no shell, wget or
+	// curl) and the binary has no probe subcommand, so any check would fail
+	// forever. Dependants wait for it to start; Grafana retries the datasource.
+	// Its readiness is http://loki:3100/ready from any other container.
 	dependsOn: [],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],

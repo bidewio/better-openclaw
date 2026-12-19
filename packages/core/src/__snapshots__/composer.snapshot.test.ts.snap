@@ -252,9 +252,17 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
     profiles:
       - media
   remotion:
-    image: remotion-dev/studio:4
+    image: ghcr.io/bidewio/remotion-studio:4.0.550
     ports:
       - \${REMOTION_EXTERNAL_PORT:-3020}:3000
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
     networks:
       - openclaw-network

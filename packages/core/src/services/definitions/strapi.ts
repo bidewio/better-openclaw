@@ -8,8 +8,12 @@ export const strapiDefinition: ServiceDefinition = {
 	category: "knowledge",
 	icon: "📰",
 
-	image: "naskio/strapi",
-	imageTag: "5.30.1",
+	// naskio/strapi fails with "Cannot find module 'react'" (naskio/docker-strapi#23,
+	// open). vshadbolt/strapi takes the same variables and /srv/app, and its
+	// entrypoint installs the admin's react and pg peers. amd64 tag; arm64 hosts
+	// need 5.57.0-arm64.
+	image: "vshadbolt/strapi",
+	imageTag: "5.57.0",
 	ports: [
 		{
 			host: 1337,
@@ -98,11 +102,13 @@ export const strapiDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:1337/admin || exit 1",
+		// /_health answers 204 once Strapi is serving. The first start creates and
+		// installs a project, which takes minutes.
+		test: "node -e \"fetch('http://127.0.0.1:1337/_health').then(r=>process.exit(r.status<400?0:1),()=>process.exit(1))\"",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,
-		startPeriod: "40s",
+		startPeriod: "600s",
 	},
 	dependsOn: [],
 	restartPolicy: "unless-stopped",
@@ -119,6 +125,7 @@ export const strapiDefinition: ServiceDefinition = {
 	recommends: [],
 	conflictsWith: [],
 
-	minMemoryMB: 512,
+	// Building the admin panel needs well over the 1 GB a 512 minimum allowed.
+	minMemoryMB: 1024,
 	gpuRequired: false,
 };

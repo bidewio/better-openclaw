@@ -429,6 +429,7 @@ export function buildCompanionService(
 			postgresql: dropToUser,
 			"omnara-postgres": dropToUser,
 			"firecrawl-postgres": dropToUser,
+			"chatwoot-postgres": dropToUser,
 			// Its entrypoint (root) writes config into www-data's directory.
 			mautic: dropToUser,
 			// Its bundled nginx writes logs as root into www-data's dirs and binds :80.

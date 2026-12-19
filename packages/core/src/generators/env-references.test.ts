@@ -71,7 +71,7 @@ describe("generated references resolve", () => {
 		const env = files(["chatwoot", "neo4j"])[".env"] ?? "";
 		const pw = env.match(/^CHATWOOT_DB_PASSWORD=(\w+)$/m)?.[1];
 		expect(pw).toMatch(/^\w{16,}$/);
-		expect(env).toContain(`DATABASE_URL=postgresql://chatwoot:${pw}@postgresql:5432/chatwoot`);
+		expect(env).toContain(`DATABASE_URL=postgresql://chatwoot:${pw}@chatwoot-postgres:5432/chatwoot`);
 		// NEO4J_PASSWORD is defined after the variable that uses it.
 		const neo = env.match(/^NEO4J_PASSWORD=(\w+)$/m)?.[1];
 		expect(env).toContain(`NEO4J_AUTH=neo4j/${neo}`);

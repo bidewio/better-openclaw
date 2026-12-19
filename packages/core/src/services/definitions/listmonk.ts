@@ -92,7 +92,8 @@ export const listmonkDefinition: ServiceDefinition = {
 	],
 	command: `sh -c "./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && ./listmonk --config ''"`,
 	healthcheck: {
-		test: "curl -sf http://localhost:9000/ || exit 1",
+		// The image is Alpine with no curl; busybox wget is there.
+		test: "wget -q -O /dev/null http://127.0.0.1:9000/api/health || exit 1",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,

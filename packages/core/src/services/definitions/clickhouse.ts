@@ -9,9 +9,10 @@ export const clickhouseDefinition: ServiceDefinition = {
 	icon: "🏠",
 
 	image: "clickhouse/clickhouse-server",
-	// 26.8 LTS: Langfuse 4.x's migrations need a newer ClickHouse than 24.12
-	// ("Only literals can be skip index arguments").
-	imageTag: "26.8.69.10",
+	// Langfuse 4.x pins 26.3 in its own compose: 24.12 fails its migrations
+	// ("Only literals can be skip index arguments") and 26.8 rejects migration 48
+	// (block number/offset column settings can't change on existing tables).
+	imageTag: "26.3.62.3",
 	ports: [
 		{
 			host: 8123,

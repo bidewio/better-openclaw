@@ -436,6 +436,8 @@ export function generateEnvFiles(
 		});
 
 		for (const req of dbReqs) {
+			// A migration job shares its app's database and password: one line.
+			if (envVarValues.has(req.passwordEnvVar)) continue;
 			const secretValue = options.generateSecrets ? randomBytes(24).toString("hex") : "";
 
 			// Store in map for later reference resolution

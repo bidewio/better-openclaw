@@ -61,6 +61,8 @@ const DB_REQUIREMENTS: Record<string, Omit<DbRequirement, "serviceId" | "service
 	langfuse: { dbName: "langfuse", dbUser: "langfuse", passwordEnvVar: "LANGFUSE_DB_PASSWORD" },
 	hedgedoc: { dbName: "hedgedoc", dbUser: "hedgedoc", passwordEnvVar: "HEDGEDOC_DB_PASSWORD" },
 	saleor: { dbName: "saleor", dbUser: "saleor", passwordEnvVar: "SALEOR_DB_PASSWORD" },
+	// Saleor's migration job: the same database, after postgres-setup has made it.
+	"saleor-migrate": { dbName: "saleor", dbUser: "saleor", passwordEnvVar: "SALEOR_DB_PASSWORD" },
 	hoppscotch: {
 		dbName: "hoppscotch",
 		dbUser: "hoppscotch",

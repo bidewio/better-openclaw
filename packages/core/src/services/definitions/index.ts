@@ -178,6 +178,7 @@ export { resticDefinition } from "./restic.js";
 export { revoltDefinition } from "./revolt.js";
 export { rocketchatDefinition } from "./rocketchat.js";
 export { saleorDefinition } from "./saleor.js";
+export { saleorMigrateDefinition } from "./saleor-migrate.js";
 export { scraplingDefinition } from "./scrapling.js";
 export { scultaDefinition } from "./sculta.js";
 export { searxngDefinition } from "./searxng.js";
@@ -401,6 +402,7 @@ import { resticDefinition } from "./restic.js";
 import { revoltDefinition } from "./revolt.js";
 import { rocketchatDefinition } from "./rocketchat.js";
 import { saleorDefinition } from "./saleor.js";
+import { saleorMigrateDefinition } from "./saleor-migrate.js";
 import { scraplingDefinition } from "./scrapling.js";
 import { scultaDefinition } from "./sculta.js";
 import { searxngDefinition } from "./searxng.js";
@@ -586,6 +588,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	duplicatiDefinition,
 	fonosterDefinition,
 	saleorDefinition,
+	saleorMigrateDefinition,
 	axolotlDefinition,
 	hedgedocDefinition,
 	excalidrawDefinition,

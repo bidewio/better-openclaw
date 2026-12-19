@@ -44,7 +44,7 @@
     "@simplewebauthn/server": "^13.3.1",
     "archiver": "^7.0.1",
     "better-auth": "^1.5.5",
-    "drizzle-orm": "^0.45.2",
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.12.25",
     "ioredis": "^5.10.1",
     "postgres": "^3.4.9",

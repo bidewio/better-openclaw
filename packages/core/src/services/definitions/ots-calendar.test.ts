@@ -47,7 +47,7 @@ describe("OTS calendar", () => {
 	it("deploys in a clawexa addon with a full-length seed, behind /ots", () => {
 		const r = generateAddonStack({ instanceId: "o1", services: ["ots-calendar"] } as never);
 		expect(r.metadata.resolvedServices).toContain("ots-calendar");
-		expect(r.skippedServices ?? []).toEqual([]);
+		expect(r.metadata.skippedServices).toEqual([]);
 		expect(r.envFile).toMatch(/^OTS_SEED=[0-9a-f]{64}$/m);
 		expect(JSON.stringify(r)).toContain("/ots");
 	});

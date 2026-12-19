@@ -11,6 +11,8 @@ import { dotenvValue, generateSecretValue } from "./secret-format.js";
  */
 export interface EnvGeneratorOptions {
 	generateSecrets: boolean;
+	/** Fills PROJECT_NAME for services that declare it as ${PROJECT_NAME}. */
+	projectName?: string;
 	domain?: string;
 	openclawVersion?: string;
 	/** When set, host-like vars (e.g. REDIS_HOST) for these services use host.docker.internal so gateway in Docker can reach native services on host. */
@@ -525,7 +527,14 @@ export function generateEnvFiles(
 				// A default that references other variables (${N8N_DB_PASSWORD}, or a
 				// URL built around one) is kept as written and resolved once every
 				// value is known, below. Only a secret with no template is generated.
-				actualValue = envVar.defaultValue.includes("${") ? envVar.defaultValue : secretValue;
+				// MAUTIC_DB_PASSWORD=${MAUTIC_DB_PASSWORD} names itself: no template.
+				const selfRef = envVar.defaultValue === `\${${envVar.key}}`;
+				actualValue =
+					envVar.defaultValue.includes("${") && !selfRef ? envVar.defaultValue : secretValue;
+			} else if (envVar.defaultValue === `\${${envVar.key}}`) {
+				// A non-secret naming itself would be empty at runtime; fill in the
+				// values the generator knows.
+				actualValue = envVar.key === "PROJECT_NAME" ? (options.projectName ?? "") : "";
 			} else {
 				actualValue = envVar.defaultValue;
 			}

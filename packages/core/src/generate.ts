@@ -285,6 +285,7 @@ export function generate(
 
 	// Environment files (when bare-metal with native services, host vars use host.docker.internal)
 	const envFiles = generateEnvFiles(resolved, {
+		projectName: input.projectName,
 		generateSecrets: input.generateSecrets,
 		domain: input.domain,
 		openclawVersion: input.openclawVersion,

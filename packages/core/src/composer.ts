@@ -407,6 +407,8 @@ export function buildCompanionService(
 			timescaledb: dropToUser,
 			mariadb: dropToUser,
 			mysql: dropToUser,
+			rabbitmq: dropToUser,
+			"stirling-pdf": dropToUser,
 			// Its entrypoint chowns /vault and drops to the vault user (SKIP_SETCAP
 			// on the definition turns off the setcap it would otherwise need).
 			vault: dropToUser,

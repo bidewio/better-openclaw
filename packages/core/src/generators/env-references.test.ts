@@ -34,6 +34,7 @@ function problems(f: Record<string, string>): string[] {
 	for (const [, key, value] of env.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/gm)) {
 		for (const [, ref] of (value ?? "").matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) {
 			if (!defined.has(ref)) out.push(`${key} → \${${ref}} is never defined`);
+			else if (ref === key) out.push(`${key} → \${${ref}} names itself, so it's empty`);
 		}
 	}
 	const svcs: Record<string, { depends_on?: string[] | Record<string, unknown> }> = {};

@@ -428,6 +428,10 @@ export function buildCompanionService(
 			crowdsec: ["NET_BIND_SERVICE", "DAC_READ_SEARCH"],
 			postgresql: dropToUser,
 			"omnara-postgres": dropToUser,
+			"firecrawl-postgres": dropToUser,
+			// Its entrypoint (root) writes config into www-data's directory.
+			mautic: dropToUser,
+			clickhouse: dropToUser,
 			timescaledb: dropToUser,
 			mariadb: dropToUser,
 			mysql: dropToUser,

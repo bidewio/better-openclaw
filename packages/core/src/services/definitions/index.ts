@@ -52,6 +52,7 @@ export { excalidrawDefinition } from "./excalidraw.js";
 export { ffmpegDefinition } from "./ffmpeg.js";
 export { firecrawlDefinition } from "./firecrawl.js";
 export { firecrawlPlaywrightDefinition } from "./firecrawl-playwright.js";
+export { firecrawlPostgresDefinition } from "./firecrawl-postgres.js";
 export { flagsmithDefinition } from "./flagsmith.js";
 export { flowiseDefinition } from "./flowise.js";
 export { focalboardDefinition } from "./focalboard.js";
@@ -276,6 +277,7 @@ import { excalidrawDefinition } from "./excalidraw.js";
 import { ffmpegDefinition } from "./ffmpeg.js";
 import { firecrawlDefinition } from "./firecrawl.js";
 import { firecrawlPlaywrightDefinition } from "./firecrawl-playwright.js";
+import { firecrawlPostgresDefinition } from "./firecrawl-postgres.js";
 import { flagsmithDefinition } from "./flagsmith.js";
 import { flowiseDefinition } from "./flowise.js";
 import { focalboardDefinition } from "./focalboard.js";
@@ -460,6 +462,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	prometheusDefinition,
 	browserlessDefinition,
 	firecrawlDefinition,
+	firecrawlPostgresDefinition,
 	firecrawlPlaywrightDefinition,
 	searxngDefinition,
 	meilisearchDefinition,

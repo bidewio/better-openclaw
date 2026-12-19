@@ -13,6 +13,7 @@ tags, so cloud-init never builds anything.
 | `sculta-server` | [wrong-nebula/sculta](https://github.com/wrong-nebula/sculta) HTTP server (GPL-3.0) | 0.4.6 |
 | `octopus` | [miuuyy/Octopus-SI-OS](https://github.com/miuuyy/Octopus-SI-OS) headless Linux runtime (amd64 only) | 0.1.1 |
 | `claude-code` | [@anthropic-ai/claude-code](https://www.npmjs.com/package/@anthropic-ai/claude-code) CLI, pinned with npm as Anthropic's docs describe; auto-update off | 2.1.353 |
+| `firecrawl-nuq-postgres` | Firecrawl's queue database: PostgreSQL 17 + pg_cron + NuQ schema, from [firecrawl](https://github.com/firecrawl/firecrawl/tree/v2.11.900/apps/nuq-postgres) (upstream builds it from source) | 2.11.900 |
 | `remotion-studio` | [Remotion](https://www.remotion.dev/docs/docker) Studio with a starter project, built per Remotion's Docker guide | 4.0.550 |
 
 To move a version: change the `ARG` default in the Dockerfile, the matching

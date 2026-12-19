@@ -25,7 +25,9 @@ export const strapiDefinition: ServiceDefinition = {
 	volumes: [
 		{
 			name: "strapi-data",
-			containerPath: "/srv/app",
+			// One level up: the project creator removes and recreates /srv/app, which
+			// fails (EBUSY) when /srv/app is itself the mount point.
+			containerPath: "/srv",
 			description: "Strapi application data, sqlite DB, uploads, and generated assets",
 		},
 	],

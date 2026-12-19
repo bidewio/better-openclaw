@@ -62,7 +62,10 @@ export const minioDefinition: ServiceDefinition = {
 		{
 			key: "RUSTFS_SECRET_KEY",
 			defaultValue: "${MINIO_ROOT_PASSWORD}",
-			secret: true,
+			// Not a secret on purpose: Omnara's blob store keeps its own
+			// RUSTFS_SECRET_KEY in .env, and a stack has one value per name. Inlined,
+			// Compose fills ${MINIO_ROOT_PASSWORD} for this container alone.
+			secret: false,
 			description: "Secret key, from MINIO_ROOT_PASSWORD",
 			required: true,
 		},

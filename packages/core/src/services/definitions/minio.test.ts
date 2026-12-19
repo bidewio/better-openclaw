@@ -47,6 +47,13 @@ describe("minio (RustFS)", () => {
 		expect(env.MINIO_PASSWORD).toBe(password);
 	});
 
+	it("keeps its own secret key beside Omnara's blob store, which names RUSTFS_SECRET_KEY too", () => {
+		const { svcs } = stack(["minio", "omnara-blobs"]);
+		const envOf = (id: string) => svcs[id]?.environment as Record<string, string>;
+		expect(envOf("minio").RUSTFS_SECRET_KEY).toBe("${MINIO_ROOT_PASSWORD}");
+		expect(envOf("omnara-blobs").RUSTFS_SECRET_KEY).not.toBe("${MINIO_ROOT_PASSWORD}");
+	});
+
 	it("deploys in a clawexa addon with the password the customer supplied", () => {
 		// MINIO_ROOT_PASSWORD has a validation pattern, so clawexa asks for it
 		// rather than generating it (unchanged by the move to RustFS).

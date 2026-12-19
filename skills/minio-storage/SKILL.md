@@ -69,10 +69,10 @@ $S3 s3 sync /data/output/site/ s3://my-bucket/site/
 
 ## Using curl with the S3 API
 
-Without the AWS CLI, curl (7.75+) signs requests itself. S3 rejects plain `--user` basic auth; `--aws-sigv4` is what makes it work:
+Without the AWS CLI, curl (7.75+) signs requests itself. RustFS also requires an `x-amz-content-sha256` header, which curl only adds by itself from 8.2, so the examples send it. S3 rejects plain `--user` basic auth; `--aws-sigv4` is what makes it work:
 
 ```bash
-SIGN=(--aws-sigv4 "aws:amz:us-east-1:s3" --user "$MINIO_ACCESS_KEY:$MINIO_SECRET_KEY")
+SIGN=(--aws-sigv4 "aws:amz:us-east-1:s3" --user "$MINIO_ACCESS_KEY:$MINIO_SECRET_KEY" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD")
 
 # Create a bucket
 curl -fsS -X PUT "${SIGN[@]}" "http://{{MINIO_HOST}}:{{MINIO_PORT}}/my-bucket"

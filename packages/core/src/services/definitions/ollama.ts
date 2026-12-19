@@ -27,7 +27,8 @@ export const ollamaDefinition: ServiceDefinition = {
 	],
 	environment: [],
 	healthcheck: {
-		test: "curl -f http://localhost:11434/ || exit 1",
+		// The image has no curl; the CLI asks the server.
+		test: "ollama list || exit 1",
 		interval: "30s",
 		timeout: "10s",
 		retries: 3,

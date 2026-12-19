@@ -47,14 +47,16 @@ export const airflowDefinition: ServiceDefinition = {
 		},
 		{
 			key: "AIRFLOW__CORE__FERNET_KEY",
-			defaultValue: "${AIRFLOW_FERNET_KEY}",
+			defaultValue: "",
 			secret: true,
+			// Fernet: 32 bytes, URL-safe base64 with its padding (Node omits it).
+			generate: { encoding: "base64url", bytes: 32, template: "{{value}}=" },
 			description: "Fernet encryption key for connections",
 			required: true,
 		},
 		{
 			key: "AIRFLOW__WEBSERVER__SECRET_KEY",
-			defaultValue: "${AIRFLOW_SECRET_KEY}",
+			defaultValue: "",
 			secret: true,
 			description: "Secret key for webserver sessions",
 			required: true,
@@ -75,7 +77,7 @@ export const airflowDefinition: ServiceDefinition = {
 		},
 		{
 			key: "_AIRFLOW_WWW_USER_PASSWORD",
-			defaultValue: "${AIRFLOW_ADMIN_PASSWORD}",
+			defaultValue: "",
 			secret: true,
 			description: "Default admin password",
 			required: false,

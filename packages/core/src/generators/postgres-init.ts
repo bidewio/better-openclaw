@@ -54,6 +54,38 @@ const DB_REQUIREMENTS: Record<string, Omit<DbRequirement, "serviceId" | "service
 	nextcloud: { dbName: "nextcloud", dbUser: "nextcloud", passwordEnvVar: "NEXTCLOUD_DB_PASSWORD" },
 	// ── CRM ────────────────────────────────────────────────────────────────
 	twenty: { dbName: "twenty", dbUser: "twenty", passwordEnvVar: "TWENTY_DB_PASSWORD" },
+	// Services whose connection URLs name a <SERVICE>_DB_PASSWORD; without an
+	// entry here neither the password nor the database existed.
+	airflow: { dbName: "airflow", dbUser: "airflow", passwordEnvVar: "AIRFLOW_DB_PASSWORD" },
+	superset: { dbName: "superset", dbUser: "superset", passwordEnvVar: "SUPERSET_DB_PASSWORD" },
+	langfuse: { dbName: "langfuse", dbUser: "langfuse", passwordEnvVar: "LANGFUSE_DB_PASSWORD" },
+	hedgedoc: { dbName: "hedgedoc", dbUser: "hedgedoc", passwordEnvVar: "HEDGEDOC_DB_PASSWORD" },
+	saleor: { dbName: "saleor", dbUser: "saleor", passwordEnvVar: "SALEOR_DB_PASSWORD" },
+	hoppscotch: {
+		dbName: "hoppscotch",
+		dbUser: "hoppscotch",
+		passwordEnvVar: "HOPPSCOTCH_DB_PASSWORD",
+	},
+	formbricks: {
+		dbName: "formbricks",
+		dbUser: "formbricks",
+		passwordEnvVar: "FORMBRICKS_DB_PASSWORD",
+	},
+	lago: { dbName: "lago", dbUser: "lago", passwordEnvVar: "LAGO_DB_PASSWORD" },
+	sonarqube: { dbName: "sonarqube", dbUser: "sonarqube", passwordEnvVar: "SONARQUBE_DB_PASSWORD" },
+	posthog: { dbName: "posthog", dbUser: "posthog", passwordEnvVar: "POSTHOG_DB_PASSWORD" },
+	plausible: { dbName: "plausible", dbUser: "plausible", passwordEnvVar: "PLAUSIBLE_DB_PASSWORD" },
+	plane: { dbName: "plane", dbUser: "plane", passwordEnvVar: "PLANE_DB_PASSWORD" },
+	metabase: { dbName: "metabase", dbUser: "metabase", passwordEnvVar: "METABASE_DB_PASSWORD" },
+	kong: { dbName: "kong", dbUser: "kong", passwordEnvVar: "KONG_DB_PASSWORD" },
+	focalboard: {
+		dbName: "focalboard",
+		dbUser: "focalboard",
+		passwordEnvVar: "FOCALBOARD_DB_PASSWORD",
+	},
+	coder: { dbName: "coder", dbUser: "coder", passwordEnvVar: "CODER_DB_PASSWORD" },
+	baserow: { dbName: "baserow", dbUser: "baserow", passwordEnvVar: "BASEROW_DB_PASSWORD" },
+	vikunja: { dbName: "vikunja", dbUser: "vikunja", passwordEnvVar: "VIKUNJA_DB_PASSWORD" },
 	relaticle: {
 		dbName: "relaticle",
 		dbUser: "relaticle",

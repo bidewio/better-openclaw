@@ -70,6 +70,10 @@ describe("memo transaction", () => {
 			pollMs: 1,
 		});
 		expect(out.slot).toBe(42);
+		// The blockhash and the preflight check must read the same chain state.
+		const param = (m: string, i: number) => calls.find((c) => c.method === m)?.params[i];
+		expect(param("getLatestBlockhash", 0)).toMatchObject({ commitment: "confirmed" });
+		expect(param("sendTransaction", 1)).toMatchObject({ preflightCommitment: "confirmed" });
 		const wire = Buffer.from(
 			String(calls.find((c) => c.method === "sendTransaction")?.params[0]),
 			"base64",

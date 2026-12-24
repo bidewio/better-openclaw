@@ -52,6 +52,9 @@ jobs:
     env:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: preset-boot@github-actions
+      # Some hosted runners run GitHub's own outbound-proxy on 127.0.0.2:443, so
+      # nothing can publish 0.0.0.0:443 there. Publish Caddy's HTTPS port elsewhere.
+      CADDY_EXTERNAL_PORT_1: "10443"
     steps:
       - name: Free disk space
         run: |
@@ -84,6 +87,9 @@ jobs:
 
       - name: Keep the generated OpenClaw config
         run: cp stack/openclaw/config/openclaw.json /tmp/openclaw.generated.json
+
+      - name: Ports in use before boot
+        run: sudo ss -ltnp || true
 
       - name: Boot
         working-directory: stack
@@ -129,6 +135,11 @@ jobs:
         if: failure()
         working-directory: stack
         run: |
+          echo "::group::listening ports, and who holds 80/443"
+          sudo ss -ltnp || true
+          sudo ss -tanp '( sport = :443 or sport = :80 )' || true
+          docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}' || true
+          echo "::endgroup::"
           docker compose ps -a
           docker compose logs --no-color --tail 80
           echo "::group::openclaw.json: generated vs on disk"

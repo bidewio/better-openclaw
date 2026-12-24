@@ -6,6 +6,9 @@ published together with the same version. The web changelog
 
 ## Unreleased
 
+- Fix: `sign verify`, `anchor verify` and `anchor list` ignored `--dir` and read the current directory, and `sign verify` reported `--key` as missing. If you verified another folder with `--dir`, run it again.
+- Fix: `anchor --solana` could fail with "Blockhash not found": the preflight check now reads the same confirmed state as the blockhash.
+- Fix: Directus never became healthy (its image has no curl). Langflow 1.13 wouldn't start without an admin password; stacks now generate `LANGFLOW_SUPERUSER_PASSWORD` (user `admin`).
 - Generated `.env` files: secrets built around another variable (connection URLs like `postgresql://chatwoot:${CHATWOOT_DB_PASSWORD}@…`) kept their template and get the real value; before, the whole URL was replaced by a random string, in 28 variables across 17 services. Secrets naming a variable nothing defined (`${STRAPI_JWT_SECRET}`, `${RABBITMQ_PASSWORD}`, …) came out empty at runtime; each is now generated once and shared by every service that names it.
 - 18 services get their own PostgreSQL database and user, which they referenced but never had: airflow, baserow, coder, focalboard, formbricks, hedgedoc, hoppscotch, kong, lago, langfuse, metabase, plane, plausible, posthog, saleor, sonarqube, superset, vikunja.
 - An always-on service no longer depends on one that only starts with a Compose profile (Firecrawl on RabbitMQ); such dependencies move to the base file.

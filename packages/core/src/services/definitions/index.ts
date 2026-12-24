@@ -21,6 +21,8 @@ export { caddyDefinition } from "./caddy.js";
 export { calComDefinition } from "./cal-com.js";
 export { calibreWebDefinition } from "./calibre-web.js";
 export { chatwootDefinition } from "./chatwoot.js";
+export { chatwootPostgresDefinition } from "./chatwoot-postgres.js";
+export { chatwootPrepareDefinition } from "./chatwoot-prepare.js";
 export { chatwootWorkerDefinition } from "./chatwoot-worker.js";
 export { chromadbDefinition } from "./chromadb.js";
 export { claudeCodeDefinition } from "./claude-code.js";
@@ -52,6 +54,7 @@ export { excalidrawDefinition } from "./excalidraw.js";
 export { ffmpegDefinition } from "./ffmpeg.js";
 export { firecrawlDefinition } from "./firecrawl.js";
 export { firecrawlPlaywrightDefinition } from "./firecrawl-playwright.js";
+export { firecrawlPostgresDefinition } from "./firecrawl-postgres.js";
 export { flagsmithDefinition } from "./flagsmith.js";
 export { flowiseDefinition } from "./flowise.js";
 export { focalboardDefinition } from "./focalboard.js";
@@ -87,6 +90,8 @@ export { kongDefinition } from "./kong.js";
 export { lagoDefinition } from "./lago.js";
 export { langflowDefinition } from "./langflow.js";
 export { langfuseDefinition } from "./langfuse.js";
+export { langfuseS3InitDefinition } from "./langfuse-s3-init.js";
+export { langfuseWorkerDefinition } from "./langfuse-worker.js";
 export { lasuiteMeetAgentsDefinition } from "./lasuite-meet-agents.js";
 export { lasuiteMeetBackendDefinition } from "./lasuite-meet-backend.js";
 export { lasuiteMeetFrontendDefinition } from "./lasuite-meet-frontend.js";
@@ -97,6 +102,7 @@ export { litellmDefinition } from "./litellm.js";
 export { livekitDefinition } from "./livekit.js";
 export { localAiDefinition } from "./local-ai.js";
 export { lokiDefinition } from "./loki.js";
+export { mailpitDefinition } from "./mailpit.js";
 export { mariadbDefinition } from "./mariadb.js";
 export { matomoDefinition } from "./matomo.js";
 export { matrixSynapseDefinition } from "./matrix-synapse.js";
@@ -117,6 +123,7 @@ export { mysqlDefinition } from "./mysql.js";
 export { n8nDefinition } from "./n8n.js";
 export { nanobotDefinition } from "./nanobot.js";
 export { nanoclawDefinition } from "./nanoclaw.js";
+export { natsDefinition } from "./nats.js";
 export { navidromeDefinition } from "./navidrome.js";
 export { neo4jDefinition } from "./neo4j.js";
 export { nextcloudDefinition } from "./nextcloud.js";
@@ -144,6 +151,7 @@ export { openpanelDefinition } from "./openpanel.js";
 export { opensandboxDefinition } from "./opensandbox.js";
 export { opensearchDefinition } from "./opensearch.js";
 export { openuseDefinition } from "./openuse.js";
+export { otsCalendarDefinition } from "./ots-calendar.js";
 export { outlineDefinition } from "./outline.js";
 export { paperlessNgxDefinition } from "./paperless-ngx.js";
 export { pentagiDefinition } from "./pentagi.js";
@@ -174,6 +182,7 @@ export { resticDefinition } from "./restic.js";
 export { revoltDefinition } from "./revolt.js";
 export { rocketchatDefinition } from "./rocketchat.js";
 export { saleorDefinition } from "./saleor.js";
+export { saleorMigrateDefinition } from "./saleor-migrate.js";
 export { scraplingDefinition } from "./scrapling.js";
 export { scultaDefinition } from "./sculta.js";
 export { searxngDefinition } from "./searxng.js";
@@ -240,6 +249,8 @@ import { caddyDefinition } from "./caddy.js";
 import { calComDefinition } from "./cal-com.js";
 import { calibreWebDefinition } from "./calibre-web.js";
 import { chatwootDefinition } from "./chatwoot.js";
+import { chatwootPostgresDefinition } from "./chatwoot-postgres.js";
+import { chatwootPrepareDefinition } from "./chatwoot-prepare.js";
 import { chatwootWorkerDefinition } from "./chatwoot-worker.js";
 import { chromadbDefinition } from "./chromadb.js";
 import { claudeCodeDefinition } from "./claude-code.js";
@@ -271,6 +282,7 @@ import { excalidrawDefinition } from "./excalidraw.js";
 import { ffmpegDefinition } from "./ffmpeg.js";
 import { firecrawlDefinition } from "./firecrawl.js";
 import { firecrawlPlaywrightDefinition } from "./firecrawl-playwright.js";
+import { firecrawlPostgresDefinition } from "./firecrawl-postgres.js";
 import { flagsmithDefinition } from "./flagsmith.js";
 import { flowiseDefinition } from "./flowise.js";
 import { focalboardDefinition } from "./focalboard.js";
@@ -306,6 +318,8 @@ import { kongDefinition } from "./kong.js";
 import { lagoDefinition } from "./lago.js";
 import { langflowDefinition } from "./langflow.js";
 import { langfuseDefinition } from "./langfuse.js";
+import { langfuseS3InitDefinition } from "./langfuse-s3-init.js";
+import { langfuseWorkerDefinition } from "./langfuse-worker.js";
 import { lasuiteMeetAgentsDefinition } from "./lasuite-meet-agents.js";
 import { lasuiteMeetBackendDefinition } from "./lasuite-meet-backend.js";
 import { lasuiteMeetFrontendDefinition } from "./lasuite-meet-frontend.js";
@@ -316,6 +330,7 @@ import { litellmDefinition } from "./litellm.js";
 import { livekitDefinition } from "./livekit.js";
 import { localAiDefinition } from "./local-ai.js";
 import { lokiDefinition } from "./loki.js";
+import { mailpitDefinition } from "./mailpit.js";
 import { mariadbDefinition } from "./mariadb.js";
 import { matomoDefinition } from "./matomo.js";
 import { matrixSynapseDefinition } from "./matrix-synapse.js";
@@ -336,6 +351,7 @@ import { mysqlDefinition } from "./mysql.js";
 import { n8nDefinition } from "./n8n.js";
 import { nanobotDefinition } from "./nanobot.js";
 import { nanoclawDefinition } from "./nanoclaw.js";
+import { natsDefinition } from "./nats.js";
 import { navidromeDefinition } from "./navidrome.js";
 import { neo4jDefinition } from "./neo4j.js";
 import { nextcloudDefinition } from "./nextcloud.js";
@@ -363,6 +379,7 @@ import { openpanelDefinition } from "./openpanel.js";
 import { opensandboxDefinition } from "./opensandbox.js";
 import { opensearchDefinition } from "./opensearch.js";
 import { openuseDefinition } from "./openuse.js";
+import { otsCalendarDefinition } from "./ots-calendar.js";
 import { outlineDefinition } from "./outline.js";
 import { paperlessNgxDefinition } from "./paperless-ngx.js";
 import { pentagiDefinition } from "./pentagi.js";
@@ -393,6 +410,7 @@ import { resticDefinition } from "./restic.js";
 import { revoltDefinition } from "./revolt.js";
 import { rocketchatDefinition } from "./rocketchat.js";
 import { saleorDefinition } from "./saleor.js";
+import { saleorMigrateDefinition } from "./saleor-migrate.js";
 import { scraplingDefinition } from "./scrapling.js";
 import { scultaDefinition } from "./sculta.js";
 import { searxngDefinition } from "./searxng.js";
@@ -439,16 +457,19 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	redisDefinition,
 	qdrantDefinition,
 	n8nDefinition,
+	natsDefinition,
 	ffmpegDefinition,
 	minioDefinition,
 	postgresqlDefinition,
 	caddyDefinition,
 	traefikDefinition,
 	uptimeKumaDefinition,
+	mailpitDefinition,
 	grafanaDefinition,
 	prometheusDefinition,
 	browserlessDefinition,
 	firecrawlDefinition,
+	firecrawlPostgresDefinition,
 	firecrawlPlaywrightDefinition,
 	searxngDefinition,
 	meilisearchDefinition,
@@ -460,6 +481,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	valkeyDefinition,
 	gotifyDefinition,
 	ntfyDefinition,
+	otsCalendarDefinition,
 	rabbitmqDefinition,
 	remotionDefinition,
 	motionCanvasDefinition,
@@ -476,6 +498,8 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	rocketchatDefinition,
 	mattermostDefinition,
 	chatwootDefinition,
+	chatwootPostgresDefinition,
+	chatwootPrepareDefinition,
 	chatwootWorkerDefinition,
 	stableDiffusionDefinition,
 	comfyuiDefinition,
@@ -559,6 +583,8 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	mariadbDefinition,
 	// ── New Services ──────────────────────────────────────────────────────────
 	langfuseDefinition,
+	langfuseWorkerDefinition,
+	langfuseS3InitDefinition,
 	openhandsDefinition,
 	airflowDefinition,
 	lagoDefinition,
@@ -574,6 +600,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	duplicatiDefinition,
 	fonosterDefinition,
 	saleorDefinition,
+	saleorMigrateDefinition,
 	axolotlDefinition,
 	hedgedocDefinition,
 	excalidrawDefinition,

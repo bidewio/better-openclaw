@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -52,6 +52,9 @@ jobs:
     env:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: preset-boot@github-actions
+      # Some hosted runners run GitHub's own outbound-proxy on 127.0.0.2:443, so
+      # nothing can publish 0.0.0.0:443 there. Publish Caddy's HTTPS port elsewhere.
+      CADDY_EXTERNAL_PORT_1: "10443"
     steps:
       - name: Free disk space
         run: |
@@ -59,7 +62,7 @@ jobs:
           df -h /
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -69,8 +72,24 @@ jobs:
       - name: Generate
         run: node packages/cli/dist/index.mjs stack --preset ${{ matrix.preset }} --yes --reproducible
 
+      # The stack's own profiles, plus monitoring, minus tools: tools needs
+      # credentials (Tailscale) and source builds (Mission Control, after
+      # scripts/clone-repos.sh). Setting COMPOSE_PROFILES outright would
+      # override stack/.env and drop every other profile the preset uses.
+      - name: Profiles
+        run: |
+          own=$( { grep -m1 '^COMPOSE_PROFILES=' stack/.env || true; } | cut -d= -f2- | tr ',' '\n' \
+            | { grep -vx -e tools -e '' || true; } | paste -sd, -)
+          echo "COMPOSE_PROFILES=${own:+$own,}monitoring" | tee -a "$GITHUB_ENV"
+
       - name: Verify before boot
         run: node packages/cli/dist/index.mjs verify --dir stack
+
+      - name: Keep the generated OpenClaw config
+        run: cp stack/openclaw/config/openclaw.json /tmp/openclaw.generated.json
+
+      - name: Ports in use before boot
+        run: sudo ss -ltnp || true
 
       - name: Boot
         working-directory: stack
@@ -91,6 +110,21 @@ jobs:
           $CLI verify --dir stack --runtime
           $CLI history --dir stack
 
+      - name: Monitoring reads its generated config
+        if: hashFiles('stack/prometheus/prometheus.yml') != ''
+        working-directory: stack
+        run: |
+          # Prometheus loaded our scrape config (the image's own has only "prometheus").
+          docker compose exec -T prometheus wget -qO- http://localhost:9090/api/v1/status/config \
+            | grep -q 'job_name: openclaw-gateway'
+          # Grafana provisioned the Prometheus datasource and the stack dashboard.
+          if docker compose ps --services | grep -qx grafana; then
+            pass="$(grep '^GF_SECURITY_ADMIN_PASSWORD=' .env | cut -d= -f2-)"
+            api() { docker compose exec -T grafana curl -sf -u "admin:${pass}" "http://localhost:3000$1"; }
+            api /api/datasources/name/Prometheus | grep -q '"type":"prometheus"'
+            api "/api/search?query=OpenClaw" | grep -q '"type":"dash-db"'
+          fi
+
       - name: Fork
         if: matrix.preset == 'minimal'
         run: |
@@ -101,8 +135,17 @@ jobs:
         if: failure()
         working-directory: stack
         run: |
+          echo "::group::listening ports, and who holds 80/443"
+          sudo ss -ltnp || true
+          sudo ss -tanp '( sport = :443 or sport = :80 )' || true
+          docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}' || true
+          echo "::endgroup::"
           docker compose ps -a
           docker compose logs --no-color --tail 80
+          echo "::group::openclaw.json: generated vs on disk"
+          sudo cat openclaw/config/openclaw.json | jq -S . > /tmp/openclaw.disk.json || true
+          diff <(jq -S . /tmp/openclaw.generated.json) /tmp/openclaw.disk.json || true
+          echo "::endgroup::"
 
       - name: Tear down
         if: always()

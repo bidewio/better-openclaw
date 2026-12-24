@@ -5,6 +5,7 @@ import {
 	resolvedWithOnlyServices,
 } from "./bare-metal-partition.js";
 import { composeMultiFile, YAML_OPTIONS } from "./composer.js";
+import { generateEnvironmentFiles, getEnvironmentById } from "./environments/index.js";
 import { StackConfigError, ValidationError } from "./errors.js";
 import { getFrameworkById } from "./frameworks/index.js";
 import { generateBareMetalInstall } from "./generators/bare-metal-install.js";
@@ -12,11 +13,14 @@ import { generateCaddyfile } from "./generators/caddy.js";
 import { generateClaudeMd } from "./generators/claude-md.js";
 import { generateCloneScripts } from "./generators/clone-repos.js";
 import { generateCloudInit } from "./generators/cloud-init.js";
+import { type ServiceConfig, withServiceConfig } from "./generators/config-mounts.js";
 import { generateEnvFiles } from "./generators/env.js";
+import { applyEnvQuirksToDotenv } from "./generators/env-quirks.js";
 import { generateExternalSkillsInstaller } from "./generators/external-skills.js";
 import { generateGsdScripts } from "./generators/get-shit-done.js";
 import { generateGrafanaConfig, generateGrafanaDashboard } from "./generators/grafana.js";
 import { generateHealthCheck } from "./generators/health-check.js";
+import { generateMysqlInit } from "./generators/mysql-init.js";
 import { generateN8nWorkflows } from "./generators/n8n-workflows.js";
 import { generateNativeInstallScripts } from "./generators/native-services.js";
 import { generateNemoClaw } from "./generators/nemoclaw.js";
@@ -26,6 +30,12 @@ import { generatePostgresInit } from "./generators/postgres-init.js";
 import { generatePrometheusConfig } from "./generators/prometheus.js";
 import { generateReadme } from "./generators/readme.js";
 import { generateScripts } from "./generators/scripts.js";
+import {
+	generateSearxngSettings,
+	SEARXNG_SETTINGS_PATH,
+	searxngServiceConfig,
+	withSearxngSecret,
+} from "./generators/searxng.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { generateStackManifest } from "./generators/stack-manifest.js";
 import { generateTraefikConfig } from "./generators/traefik.js";
@@ -34,7 +44,9 @@ import type { OperationsLogger } from "./logger/logger.js";
 import { migrateConfig } from "./migrations.js";
 import { resolve } from "./resolver.js";
 import { getServiceById } from "./services/registry.js";
+import { generateKubernetesTarget } from "./targets/kubernetes/index.js";
 import { generateSandboxTarget } from "./targets/sandbox/index.js";
+import { generateTerraformTarget } from "./targets/terraform.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
 	GeneratedFiles,
@@ -44,6 +56,7 @@ import type {
 	ResolverInput,
 } from "./types.js";
 import { validate } from "./validator.js";
+import { CORE_VERSION } from "./version.js";
 
 /** Resolver/compose only support linux image platforms; normalize for bare-metal (windows/macos). */
 function getComposePlatform(platform: Platform): "linux/amd64" | "linux/arm64" {
@@ -82,6 +95,16 @@ export function generate(
 
 	const composePlatform = getComposePlatform(input.platform);
 
+	// Agent test environment: its services join the stack, its files land in env/
+	const environment = input.environment ? getEnvironmentById(input.environment) : undefined;
+	if (input.environment && !environment) {
+		throw new StackConfigError(`Unknown environment "${input.environment}"`);
+	}
+	if (environment) {
+		input.services = [...new Set([...input.services, ...environment.services])];
+		input.skillPacks = [...new Set([...input.skillPacks, ...environment.skillPacks])];
+	}
+
 	logger?.info("generation", "Starting stack generation", {
 		projectName: input.projectName,
 		services: input.services,
@@ -116,6 +139,25 @@ export function generate(
 		warnings: resolved.warnings.length,
 		estimatedMemoryMB: resolved.estimatedMemoryMB,
 	});
+
+	if (input.deployTarget === "terraform" && input.vpsProvider === "ssh") {
+		throw new StackConfigError(
+			"Terraform creates the server, so it takes hetzner, digitalocean or linode; for an existing machine use --deploy vps --vps-provider ssh.",
+		);
+	}
+	if (input.deployTarget === "kubernetes") {
+		// The chart runs every service in the cluster: nothing may be left to the host.
+		if (input.openclawInstallMethod === "direct") {
+			throw new StackConfigError(
+				"The Kubernetes target needs OpenClaw in a container: use the docker install method, not direct.",
+			);
+		}
+		if (input.deploymentType === "bare-metal") {
+			throw new StackConfigError(
+				"The Kubernetes target runs every service in the cluster: use the docker deployment type, not bare-metal.",
+			);
+		}
+	}
 
 	const isBareMetal = input.deploymentType === "bare-metal";
 	let resolvedForCompose = resolved;
@@ -199,21 +241,52 @@ export function generate(
 
 	// Docker Compose (multi-file output)
 	const proxyOnly = input.proxyOnlyPorts === true && input.proxy !== "none";
+	const composeForKubernetes: Record<string, string> = {};
 	const agents = agentWebRoutes(
 		composeResult.files["docker-compose.yml"] ?? "",
 		input.primaryFramework,
 	);
+	const hasService = (id: string) => resolved.services.some((s) => s.definition.id === id);
+	const hasSearxng = hasService("searxng");
+	// Generated config the services read (the files themselves are written below).
+	const serviceConfig: Record<string, ServiceConfig> = {
+		...(hasSearxng ? { searxng: searxngServiceConfig } : {}),
+		...(hasService("prometheus")
+			? {
+					prometheus: {
+						mounts: [
+							{ source: "prometheus/prometheus.yml", target: "/etc/prometheus/prometheus.yml" },
+						],
+					},
+				}
+			: {}),
+		...(hasService("grafana")
+			? {
+					grafana: {
+						mounts: [
+							{ source: "config/grafana/grafana.ini", target: "/etc/grafana/grafana.ini" },
+							{ source: "config/grafana/provisioning", target: "/etc/grafana/provisioning" },
+							{ source: "config/grafana/dashboards", target: "/var/lib/grafana/dashboards" },
+						],
+					},
+				}
+			: {}),
+	};
 	for (const [filename, content] of Object.entries(composeResult.files)) {
-		let out = content;
+		let out = withServiceConfig(content, serviceConfig);
 		// Traefik labels for agent containers outside the registry (non-OpenClaw gateways, companions).
 		if (filename === "docker-compose.yml" && input.proxy === "traefik" && input.domain) {
 			out = withAgentTraefikLabels(out, agents, input.domain);
 		}
 		files[filename] = proxyOnly ? keepOnlyProxyPorts(out) : out;
+		// The Kubernetes translator drops the proxy and finds services by their ports,
+		// so it reads the compose files before their host ports are stripped.
+		composeForKubernetes[filename] = out;
 	}
 
 	// Environment files (when bare-metal with native services, host vars use host.docker.internal)
 	const envFiles = generateEnvFiles(resolved, {
+		projectName: input.projectName,
 		generateSecrets: input.generateSecrets,
 		domain: input.domain,
 		openclawVersion: input.openclawVersion,
@@ -226,6 +299,16 @@ export function generate(
 		deployTarget: input.deployTarget,
 		notificationProviders: input.notificationProviders,
 	});
+	// Service-specific value rules (Convex's 32-byte secrets, DISABLE_BEACON=true, ...),
+	// the same ones add-on stacks apply. Existing values (keepEnv) still win.
+	const defs = resolved.services.map((s) => s.definition);
+	envFiles.env = applyEnvQuirksToDotenv(envFiles.env, defs, input.generateSecrets !== false);
+	envFiles.envExample = applyEnvQuirksToDotenv(envFiles.envExample, defs, false);
+	if (hasSearxng) {
+		envFiles.env = withSearxngSecret(envFiles.env, input.generateSecrets !== false);
+		envFiles.envExample = withSearxngSecret(envFiles.envExample, false);
+		files[SEARXNG_SETTINGS_PATH] = generateSearxngSettings();
+	}
 	if (options?.keepEnv !== undefined) envFiles.env = keepEnvValues(envFiles.env, options.keepEnv);
 	files[".env.example"] = envFiles.envExample;
 	files[".env"] = envFiles.env;
@@ -325,6 +408,10 @@ export function generate(
 	}
 
 	// PostgreSQL init script (creates per-service databases and users)
+	for (const engine of ["mysql", "mariadb"] as const) {
+		const init = generateMysqlInit(resolved, engine);
+		if (init) files[`${engine}/init-databases.sh`] = init;
+	}
 	const postgresInit = generatePostgresInit(resolved);
 	if (postgresInit) {
 		files["postgres/init-databases.sh"] = postgresInit;
@@ -420,7 +507,11 @@ export function generate(
 	}
 
 	// Cloud-init deploy target (also the user data for "vps" provisioning)
-	if (input.deployTarget === "cloud-init" || input.deployTarget === "vps") {
+	if (
+		input.deployTarget === "cloud-init" ||
+		input.deployTarget === "vps" ||
+		input.deployTarget === "terraform"
+	) {
 		const mainCompose = composeResult.files["docker-compose.yml"] ?? "";
 		files["cloud-init.yml"] = generateCloudInit({
 			composeYaml: mainCompose,
@@ -445,6 +536,34 @@ export function generate(
 		}
 	}
 
+	// Kubernetes: a Helm chart translated from the compose files and generated config.
+	// Terraform's cluster module installs it too, when every service can run in a cluster.
+	const chartForTerraform =
+		input.deployTarget === "terraform" &&
+		input.openclawInstallMethod !== "direct" &&
+		input.deploymentType !== "bare-metal";
+	if (input.deployTarget === "kubernetes" || chartForTerraform) {
+		const k8s = generateKubernetesTarget(
+			{ ...files, ...composeForKubernetes },
+			{
+				projectName: input.projectName,
+				agentService: `${input.primaryFramework ?? "openclaw"}-gateway`,
+				domain: input.domain,
+				coreVersion: CORE_VERSION,
+			},
+		);
+		Object.assign(files, k8s.files);
+	}
+
+	// Terraform / OpenTofu: a server booted with cloud-init.yml, and a cluster running the chart
+	if (input.deployTarget === "terraform") {
+		const ir = buildStackIR(resolved, input);
+		Object.assign(
+			files,
+			generateTerraformTarget(ir, { provider: input.vpsProvider, withCluster: chartForTerraform }),
+		);
+	}
+
 	// NemoClaw deploy target (NVIDIA hardened sandbox)
 	if (input.deployTarget === "nemoclaw") {
 		const nemoFiles = generateNemoClaw({
@@ -455,6 +574,8 @@ export function generate(
 			files[path] = content;
 		}
 	}
+
+	if (environment) Object.assign(files, generateEnvironmentFiles(environment));
 
 	// 5. Calculate metadata
 	const skillCount = resolved.services.reduce((sum, s) => sum + s.definition.skills.length, 0);

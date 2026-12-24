@@ -258,3 +258,20 @@ html {
   filter: blur(80px);
 }
 
+
+/* ── Stack canvas (React Flow) in the site's colours ───────────────────── */
+.react-flow {
+  --xy-background-color: var(--color-background);
+  --xy-background-pattern-color: var(--color-border);
+  --xy-controls-button-background-color: var(--color-background);
+  --xy-controls-button-background-color-hover: var(--color-muted);
+  --xy-controls-button-color: var(--color-foreground);
+  --xy-controls-button-border-color: var(--color-border);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__controls {
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: none;
+}

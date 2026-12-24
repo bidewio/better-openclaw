@@ -4,6 +4,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -84,6 +85,31 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
         condition: service_healthy
       redis:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -91,9 +117,8 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -113,10 +138,16 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
     networks:
       - openclaw-network
   minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    image: rustfs/rustfs:1.0.7
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: \${MINIO_ROOT_PASSWORD}
+      RUSTFS_ACCESS_KEY: \${MINIO_ROOT_USER}
+      RUSTFS_SECRET_KEY: \${MINIO_ROOT_PASSWORD}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
     ports:
       - \${MINIO_EXTERNAL_PORT_0:-9000}:9000
       - \${MINIO_EXTERNAL_PORT_1:-9001}:9001
@@ -125,7 +156,7 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
     healthcheck:
       test:
         - CMD-SHELL
-        - mc ready local || exit 1
+        - curl -fsS http://127.0.0.1:9000/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -133,7 +164,6 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
     restart: unless-stopped
     networks:
       - openclaw-network
-    command: server /data --console-address ':9001'
   redis:
     image: redis:8-alpine
     environment:
@@ -145,16 +175,18 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -191,6 +223,8 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   ffmpeg-shared:
@@ -219,9 +253,17 @@ exports[`compose snapshot tests > creator preset (ffmpeg + remotion + minio + re
     profiles:
       - media
   remotion:
-    image: remotion-dev/studio:4
+    image: ghcr.io/bidewio/remotion-studio:4.0.550
     ports:
       - \${REMOTION_EXTERNAL_PORT:-3020}:3000
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
     networks:
       - openclaw-network
@@ -236,6 +278,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -317,6 +360,31 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
         condition: service_healthy
       n8n:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -324,9 +392,8 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -379,13 +446,14 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   n8n:
     image: docker.n8n.io/n8nio/n8n:1.123.21
     environment:
@@ -440,12 +508,13 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
 
         echo "Setting up database 'n8n' with user 'n8n'..."
 
-        psql -c "SELECT 1 FROM pg_roles WHERE rolname='n8n'" | grep -q 1 || psql -c "CREATE ROLE n8n WITH LOGIN PASSWORD
-        '$$N8N_DB_PASSWORD'"
+        psql -tc "SELECT 1 FROM pg_roles WHERE rolname='n8n'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE ROLE n8n
+        WITH LOGIN" || FAILED=1
 
-        psql -c "ALTER ROLE n8n WITH LOGIN PASSWORD '$$N8N_DB_PASSWORD'"
+        echo "ALTER ROLE n8n WITH LOGIN PASSWORD :'pw';" | psql -v ON_ERROR_STOP=1 -v pw="$$N8N_DB_PASSWORD" || FAILED=1
 
-        psql -tc "SELECT 1 FROM pg_database WHERE datname='n8n'" | grep -q 1 || psql -c "CREATE DATABASE n8n OWNER n8n"
+        psql -tc "SELECT 1 FROM pg_database WHERE datname='n8n'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE
+        DATABASE n8n OWNER n8n" || FAILED=1
 
         psql -c "GRANT ALL PRIVILEGES ON DATABASE n8n TO n8n" || FAILED=1
 
@@ -460,6 +529,7 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -496,6 +566,8 @@ exports[`compose snapshot tests > devops preset (n8n + postgresql + redis + moni
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   grafana-data:
@@ -588,6 +660,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -707,6 +780,31 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
         condition: service_healthy
       n8n:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   browserless:
     image: browserless/chrome:latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f
     environment:
@@ -751,9 +849,8 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -792,10 +889,16 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     networks:
       - openclaw-network
   minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    image: rustfs/rustfs:1.0.7
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: \${MINIO_ROOT_PASSWORD}
+      RUSTFS_ACCESS_KEY: \${MINIO_ROOT_USER}
+      RUSTFS_SECRET_KEY: \${MINIO_ROOT_PASSWORD}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
     ports:
       - \${MINIO_EXTERNAL_PORT_0:-9000}:9000
       - \${MINIO_EXTERNAL_PORT_1:-9001}:9001
@@ -804,7 +907,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     healthcheck:
       test:
         - CMD-SHELL
-        - mc ready local || exit 1
+        - curl -fsS http://127.0.0.1:9000/health || exit 1
       interval: 30s
       timeout: 10s
       retries: 3
@@ -812,7 +915,6 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     restart: unless-stopped
     networks:
       - openclaw-network
-    command: server /data --console-address ':9001'
   postgresql:
     image: postgres:17-alpine
     environment:
@@ -866,13 +968,14 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   searxng:
     image: searxng/searxng:2026.2.23-4964d664f
     ports:
@@ -944,12 +1047,13 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
 
         echo "Setting up database 'n8n' with user 'n8n'..."
 
-        psql -c "SELECT 1 FROM pg_roles WHERE rolname='n8n'" | grep -q 1 || psql -c "CREATE ROLE n8n WITH LOGIN PASSWORD
-        '$$N8N_DB_PASSWORD'"
+        psql -tc "SELECT 1 FROM pg_roles WHERE rolname='n8n'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE ROLE n8n
+        WITH LOGIN" || FAILED=1
 
-        psql -c "ALTER ROLE n8n WITH LOGIN PASSWORD '$$N8N_DB_PASSWORD'"
+        echo "ALTER ROLE n8n WITH LOGIN PASSWORD :'pw';" | psql -v ON_ERROR_STOP=1 -v pw="$$N8N_DB_PASSWORD" || FAILED=1
 
-        psql -tc "SELECT 1 FROM pg_database WHERE datname='n8n'" | grep -q 1 || psql -c "CREATE DATABASE n8n OWNER n8n"
+        psql -tc "SELECT 1 FROM pg_database WHERE datname='n8n'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE
+        DATABASE n8n OWNER n8n" || FAILED=1
 
         psql -c "GRANT ALL PRIVILEGES ON DATABASE n8n TO n8n" || FAILED=1
 
@@ -964,6 +1068,7 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -1000,6 +1105,8 @@ exports[`compose snapshot tests > full preset (many services) 1`] = `
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   caddy-config:
   caddy-data:
@@ -1028,6 +1135,7 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -1098,6 +1206,31 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
         condition: service_healthy
       redis:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   convex:
     image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
     environment:
@@ -1105,9 +1238,8 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -1137,16 +1269,18 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -1183,6 +1317,8 @@ exports[`compose snapshot tests > minimal preset (redis only) 1`] = `
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   redis-data:
@@ -1197,6 +1333,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
 "services:
   openclaw-gateway:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 1000:1000
     environment:
       HOME: /home/node
       TERM: xterm-256color
@@ -1280,6 +1417,31 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
         condition: service_healthy
       searxng:
         condition: service_healthy
+      openclaw-init:
+        condition: service_completed_successfully
+  openclaw-init:
+    image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    user: 0:0
+    entrypoint:
+      - sh
+      - -c
+    command:
+      - chown -R -h node:node /home/node/.openclaw /home/node/.openclaw/workspace
+    volumes:
+      - \${OPENCLAW_CONFIG_DIR:-./openclaw/config}:/home/node/.openclaw
+      - \${OPENCLAW_WORKSPACE_DIR:-./openclaw/workspace}:/home/node/.openclaw/workspace
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    labels:
+      boc.role: volume-ownership
+    restart: no
   browserless:
     image: browserless/chrome:latest@sha256:57d19e414d9fe4ae9d2ab12ba768c97f38d51246c5b31af55a009205c136012f
     environment:
@@ -1305,9 +1467,8 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
       CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
       INSTANCE_NAME: openclaw-convex
       INSTANCE_SECRET: \${INSTANCE_SECRET}
-      DATABASE_URL: \${DATABASE_URL}
       RUST_LOG: info
-      DISABLE_BEACON: ""
+      DISABLE_BEACON: "true"
       CONVEX_SELF_HOSTED_ADMIN_KEY: \${CONVEX_SELF_HOSTED_ADMIN_KEY}
       CONVEX_INSTANCE_SECRET: \${CONVEX_INSTANCE_SECRET}
     ports:
@@ -1356,13 +1517,14 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
     healthcheck:
       test:
         - CMD-SHELL
-        - redis-cli ping
+        - redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG
       interval: 10s
       timeout: 5s
       retries: 3
     restart: unless-stopped
     networks:
       - openclaw-network
+    command: redis-server --requirepass \${REDIS_PASSWORD}
   searxng:
     image: searxng/searxng:2026.2.23-4964d664f
     ports:
@@ -1383,6 +1545,7 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
   openclaw-cli:
     image: \${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     network_mode: service:openclaw-gateway
+    user: 1000:1000
     cap_drop:
       - NET_RAW
       - NET_ADMIN
@@ -1419,6 +1582,8 @@ exports[`compose snapshot tests > researcher preset (qdrant + searxng + browserl
       - dist/index.js
     depends_on:
       - openclaw-gateway
+    profiles:
+      - cli
 volumes:
   convex-data:
   qdrant-data:

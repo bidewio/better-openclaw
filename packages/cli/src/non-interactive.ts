@@ -16,9 +16,11 @@ import {
 	DeployTargetSchema,
 	formatPortConflicts,
 	generate,
+	getAllEnvironments,
 	getAllPresets,
 	getAllServices,
 	getAllSkillPacks,
+	getEnvironmentById,
 	getPresetById,
 	getServiceById,
 	getSkillPackById,
@@ -40,6 +42,7 @@ export interface NonInteractiveOptions {
 	services?: string;
 	skills?: string;
 	preset?: string;
+	environment?: string;
 	proxy?: string;
 	proxyHttpPort?: number;
 	proxyHttpsPort?: number;
@@ -140,6 +143,13 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		}
 
 		skillPackIds = [...new Set([...skillPackIds, ...parsed])];
+	}
+
+	if (options.environment && !getEnvironmentById(options.environment)) {
+		const available = getAllEnvironments()
+			.map((e) => e.id)
+			.join(", ");
+		throw new Error(`Unknown environment: "${options.environment}". Available: ${available}`);
 	}
 
 	// If --yes with no preset or services, use minimal defaults
@@ -282,6 +292,7 @@ export async function runNonInteractive(options: NonInteractiveOptions): Promise
 		sandboxProvider: options.sandboxProvider
 			? SandboxProviderSchema.parse(options.sandboxProvider)
 			: undefined,
+		environment: options.environment,
 	};
 
 	if (!options.json) {

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
 	type FileDrift,
 	hashFiles,
@@ -12,6 +12,7 @@ import {
 } from "@better-openclaw/core";
 import pc from "picocolors";
 import { readLedgerEntries, readLock } from "./stack-record.js";
+import { readProjectFile } from "./writer.js";
 
 export interface RuntimeMismatch {
 	service: string;
@@ -34,8 +35,15 @@ export interface VerifyReport {
 function diskDrift(dir: string, expected: Record<string, string>): FileDrift[] {
 	const onDisk: Record<string, string> = {};
 	for (const path of Object.keys(expected)) {
-		const full = join(dir, path);
-		if (existsSync(full)) onDisk[path] = readFileSync(full, "utf8");
+		// Read even when existsSync can't see the file (a directory the gateway owns can
+		// hide it); only a file that really isn't there counts as missing.
+		try {
+			onDisk[path] = readProjectFile(dir, path);
+		} catch (err) {
+			// ENOTDIR: a file now stands where a directory of the stack was.
+			const code = (err as NodeJS.ErrnoException).code;
+			if (code !== "ENOENT" && code !== "ENOTDIR") throw err;
+		}
 	}
 	const actual = hashFiles(onDisk);
 	const drift: FileDrift[] = [];

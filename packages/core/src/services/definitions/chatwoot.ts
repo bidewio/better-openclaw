@@ -38,7 +38,7 @@ const chatwootSharedEnv = [
 	},
 	{
 		key: "DATABASE_URL",
-		defaultValue: "postgresql://chatwoot:${CHATWOOT_DB_PASSWORD}@postgresql:5432/chatwoot",
+		defaultValue: "postgresql://postgres:${CHATWOOT_DB_PASSWORD}@chatwoot-postgres:5432/chatwoot",
 		secret: true,
 		description: "PostgreSQL connection URL",
 		required: true,
@@ -78,15 +78,17 @@ export const chatwootDefinition: ServiceDefinition = {
 		},
 	],
 	environment: [...chatwootSharedEnv],
+	// The database is prepared by chatwoot-prepare first.
 	command: "bundle exec rails s -p 3000 -b 0.0.0.0",
 	healthcheck: {
-		test: "curl -sf http://localhost:3000/ || exit 1",
+		// Ruby is in the image for certain; curl may not be.
+		test: "ruby -rnet/http -e \"exit Net::HTTP.get_response(URI('http://127.0.0.1:3000/api')).is_a?(Net::HTTPSuccess) ? 0 : 1\"",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,
-		startPeriod: "45s",
+		startPeriod: "60s",
 	},
-	dependsOn: ["postgresql", "redis", "chatwoot-worker"],
+	dependsOn: ["chatwoot-postgres", "redis", "chatwoot-prepare", "chatwoot-worker"],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
 
@@ -97,7 +99,7 @@ export const chatwootDefinition: ServiceDefinition = {
 	tags: ["support", "chat", "crm", "inbox", "customer-success", "live-chat"],
 	maturity: "stable",
 
-	requires: ["postgresql", "redis", "chatwoot-worker"],
+	requires: ["chatwoot-postgres", "redis", "chatwoot-prepare", "chatwoot-worker"],
 	recommends: [],
 	conflictsWith: [],
 

@@ -48,6 +48,21 @@ export const langflowDefinition: ServiceDefinition = {
 			required: true,
 		},
 		{
+			key: "LANGFLOW_SUPERUSER",
+			defaultValue: "admin",
+			secret: false,
+			description: "Username of the first admin",
+			required: true,
+		},
+		{
+			// The image turns auto-login off and won't start without this.
+			key: "LANGFLOW_SUPERUSER_PASSWORD",
+			defaultValue: "",
+			secret: true,
+			description: "Password of the first admin",
+			required: true,
+		},
+		{
 			key: "DO_NOT_TRACK",
 			defaultValue: "true",
 			secret: false,
@@ -56,11 +71,12 @@ export const langflowDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:7860/ || exit 1",
+		test: "python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:7860/health', timeout=8)\"",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,
-		startPeriod: "30s",
+		// First start runs the migrations and loads the starter projects.
+		startPeriod: "120s",
 	},
 	dependsOn: [],
 	restartPolicy: "unless-stopped",

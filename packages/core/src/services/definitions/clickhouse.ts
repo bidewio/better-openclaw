@@ -9,7 +9,10 @@ export const clickhouseDefinition: ServiceDefinition = {
 	icon: "🏠",
 
 	image: "clickhouse/clickhouse-server",
-	imageTag: "24.12",
+	// Langfuse 4.x pins 26.3 in its own compose: 24.12 fails its migrations
+	// ("Only literals can be skip index arguments") and 26.8 rejects migration 48
+	// (block number/offset column settings can't change on existing tables).
+	imageTag: "26.3.62.3",
 	ports: [
 		{
 			host: 8123,
@@ -18,7 +21,9 @@ export const clickhouseDefinition: ServiceDefinition = {
 			exposed: true,
 		},
 		{
-			host: 9000,
+			// 9000 on the host is the S3 storage's (minio), which Langfuse and others
+			// use alongside ClickHouse. Containers still reach clickhouse:9000.
+			host: 9009,
 			container: 9000,
 			description: "ClickHouse Native TCP protocol",
 			exposed: true,

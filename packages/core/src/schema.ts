@@ -69,7 +69,15 @@ export const OpenclawImageVariantSchema = z.enum(["official", "coolify", "alpine
 
 export const OpenclawInstallMethodSchema = z.enum(["docker", "direct"]);
 
-export const DeployTargetSchema = z.enum(["local", "cloud-init", "nemoclaw", "vps", "sandbox"]);
+export const DeployTargetSchema = z.enum([
+	"local",
+	"cloud-init",
+	"nemoclaw",
+	"vps",
+	"sandbox",
+	"kubernetes",
+	"terraform",
+]);
 
 export const VpsProviderSchema = z.enum(["hetzner", "digitalocean", "linode", "ssh"]);
 
@@ -415,6 +423,8 @@ export const GenerationInputSchema = z.object({
 	/** With a proxy: publish only the proxy's ports; every other service is reached through it. */
 	proxyOnlyPorts: z.boolean().optional(),
 	notificationProviders: NotificationProviderSchema.array().default([]),
+	/** Agent test environment to add (seed data, tasks, checks under env/), e.g. "data-analyst". */
+	environment: z.string().optional(),
 });
 
 // ─── Resolver Output ────────────────────────────────────────────────────────

@@ -21,6 +21,13 @@ export const keycloakDefinition: ServiceDefinition = {
 	volumes: [],
 	environment: [
 		{
+			key: "KC_HEALTH_ENABLED",
+			defaultValue: "true",
+			secret: false,
+			description: "Serve /health on the management port (the health check uses it)",
+			required: true,
+		},
+		{
 			key: "KC_DB",
 			defaultValue: "postgres",
 			secret: false,
@@ -92,7 +99,9 @@ export const keycloakDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:8080/health/ready || exit 1",
+		// Health is served on the management port (9000), only with KC_HEALTH_ENABLED;
+		// the image has no curl or wget, and its /bin/sh is bash (for /dev/tcp and [[).
+		test: "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && [[ $$(cat <&3) == *UP* ]]",
 		interval: "30s",
 		timeout: "10s",
 		retries: 10,

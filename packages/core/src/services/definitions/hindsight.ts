@@ -123,10 +123,5 @@ export const hindsightDefinition: ServiceDefinition = {
 			issue: "min_length" as const,
 			fix: { type: "generate_base64url" as const, minBytes: 16 },
 		},
-		{
-			key: "HINDSIGHT_API_DATABASE_URL",
-			issue: "must_sync" as const,
-			fix: { type: "sync_with" as const, syncKey: "HINDSIGHT_DB_PASSWORD" },
-		},
 	],
 };

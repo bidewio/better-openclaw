@@ -8,8 +8,10 @@ export const remotionDefinition: ServiceDefinition = {
 	category: "media",
 	icon: "🎥",
 
-	image: "remotion-dev/studio",
-	imageTag: "4",
+	// remotion-dev/studio was never pullable; Remotion publishes no image, so
+	// images/remotion-studio builds one from their Docker guide.
+	image: "ghcr.io/bidewio/remotion-studio",
+	imageTag: "4.0.550",
 	ports: [
 		{
 			host: 3020,
@@ -20,6 +22,13 @@ export const remotionDefinition: ServiceDefinition = {
 	],
 	volumes: [],
 	environment: [],
+	healthcheck: {
+		test: "node -e \"fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))\"",
+		interval: "30s",
+		timeout: "10s",
+		retries: 3,
+		startPeriod: "60s",
+	},
 	dependsOn: [],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],

@@ -8,13 +8,15 @@ export const claudeCodeDefinition: ServiceDefinition = {
 	category: "agent-framework",
 	icon: "🟣",
 
-	image: "ghcr.io/zeeno-atl/claude-code",
-	imageTag: "1.0",
+	// ghcr.io/zeeno-atl/claude-code was deleted upstream; Anthropic publishes no
+	// image, so images/claude-code builds one (CLI pinned, auto-update off).
+	image: "ghcr.io/bidewio/claude-code",
+	imageTag: "2.1.353",
 	ports: [],
 	volumes: [
 		{
 			name: "claude-code-config",
-			containerPath: "/home/coder/.claude",
+			containerPath: "/home/node/.claude",
 			description: "Claude Code config and auth",
 		},
 	],
@@ -27,7 +29,14 @@ export const claudeCodeDefinition: ServiceDefinition = {
 			required: true,
 		},
 	],
-	command: "tail -f /dev/null",
+	// The image stays up (sleep infinity) for `docker compose exec claude-code claude`.
+	healthcheck: {
+		test: "claude --version || exit 1",
+		interval: "60s",
+		timeout: "10s",
+		retries: 3,
+		startPeriod: "10s",
+	},
 	dependsOn: [],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],

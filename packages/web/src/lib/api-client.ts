@@ -163,6 +163,10 @@ export async function generateStack(config: {
 	deployment?: string;
 	deploymentType?: "docker" | "bare-metal";
 	monitoring?: boolean;
+	/** local (Compose), kubernetes (Helm chart), terraform (servers and a cluster), … */
+	deployTarget?: string;
+	/** With terraform: one provider instead of all. */
+	vpsProvider?: string;
 }): Promise<GenerateResponse> {
 	return apiFetch<GenerateResponse>("/generate", {
 		method: "POST",

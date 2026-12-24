@@ -35,8 +35,8 @@ export const revoltDefinition: ServiceDefinition = {
 		},
 		{
 			key: "REVOLT_REDIS_URI",
-			defaultValue: "redis://redis:6379",
-			secret: false,
+			defaultValue: "redis://:${REDIS_PASSWORD}@redis:6379",
+			secret: true,
 			description: "Redis connection string for Revolt",
 			required: true,
 		},

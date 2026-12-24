@@ -44,7 +44,7 @@
         "@better-auth/drizzle-adapter": "^1.5.5",
         "better-auth": "^1.5.5",
         "drizzle-orm": "^0.45.2",
-        "postgres": "^3.4.9"
+        "postgres": "^4.3.0"
     },
     "devDependencies": {
         "@biomejs/biome": "^2.4.15",

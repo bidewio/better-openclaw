@@ -488,6 +488,21 @@ export async function runWizard(
 					label: "Sandbox",
 					hint: "E2B, Daytona, Modal, Vercel, Koyeb, Beam, Tensorlake, Northflank, Novita, boat, Agent37",
 				},
+				// The chart runs everything in the cluster: not offered with host installs.
+				...(openclawInstallMethod === "direct" || deploymentType === "bare-metal"
+					? []
+					: [
+							{
+								value: "kubernetes" as const,
+								label: "Kubernetes",
+								hint: "Helm chart and install script for any cluster",
+							},
+						]),
+				{
+					value: "terraform" as const,
+					label: "Terraform / OpenTofu",
+					hint: "a server on Hetzner, DigitalOcean or Linode, or a DigitalOcean Kubernetes cluster",
+				},
 				{
 					value: "nemoclaw" as const,
 					label: "NemoClaw",
@@ -828,6 +843,11 @@ export async function runWizard(
 			: []),
 		...(deployTarget === "sandbox"
 			? ["less sandbox/README.md  # then: python sandbox/<provider>_launch.py"]
+			: []),
+		...(deployTarget === "terraform"
+			? [
+					"less terraform/README.md  # then: cd terraform/server/<provider> && tofu init && tofu apply",
+				]
 			: []),
 		...(deployTarget === "nemoclaw"
 			? [

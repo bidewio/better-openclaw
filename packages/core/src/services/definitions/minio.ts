@@ -2,25 +2,29 @@ import type { ServiceDefinition } from "../../types.js";
 
 export const minioDefinition: ServiceDefinition = {
 	id: "minio",
-	name: "MinIO",
+	name: "MinIO (RustFS)",
+	// The id, port and MINIO_* variables stay so presets, dependants and existing
+	// stacks keep working. MinIO stopped publishing images (Docker Hub, then Quay)
+	// and archived its community edition, so the server is RustFS: Apache-2.0,
+	// S3-compatible, same ports, with a web console.
 	description:
-		"S3-compatible high-performance object storage for storing assets, backups, and large files with a built-in web console.",
+		"S3-compatible object storage for assets, backups and large files, with a web console. Runs RustFS, the maintained drop-in for MinIO's discontinued community edition.",
 	category: "storage",
 	icon: "💾",
 
-	image: "minio/minio",
-	imageTag: "RELEASE.2025-04-22T22-12-26Z",
+	image: "rustfs/rustfs",
+	imageTag: "1.0.7",
 	ports: [
 		{
 			host: 9000,
 			container: 9000,
-			description: "MinIO S3-compatible API",
+			description: "S3-compatible API",
 			exposed: true,
 		},
 		{
 			host: 9001,
 			container: 9001,
-			description: "MinIO web console",
+			description: "Web console",
 			exposed: true,
 		},
 	],
@@ -28,7 +32,7 @@ export const minioDefinition: ServiceDefinition = {
 		{
 			name: "minio-data",
 			containerPath: "/data",
-			description: "Persistent MinIO object storage data",
+			description: "Object storage data (owned by the image's uid 10001)",
 		},
 	],
 	environment: [
@@ -47,10 +51,55 @@ export const minioDefinition: ServiceDefinition = {
 			required: true,
 			validation: "^.{8,}$",
 		},
+		// RustFS reads only its own names; they take the MinIO credentials.
+		{
+			key: "RUSTFS_ACCESS_KEY",
+			defaultValue: "${MINIO_ROOT_USER}",
+			secret: false,
+			description: "Access key, from MINIO_ROOT_USER",
+			required: true,
+		},
+		{
+			key: "RUSTFS_SECRET_KEY",
+			defaultValue: "${MINIO_ROOT_PASSWORD}",
+			// Not a secret on purpose: Omnara's blob store keeps its own
+			// RUSTFS_SECRET_KEY in .env, and a stack has one value per name. Inlined,
+			// Compose fills ${MINIO_ROOT_PASSWORD} for this container alone.
+			secret: false,
+			description: "Secret key, from MINIO_ROOT_PASSWORD",
+			required: true,
+		},
+		{
+			key: "RUSTFS_VOLUMES",
+			defaultValue: "/data",
+			secret: false,
+			description: "Data directory",
+			required: true,
+		},
+		{
+			key: "RUSTFS_ADDRESS",
+			defaultValue: "0.0.0.0:9000",
+			secret: false,
+			description: "S3 API listen address",
+			required: true,
+		},
+		{
+			key: "RUSTFS_CONSOLE_ENABLE",
+			defaultValue: "true",
+			secret: false,
+			description: "Serve the web console",
+			required: true,
+		},
+		{
+			key: "RUSTFS_CONSOLE_ADDRESS",
+			defaultValue: "0.0.0.0:9001",
+			secret: false,
+			description: "Web console listen address",
+			required: true,
+		},
 	],
-	command: "server /data --console-address ':9001'",
 	healthcheck: {
-		test: "mc ready local || exit 1",
+		test: "curl -fsS http://127.0.0.1:9000/health || exit 1",
 		interval: "30s",
 		timeout: "10s",
 		retries: 3,
@@ -92,8 +141,8 @@ export const minioDefinition: ServiceDefinition = {
 		},
 	],
 
-	docsUrl: "https://min.io/docs/minio/container/index.html",
-	tags: ["s3", "object-storage", "assets", "backup"],
+	docsUrl: "https://docs.rustfs.com",
+	tags: ["s3", "object-storage", "assets", "backup", "rustfs", "minio"],
 	maturity: "stable",
 
 	requires: [],

@@ -12,7 +12,13 @@ tags, so cloud-init never builds anything.
 | `openuse-relay` | [mylesndavid/openuse](https://github.com/mylesndavid/openuse) relay server (MIT) | 0.1.0 |
 | `sculta-server` | [wrong-nebula/sculta](https://github.com/wrong-nebula/sculta) HTTP server (GPL-3.0) | 0.4.6 |
 | `octopus` | [miuuyy/Octopus-SI-OS](https://github.com/miuuyy/Octopus-SI-OS) headless Linux runtime (amd64 only) | 0.1.1 |
+| `claude-code` | [@anthropic-ai/claude-code](https://www.npmjs.com/package/@anthropic-ai/claude-code) CLI, pinned with npm as Anthropic's docs describe; auto-update off | 2.1.353 |
+| `firecrawl-nuq-postgres` | Firecrawl's queue database: PostgreSQL 17 + pg_cron + NuQ schema, from [firecrawl](https://github.com/firecrawl/firecrawl/tree/v2.11.900/apps/nuq-postgres) (upstream builds it from source) | 2.11.900 |
+| `strapi` | A plain [Strapi 5](https://docs.strapi.io/cms/installation/docker) project (SQLite) with its admin panel built in; Strapi publishes no image | 5.67.0 |
+| `remotion-studio` | [Remotion](https://www.remotion.dev/docs/docker) Studio with a starter project, built per Remotion's Docker guide | 4.0.550 |
 
 To move a version: change the `ARG` default in the Dockerfile, the matching
 `pinnedVersion` in `packages/core/src/frameworks/autonomous-agents.ts`, and the
-version in the workflow matrix.
+version in the workflow matrix. `claude-code` and `remotion-studio` are pinned
+by their service definitions' `imageTag` instead (and `remotion-studio` by its
+`package.json` and lockfile).

@@ -28,9 +28,10 @@ export const pocketIdDefinition: ServiceDefinition = {
 	environment: [
 		{
 			key: "APP_URL",
-			defaultValue: "${POCKET_ID_APP_URL}",
+			defaultValue: "http://localhost:3055",
 			secret: false,
-			description: "Public URL where Pocket ID is accessible (must be HTTPS in production)",
+			description:
+				"Public URL where Pocket ID is accessible: set it to your HTTPS address in production",
 			required: true,
 		},
 		{

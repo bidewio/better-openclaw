@@ -39,7 +39,12 @@ describe("generateGrafanaConfig", () => {
 		expect(iniFile).toBeDefined();
 		expect(iniFile).toContain("[server]");
 		expect(iniFile).toContain("[security]");
-		expect(iniFile).toContain("[alerting]");
+		// Grafana 11+ refuses to start with legacy alerting on; unified alerting stays.
+		expect(iniFile).not.toMatch(/^\[alerting\]/m);
+		expect(iniFile).toContain("[unified_alerting]");
+		expect(iniFile).toContain(
+			"default_home_dashboard_path = /var/lib/grafana/dashboards/openclaw-stack-overview.json",
+		);
 	});
 
 	it("disables anonymous auth", () => {

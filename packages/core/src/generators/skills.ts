@@ -282,30 +282,35 @@ Use MinIO as S3-compatible object storage for files, assets, and backups.
 
 ## Example API Calls
 
+### Set up the AWS CLI (any S3 client works)
+\`\`\`bash
+export AWS_ACCESS_KEY_ID="$MINIO_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$MINIO_SECRET_KEY" AWS_DEFAULT_REGION=us-east-1
+S3="aws --endpoint-url http://{{MINIO_HOST}}:{{MINIO_PORT}}"
+\`\`\`
+
 ### Create a bucket
 \`\`\`bash
-mc alias set local http://{{MINIO_HOST}}:{{MINIO_PORT}} $MINIO_ACCESS_KEY $MINIO_SECRET_KEY
-mc mb local/my-bucket
+$S3 s3 mb s3://my-bucket
 \`\`\`
 
 ### Upload a file
 \`\`\`bash
-mc cp /path/to/file.txt local/my-bucket/file.txt
+$S3 s3 cp /path/to/file.txt s3://my-bucket/file.txt
 \`\`\`
 
 ### Download a file
 \`\`\`bash
-mc cp local/my-bucket/file.txt /path/to/local/file.txt
+$S3 s3 cp s3://my-bucket/file.txt /path/to/local/file.txt
 \`\`\`
 
 ### List bucket contents
 \`\`\`bash
-mc ls local/my-bucket/
+$S3 s3 ls s3://my-bucket/
 \`\`\`
 
 ## Usage Notes
 
-- MinIO is fully S3-compatible—use any S3 SDK or CLI.
+- The server is RustFS, which is S3-compatible: use any S3 SDK or CLI. MinIO's \`mc\` client is no longer distributed.
 - Access the web console at http://{{MINIO_HOST}}:9001 for a visual file browser.
 - Create separate buckets for different data types (assets, backups, uploads).
 `,

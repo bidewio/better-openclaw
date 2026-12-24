@@ -21,7 +21,8 @@ export const whisperDefinition: ServiceDefinition = {
 	volumes: [],
 	environment: [],
 	healthcheck: {
-		test: "curl -sf http://localhost:8000/health || exit 1",
+		// No curl in the image, and Python runs through uv: bash's /dev/tcp.
+		test: "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8000'",
 		interval: "30s",
 		timeout: "10s",
 		retries: 3,

@@ -3,8 +3,11 @@ import type { ServiceDefinition } from "../../types.js";
 export const fonosterDefinition: ServiceDefinition = {
 	id: "fonoster",
 	name: "Fonoster",
+	// fonoster/fonoster:0.3 is an installer that needs the Docker socket and
+	// clones a repo at start; it can't run as a stack service. Current Fonoster
+	// (v2) is its own bundle of ~11 services with generated TLS certificates.
 	description:
-		"Open-source programmable voice platform (Twilio alternative) for building AI-powered voice agents, IVR systems, and phone bots.",
+		"Programmable telephony (legacy 0.3 installer image). Doesn't start as a stack service: deploy current Fonoster with its own Docker Compose bundle (docs.fonoster.com/self-hosting) and point agents at it.",
 	category: "voice",
 	icon: "📞",
 
@@ -54,9 +57,9 @@ export const fonosterDefinition: ServiceDefinition = {
 	skills: [],
 	openclawEnvVars: [],
 
-	docsUrl: "https://fonoster.com/docs",
+	docsUrl: "https://docs.fonoster.com/self-hosting/deploy-with-docker",
 	tags: ["voice", "telephony", "sip", "voip", "ivr", "phone", "twilio"],
-	maturity: "beta",
+	maturity: "experimental",
 
 	requires: [],
 	recommends: ["redis"],

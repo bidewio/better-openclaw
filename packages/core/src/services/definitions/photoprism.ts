@@ -121,7 +121,8 @@ export const photoprismDefinition: ServiceDefinition = {
 	tags: ["photos", "ai-tagging", "face-recognition", "gallery", "google-photos-alternative"],
 	maturity: "stable",
 
-	requires: [],
+	// PHOTOPRISM_DATABASE_SERVER is mariadb:3306.
+	requires: ["mariadb"],
 	recommends: ["mariadb"],
 	conflictsWith: [],
 

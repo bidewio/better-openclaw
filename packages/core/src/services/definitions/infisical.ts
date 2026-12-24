@@ -43,15 +43,18 @@ export const infisicalDefinition: ServiceDefinition = {
 		},
 		{
 			key: "ENCRYPTION_KEY",
-			defaultValue: "${INFISICAL_ENCRYPTION_KEY}",
+			defaultValue: "",
 			secret: true,
+			// Infisical requires exactly 16 bytes as hex (openssl rand -hex 16).
+			generate: { encoding: "hex", bytes: 16 },
 			description: "Encryption key for stored secrets",
 			required: true,
 		},
 		{
 			key: "AUTH_SECRET",
-			defaultValue: "${INFISICAL_AUTH_SECRET}",
+			defaultValue: "",
 			secret: true,
+			generate: { encoding: "base64", bytes: 32 },
 			description: "Application auth/session secret",
 			required: true,
 		},

@@ -23,6 +23,9 @@ export function generateSecretValue(format?: SecretFormat): string {
  * everything else is left as is so `${VAR}` references keep interpolating.
  */
 export function dotenvValue(value: string): string {
-	if (!value.includes('"') || value.includes("${")) return value;
+	// Compose interpolates unquoted values, `$name` included: a literal `$` (a
+	// password hash) would vanish, so such values are single-quoted too.
+	const needsQuotes = value.includes('"') || /\$(?!\{)/.test(value);
+	if (!needsQuotes || value.includes("${")) return value;
 	return `'${value.replaceAll("'", "'\\''")}'`;
 }

@@ -61,6 +61,13 @@ export const sentryDefinition: ServiceDefinition = {
 			description: "Redis host",
 			required: true,
 		},
+		{
+			key: "SENTRY_REDIS_PASSWORD",
+			defaultValue: "${REDIS_PASSWORD}",
+			secret: true,
+			description: "Redis password (the redis service's)",
+			required: true,
+		},
 	],
 	healthcheck: {
 		test: "curl -sf http://localhost:9000/_health/ || exit 1",

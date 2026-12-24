@@ -36,7 +36,8 @@ export const firecrawlPlaywrightDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:3000/ || exit 1",
+		// node:22-slim has no curl: any HTTP answer means the service is up.
+		test: "node -e \"fetch('http://127.0.0.1:3000/').then(()=>process.exit(0),()=>process.exit(1))\"",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,

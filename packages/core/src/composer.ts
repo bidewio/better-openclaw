@@ -1,6 +1,7 @@
 import { Scalar, stringify } from "yaml";
 import { getFrameworkById } from "./frameworks/index.js";
 import type { AgentFrameworkDefinition, FrameworkComposeOptions } from "./frameworks/types.js";
+import { getMysqlDbRequirements } from "./generators/mysql-init.js";
 import { getDbRequirements } from "./generators/postgres-init.js";
 import { getPacksWithEnv } from "./skills/registry.js";
 import type { ComposeOptions, ResolverOutput, ServiceCategory } from "./types.js";
@@ -157,6 +158,15 @@ function withMemoryLimit(svc: Record<string, unknown>, envKey: string, fallback:
 }
 
 /**
+ * A value written into the compose file as is. Compose substitutes `$name`
+ * as well as `${name}`, so a literal `$` (a password hash: `$6$rounds=…`)
+ * is doubled; `${VAR}` references are left to interpolate.
+ */
+export function composeLiteral(value: string): string {
+	return value.replace(/\$\$|\$(?!\{)/g, "$$$$");
+}
+
+/**
  * What a dependent waits for: a one-shot job (restartPolicy "no") to exit 0,
  * a service with a health check to be healthy, anything else to start.
  */
@@ -211,7 +221,7 @@ export function buildCompanionService(
 	if (def.environment.length > 0) {
 		const env: Record<string, string> = {};
 		for (const e of def.environment) {
-			env[e.key] = e.secret ? `\${${e.key}}` : e.defaultValue;
+			env[e.key] = e.secret ? `\${${e.key}}` : composeLiteral(e.defaultValue);
 		}
 		svc.environment = env;
 	}
@@ -277,15 +287,34 @@ export function buildCompanionService(
 		});
 	}
 
+	// MySQL / MariaDB: the same, for the services that use them.
+	if (def.id === "mysql" || def.id === "mariadb") {
+		const reqs = getMysqlDbRequirements(resolved, def.id);
+		if (reqs.length > 0) {
+			svc.volumes = [
+				...((svc.volumes as string[] | undefined) ?? []),
+				`./${def.id}/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro`,
+			];
+			const env = (svc.environment ?? {}) as Record<string, string>;
+			for (const req of reqs) env[req.passwordEnvVar] = `\${${req.passwordEnvVar}}`;
+			svc.environment = env;
+		}
+	}
+
 	// PostgreSQL: mount the init script and pass per-service DB passwords
 	if (def.id === "postgresql") {
-		if (!svc.volumes) svc.volumes = [];
-		(svc.volumes as string[]).push(
-			"./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro",
-		);
+		// The init script only exists when some service needs its own database;
+		// mounting a missing file makes Docker create a directory there instead,
+		// which the postgres entrypoint then fails to run.
+		const dbReqs = getDbRequirements(resolved);
+		if (dbReqs.length > 0) {
+			if (!svc.volumes) svc.volumes = [];
+			(svc.volumes as string[]).push(
+				"./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro",
+			);
+		}
 
 		// Pass per-service database password env vars so the init script can use them
-		const dbReqs = getDbRequirements(resolved);
 		if (dbReqs.length > 0) {
 			const env = (svc.environment ?? {}) as Record<string, string>;
 			for (const req of dbReqs) {
@@ -379,21 +408,43 @@ export function buildCompanionService(
 	if (def.shmSize) svc.shm_size = def.shmSize;
 	if (def.securityOpt?.length) svc.security_opt = [...def.securityOpt];
 
-	// Security hardening (when enabled)
+	// Security hardening (when enabled). Services audited as not working without
+	// capabilities (capDropCompatible: false) keep Docker's defaults and get only
+	// no-new-privileges.
 	if (options.hardened) {
-		svc.cap_drop = ["ALL"];
+		if (def.capDropCompatible !== false) svc.cap_drop = ["ALL"];
 		svc.security_opt = [
 			...((svc.security_opt as string[] | undefined) ?? []),
 			"no-new-privileges:true",
 		];
 
+		// Entrypoints that start as root and hand the data directory to their own
+		// user (chown, then gosu/su-exec) need exactly these back.
+		const dropToUser = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"];
 		// Services that need specific capabilities
 		const capAddMap: Record<string, string[]> = {
 			caddy: ["NET_BIND_SERVICE"],
 			traefik: ["NET_BIND_SERVICE"],
 			crowdsec: ["NET_BIND_SERVICE", "DAC_READ_SEARCH"],
+			postgresql: dropToUser,
+			"omnara-postgres": dropToUser,
+			"firecrawl-postgres": dropToUser,
+			"chatwoot-postgres": dropToUser,
+			// Its entrypoint (root) writes config into www-data's directory.
+			mautic: dropToUser,
+			// Its bundled nginx writes logs as root into www-data's dirs and binds :80.
+			ragflow: ["NET_BIND_SERVICE", ...dropToUser],
+			clickhouse: dropToUser,
+			timescaledb: dropToUser,
+			mariadb: dropToUser,
+			mysql: dropToUser,
+			rabbitmq: dropToUser,
+			"stirling-pdf": dropToUser,
+			// Its entrypoint chowns /vault and drops to the vault user (SKIP_SETCAP
+			// on the definition turns off the setcap it would otherwise need).
+			vault: dropToUser,
 		};
-		if (capAddMap[def.id]) {
+		if (svc.cap_drop && capAddMap[def.id]) {
 			svc.cap_add = capAddMap[def.id];
 		}
 	}
@@ -447,15 +498,16 @@ export function buildPostgresSetup(
 
 	for (const req of dbReqs) {
 		// Each service's setup is wrapped so a failure doesn't block the others.
-		// Uses psql -v ON_ERROR_STOP=0 so SQL errors don't abort psql.
+		// Each step that can fail sets FAILED, so the Job (and anything waiting on it) fails too.
 		scriptLines.push(
 			`echo "Setting up database '${req.dbName}' with user '${req.dbUser}'..."`,
-			// Create user if not exists (pure SQL, no createuser binary quirks)
-			`psql -c "SELECT 1 FROM pg_roles WHERE rolname='${req.dbUser}'" | grep -q 1 || psql -c "CREATE ROLE ${req.dbUser} WITH LOGIN PASSWORD '$$${req.passwordEnvVar}'"`,
-			// Always sync the password to match current env
-			`psql -c "ALTER ROLE ${req.dbUser} WITH LOGIN PASSWORD '$$${req.passwordEnvVar}'"`,
+			// Create the role if missing, then always set its password from the env. The
+			// password goes in as a psql variable (:'pw' quotes it), never spliced into SQL,
+			// and is read from stdin because psql doesn't interpolate -c commands.
+			`psql -tc "SELECT 1 FROM pg_roles WHERE rolname='${req.dbUser}'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE ROLE ${req.dbUser} WITH LOGIN" || FAILED=1`,
+			`echo "ALTER ROLE ${req.dbUser} WITH LOGIN PASSWORD :'pw';" | psql -v ON_ERROR_STOP=1 -v pw="$$${req.passwordEnvVar}" || FAILED=1`,
 			// Create database if not exists
-			`psql -tc "SELECT 1 FROM pg_database WHERE datname='${req.dbName}'" | grep -q 1 || psql -c "CREATE DATABASE ${req.dbName} OWNER ${req.dbUser}"`,
+			`psql -tc "SELECT 1 FROM pg_database WHERE datname='${req.dbName}'" | grep -q 1 || psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${req.dbName} OWNER ${req.dbUser}" || FAILED=1`,
 			// Grant privileges (idempotent)
 			`psql -c "GRANT ALL PRIVILEGES ON DATABASE ${req.dbName} TO ${req.dbUser}" || FAILED=1`,
 			`echo "  Done: ${req.dbName}"`,
@@ -519,10 +571,12 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 		const {
 			gatewayService,
 			cliService,
+			initServices,
 			allVolumes: gwVolumes,
 		} = buildGatewayServices(resolved, options, gatewayDependsOn);
 		allVolumes = gwVolumes;
 		services[gatewayKey] = gatewayService;
+		Object.assign(services, initServices ?? {});
 		// CLI service added after companions
 		// Determine which services need DB setup so we can redirect their depends_on
 		const dbReqs = getDbRequirements(resolved);
@@ -555,7 +609,9 @@ export function compose(resolved: ResolverOutput, options: ComposeOptions): stri
 		Object.assign(services, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
-			services[cliKey] = cliService;
+			// A command-line tool, not a daemon: `docker compose run --rm <cli> …`
+			// starts it; `up` leaves it alone instead of seeing it exit.
+			services[cliKey] = { ...cliService, profiles: ["cli"] };
 		}
 	} else {
 		// Direct install: no gateway/CLI containers, just companion services
@@ -690,6 +746,29 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 			baseServiceIds.add(info.id);
 		}
 	}
+	// An always-on service can't depend on one that only starts with a profile:
+	// with the profile off, Compose rejects the whole project. Such dependencies
+	// (and theirs) move to the base file.
+	for (let moved = true; moved; ) {
+		moved = false;
+		for (const info of serviceInfos) {
+			if (!baseServiceIds.has(info.id)) continue;
+			const dependsOn = info.entry.depends_on as string[] | Record<string, unknown> | undefined;
+			const deps = Array.isArray(dependsOn) ? dependsOn : Object.keys(dependsOn ?? {});
+			for (const dep of deps) {
+				for (const group of Object.values(profileFileMap)) {
+					const i = group.services.findIndex((s) => s.id === dep);
+					if (i === -1) continue;
+					group.services.splice(i, 1);
+					baseServiceIds.add(dep);
+					moved = true;
+				}
+			}
+		}
+	}
+	for (const [file, group] of Object.entries(profileFileMap)) {
+		if (group.services.length === 0) delete profileFileMap[file];
+	}
 	const gatewayKey = `${framework.id}-gateway`;
 	const cliKey = `${framework.id}-cli`;
 	const baseServices: Record<string, Record<string, unknown>> = {};
@@ -708,6 +787,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		const {
 			gatewayService,
 			cliService,
+			initServices,
 			allVolumes: gwVolumes,
 		} = buildGatewayServices(resolved, options, gatewayDependsOn);
 
@@ -715,6 +795,7 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		for (const v of gwVolumes) allVolumes.add(v);
 
 		baseServices[gatewayKey] = gatewayService;
+		Object.assign(baseServices, initServices ?? {});
 
 		for (const info of serviceInfos) {
 			if (baseServiceIds.has(info.id)) {
@@ -732,7 +813,8 @@ export function composeMultiFile(resolved: ResolverOutput, options: ComposeOptio
 		Object.assign(baseServices, buildCompanionFrameworks(resolved, options, framework, allVolumes));
 
 		if (cliService) {
-			baseServices[cliKey] = cliService;
+			// Run on demand (`docker compose run --rm <cli> …`), never started by `up`.
+			baseServices[cliKey] = { ...cliService, profiles: ["cli"] };
 		}
 	} else {
 		// Direct install: no gateway/CLI containers

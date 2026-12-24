@@ -23,7 +23,7 @@ import {
 } from "./snapshots.js";
 import { currentEnv } from "./stack-ops.js";
 import { readLedgerEntries, readLock, readRevision, recordStack } from "./stack-record.js";
-import { writeProject } from "./writer.js";
+import { withOpenClawAccess, writeProject } from "./writer.js";
 
 export interface DataRisk {
 	service: string;
@@ -80,6 +80,22 @@ function envFilesFor(lock: StackLockfile, dir: string): GenerationResult {
 	// Regenerate for env files, metadata and secret-bearing bundles, built from the current
 	// .env values; the other config files come from the revision.
 	return generate(lock.input, { keepEnv: currentEnv(dir) });
+}
+
+/**
+ * Delete the generated files the target revision doesn't have. Under openclaw/ they
+ * may belong to the gateway: borrowed for the delete, then handed back.
+ */
+export async function removeDroppedFiles(
+	dir: string,
+	current: string[],
+	target: Record<string, string>,
+): Promise<void> {
+	await withOpenClawAccess(dir, () => {
+		for (const path of current) {
+			if (!(path in target)) rmSync(join(dir, path), { force: true });
+		}
+	});
 }
 
 export async function runRollback(
@@ -168,9 +184,7 @@ export async function runRollback(
 	let ledgerSeq: number | undefined;
 	if (!configMatches) {
 		// Remove generated files the target revision did not have.
-		for (const path of Object.keys(current?.files ?? {})) {
-			if (!(path in files)) rmSync(join(dir, path), { force: true });
-		}
+		await removeDroppedFiles(dir, Object.keys(current?.files ?? {}), files);
 		await writeProject(dir, files, { force: true });
 		const { entry } = recordStack(dir, rev.lock.input, { ...regenerated, files }, "rollback", {
 			ref: `revision ${seq}${opts.withData ? ` with data ${opts.withData}` : ""}`,

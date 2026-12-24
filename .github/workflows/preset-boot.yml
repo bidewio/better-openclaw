@@ -52,6 +52,9 @@ jobs:
     env:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: preset-boot@github-actions
+      # Some hosted runners run GitHub's own outbound-proxy on 127.0.0.2:443, so
+      # nothing can publish 0.0.0.0:443 there. Publish Caddy's HTTPS port elsewhere.
+      CADDY_EXTERNAL_PORT_1: "10443"
     steps:
       - name: Free disk space
         run: |

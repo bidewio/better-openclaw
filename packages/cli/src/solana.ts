@@ -197,7 +197,12 @@ export async function sendMemo(
 	};
 	const message = memoMessage(keypair.publicKey, latest.value.blockhash, memo);
 	const { wire, signature } = signedTransaction(message, keypair.secretSeed);
-	await rpc("sendTransaction", [Buffer.from(wire).toString("base64"), { encoding: "base64" }]);
+	await rpc("sendTransaction", [
+		Buffer.from(wire).toString("base64"),
+		// Preflight checks against finalized state by default, which is ~13s behind
+		// the confirmed blockhash above: "Blockhash not found".
+		{ encoding: "base64", preflightCommitment: "confirmed" },
+	]);
 	opts.onSubmitted?.(signature);
 
 	const confirmed = await waitForConfirmation(rpc, signature, opts);

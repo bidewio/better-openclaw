@@ -27,7 +27,7 @@ function cli(...args: string[]) {
 describe("options given after a subcommand", { timeout: 60_000 }, () => {
 	it("sign verify gets its own --dir and --key", () => {
 		const r = cli("sign", "verify", "--dir", "some-stack", "--key", "cosign.pub");
-		expect(r.out).toContain('No ledger entries in "some-stack"');
+		expect(r.out).toMatch(/No ledger entries in ".*\/some-stack"/);
 		expect(r.status).toBe(1);
 	});
 

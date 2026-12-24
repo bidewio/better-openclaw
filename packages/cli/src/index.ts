@@ -995,11 +995,11 @@ program
 		}
 	});
 
+// "sign" and "anchor" are commands with subcommands that share option names
+// (--dir, --key, --rpc). Commander gives such an option to the parent wherever it
+// stands, so the subcommands read the merged options; their own hold only defaults.
 const signCmd = program
 	.command("sign")
-	// Options after a subcommand are the subcommand's: without this, "sign" takes
-	// the --dir in "sign verify --dir x" and verify reads the current directory.
-	.enablePositionalOptions()
 	.description("Sign new ledger entries with cosign (keyless via Sigstore, or --key)")
 	.option("--dir <path>", "Project directory", ".")
 	.option("--key <key>", "cosign key file or KMS URI (default: keyless)")
@@ -1019,7 +1019,13 @@ signCmd
 	.option("--key <key>", "Public key or KMS URI")
 	.option("--identity <identity>", "Expected signer identity, for keyless signatures")
 	.option("--issuer <issuer>", "Expected OIDC issuer, for keyless signatures")
-	.action(async (options: { dir: string; key?: string; identity?: string; issuer?: string }) => {
+	.action(async (_own, cmd: Command) => {
+		const options = cmd.optsWithGlobals<{
+			dir: string;
+			key?: string;
+			identity?: string;
+			issuer?: string;
+		}>();
 		const { runSignVerify } = await import("./sign.js");
 		try {
 			runSignVerify(options.dir, { ...options, json: program.opts().json });
@@ -1067,9 +1073,6 @@ for (const [name, desc] of [
 // ─── anchor ─────────────────────────────────────────────────────────────────
 const anchorCmd = program
 	.command("anchor")
-	// Options after a subcommand are the subcommand's: without this, "anchor" takes
-	// the --dir in "anchor verify --dir x" and verify reads the current directory.
-	.enablePositionalOptions()
 	.description(
 		"Timestamp the newest ledger entry: on Bitcoin with OpenTimestamps (default; free, final in hours) or on Solana with --solana (final in seconds, costs a transaction fee)",
 	)
@@ -1112,7 +1115,8 @@ anchorCmd
 	.description("Check Solana anchors against the chain and list OpenTimestamps proofs")
 	.option("--dir <path>", "Project directory", ".")
 	.option("--rpc <url>", "RPC URL (default: each anchor's cluster)")
-	.action(async (options: { dir: string; rpc?: string }) => {
+	.action(async (_own, cmd: Command) => {
+		const options = cmd.optsWithGlobals<{ dir: string; rpc?: string }>();
 		const { runAnchorVerify } = await import("./anchor.js");
 		try {
 			await runAnchorVerify(options.dir, { ...options, json: program.opts().json });
@@ -1124,7 +1128,8 @@ anchorCmd
 anchorCmd
 	.command("list")
 	.option("--dir <path>", "Project directory", ".")
-	.action(async (options: { dir: string }) => {
+	.action(async (_own, cmd: Command) => {
+		const options = cmd.optsWithGlobals<{ dir: string }>();
 		const { listAnchors } = await import("./anchor.js");
 		const list = listAnchors(options.dir);
 		if (program.opts().json) console.log(JSON.stringify(list));

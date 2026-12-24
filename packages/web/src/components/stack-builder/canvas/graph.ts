@@ -47,8 +47,12 @@ export interface CanvasEdge {
 	id: string;
 	source: string;
 	target: string;
-	/** "needs": a declared dependency. "uses": the agent talks to a top-level service. */
-	kind: "needs" | "uses";
+	/**
+	 * "needs": a declared dependency. "works-with": a recommended companion that's in
+	 * the stack, so the service is configured to use it. "uses": the agent talks to a
+	 * top-level service.
+	 */
+	kind: "needs" | "works-with" | "uses";
 }
 
 export interface CanvasGraph {
@@ -212,9 +216,15 @@ export function buildCanvasGraph(opts: {
 			})),
 			memoryMB: def.minMemoryMB,
 		});
-		for (const dep of new Set([...def.requires, ...def.dependsOn])) {
+		const needs = new Set([...def.requires, ...def.dependsOn]);
+		for (const dep of needs) {
 			if (present.has(dep) && dep !== def.id) {
 				edges.push({ id: `${def.id}->${dep}`, source: def.id, target: dep, kind: "needs" });
+			}
+		}
+		for (const rec of def.recommends) {
+			if (present.has(rec) && rec !== def.id && !needs.has(rec)) {
+				edges.push({ id: `${def.id}~>${rec}`, source: def.id, target: rec, kind: "works-with" });
 			}
 		}
 	}

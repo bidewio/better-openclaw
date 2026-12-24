@@ -7,13 +7,14 @@ import {
 	checkEnvironment,
 	createBaseline,
 	type EnvRunner,
+	errorDetail,
 	resetEnvironment,
 	seedEnvironment,
 } from "./env.js";
 
-function stack() {
+function stack(id = "data-analyst") {
 	const dir = mkdtempSync(join(tmpdir(), "boc-env-"));
-	const env = getEnvironmentById("data-analyst");
+	const env = getEnvironmentById(id);
 	if (!env) throw new Error("missing");
 	for (const [p, c] of Object.entries(generateEnvironmentFiles(env))) {
 		mkdirSync(join(dir, p, ".."), { recursive: true });
@@ -103,9 +104,48 @@ describe("env commands", () => {
 		expect(() => checkEnvironment(dir, ["nope"], run)).toThrow(/Unknown task/);
 	});
 
+	it("scores exec checks by exit status", () => {
+		const dir = stack("oncall-database");
+		const calls: string[][] = [];
+		const run: EnvRunner = (_cmd, args) => {
+			calls.push(args);
+			const joined = args.join(" ");
+			// The login works; the insert probe fails like the seeded incident.
+			if (joined.includes("INSERT INTO ops.events")) {
+				throw Object.assign(new Error("exit 1"), {
+					stderr: "duplicate key value violates unique constraint",
+				});
+			}
+			return "t\n";
+		};
+		const r = checkEnvironment(dir, ["app-login", "event-inserts"], run);
+		expect(r.tasks.find((t) => t.id === "app-login")?.passed).toBe(true);
+		const inserts = r.tasks.find((t) => t.id === "event-inserts");
+		expect(inserts?.passed).toBe(false);
+		expect(inserts?.checks[0]?.error).toMatch(/duplicate key/);
+		// Exec checks run their own command in the service, not psql's stdin.
+		expect(
+			calls.some((a) => a.slice(0, 4).join(" ") === "compose exec -T postgresql" && a[4] === "sh"),
+		).toBe(true);
+	});
+
 	it("refuses to reset without a baseline", () => {
 		const dir = stack();
 		const { run } = fakeDocker(dir);
 		expect(() => resetEnvironment(dir, { run })).toThrow(/No baseline/);
+	});
+});
+
+describe("errorDetail", () => {
+	it("drops Docker Compose warnings and keeps what the command said", () => {
+		const err = Object.assign(new Error("exit 1"), {
+			stderr:
+				'time="2026-12-18T18:26:09Z" level=warning msg="The \\"GROQ_API_KEY\\" variable is not set."\npsql: error: connection refused\n',
+		});
+		expect(errorDetail(err)).toBe("psql: error: connection refused");
+		const quiet = Object.assign(new Error("exit 1"), {
+			stderr: 'time="x" level=warning msg="The \\"A\\" variable is not set."\n',
+		});
+		expect(errorDetail(quiet)).toBe("");
 	});
 });

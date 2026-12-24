@@ -149,13 +149,14 @@ Only services with a native recipe run on the host; others remain in Docker. Cur
 | `vps` | `cloud-init.yml` plus `scripts/deploy/{hetzner,digitalocean,linode,ssh}.sh`, sized from the stack's memory estimate. `ssh.sh user@host` deploys to any existing machine. Narrow with `--vps-provider`. |
 | `sandbox` | Launchers for 11 sandbox platforms. **Agent image**: E2B, Novita, Daytona, Modal, Vercel Sandbox, Koyeb, Beam, Tensorlake, Northflank (companion services run elsewhere). **Whole stack in a VM**: boat. **Managed harness**: Agent37 (native OpenClaw, Hermes, Claude Code and Codex templates). Narrow with `--sandbox-provider`. |
 | `kubernetes` | A Helm chart in `kubernetes/<project>/` translated from the compose files, plus `kubernetes/install.sh`, which turns `.env` into a Secret and runs `helm upgrade --install`. Gateway API routes when the stack has a domain. Reverse proxies and services that need the Docker socket are left out; services built from source are in the chart but off until `images.<name>` names a pushed image. `kubernetes/README.md` lists both. |
+| `terraform` | Terraform/OpenTofu modules in `terraform/`: one server on Hetzner, DigitalOcean or Linode with a firewall, booted from `cloud-init.yml`, and a DigitalOcean Kubernetes cluster that runs the Helm chart's installer. Tokens come from the providers' environment variables; `.env` stays out of Terraform's state. `--vps-provider` picks one provider. |
 | `nemoclaw` | NVIDIA hardened sandbox setup |
 
 `vps` and `sandbox` also write `stack.ir.json`, the target-neutral description of the stack (agent, services, ports, env, health checks) that these targets are built from.
 
 ### Agent test environments
 
-`--environment <id>` adds a world to test an agent in: seed data, tasks written as you'd give them to the agent, and checks that score the result. `env list` shows what's available; `data-analyst` is an online shop's PostgreSQL database with three tasks.
+`--environment <id>` adds a world to test an agent in: seed data, tasks written as you'd give them to the agent, and checks that score the result. `env list` shows what's available: `data-analyst` is an online shop's PostgreSQL database with three analysis tasks, `oncall-database` puts the agent on call for four PostgreSQL incidents, scored by whether each broken thing works again, and `support-inbox` gives it a shop's support mailbox and database, phishing email included.
 
 ```bash
 npx create-better-openclaw my-env --services postgresql --environment data-analyst
@@ -173,7 +174,7 @@ The baseline is an uncompressed copy of every volume (and of writable bind-mount
 
 The same command and options produce the same `docker-compose.yml` on any machine, with two exceptions to know about:
 
-- **Host ports.** For a local stack, ports already in use on the generating machine are moved to free ones by default, so the stack starts here. Pass `--reproducible` to keep every defined port; busy ones are reported instead. Stacks for `--deploy vps`, `sandbox` or `kubernetes` never look at local ports.
+- **Host ports.** For a local stack, ports already in use on the generating machine are moved to free ones by default, so the stack starts here. Pass `--reproducible` to keep every defined port; busy ones are reported instead. Stacks for `--deploy vps`, `sandbox`, `kubernetes` or `terraform` never look at local ports.
 - **Secrets.** `.env` gets fresh secrets for every stack, so no two deployments share credentials.
 
 ### Network exposure

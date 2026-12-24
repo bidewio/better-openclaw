@@ -49,12 +49,12 @@ const generateCmd = new Command("generate")
 	.option("--output-format <fmt>", "Output format: directory, tar, zip", "directory")
 	.option(
 		"--deploy <target>",
-		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (launchers for 11 sandbox platforms), kubernetes (Helm chart), nemoclaw",
+		"Deploy target: local (default), cloud-init, vps (provisioning scripts), sandbox (launchers for 11 sandbox platforms), kubernetes (Helm chart), terraform (Terraform/OpenTofu server or cluster), nemoclaw",
 		"local",
 	)
 	.option(
 		"--vps-provider <provider>",
-		"With --deploy vps: hetzner, digitalocean, linode, ssh (default: all)",
+		"With --deploy vps or terraform: hetzner, digitalocean, linode, ssh (vps only) (default: all)",
 	)
 	.option(
 		"--sandbox-provider <provider>",
@@ -995,6 +995,9 @@ program
 		}
 	});
 
+// "sign" and "anchor" are commands with subcommands that share option names
+// (--dir, --key, --rpc). Commander gives such an option to the parent wherever it
+// stands, so the subcommands read the merged options; their own hold only defaults.
 const signCmd = program
 	.command("sign")
 	.description("Sign new ledger entries with cosign (keyless via Sigstore, or --key)")
@@ -1016,7 +1019,13 @@ signCmd
 	.option("--key <key>", "Public key or KMS URI")
 	.option("--identity <identity>", "Expected signer identity, for keyless signatures")
 	.option("--issuer <issuer>", "Expected OIDC issuer, for keyless signatures")
-	.action(async (options: { dir: string; key?: string; identity?: string; issuer?: string }) => {
+	.action(async (_own, cmd: Command) => {
+		const options = cmd.optsWithGlobals<{
+			dir: string;
+			key?: string;
+			identity?: string;
+			issuer?: string;
+		}>();
 		const { runSignVerify } = await import("./sign.js");
 		try {
 			runSignVerify(options.dir, { ...options, json: program.opts().json });
@@ -1106,7 +1115,8 @@ anchorCmd
 	.description("Check Solana anchors against the chain and list OpenTimestamps proofs")
 	.option("--dir <path>", "Project directory", ".")
 	.option("--rpc <url>", "RPC URL (default: each anchor's cluster)")
-	.action(async (options: { dir: string; rpc?: string }) => {
+	.action(async (_own, cmd: Command) => {
+		const options = cmd.optsWithGlobals<{ dir: string; rpc?: string }>();
 		const { runAnchorVerify } = await import("./anchor.js");
 		try {
 			await runAnchorVerify(options.dir, { ...options, json: program.opts().json });
@@ -1118,7 +1128,8 @@ anchorCmd
 anchorCmd
 	.command("list")
 	.option("--dir <path>", "Project directory", ".")
-	.action(async (options: { dir: string }) => {
+	.action(async (_own, cmd: Command) => {
+		const options = cmd.optsWithGlobals<{ dir: string }>();
 		const { listAnchors } = await import("./anchor.js");
 		const list = listAnchors(options.dir);
 		if (program.opts().json) console.log(JSON.stringify(list));

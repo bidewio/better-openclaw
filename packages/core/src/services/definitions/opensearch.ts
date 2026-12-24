@@ -62,7 +62,11 @@ export const opensearchDefinition: ServiceDefinition = {
 		},
 		{
 			key: "DISABLE_SECURITY_PLUGIN",
-			defaultValue: "false",
+			// With the demo config off and no certificates of its own, the security
+			// plugin refuses to start ("No SSL configuration found"). The node is
+			// single, internal and published on loopback only; the health check and
+			// clients speak plain HTTP.
+			defaultValue: "true",
 			secret: false,
 			description: "Whether to disable the built-in security plugin",
 			required: true,

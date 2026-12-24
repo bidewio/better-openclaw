@@ -521,9 +521,11 @@ const skillPacks: SkillPack[] = [
 		id: "voice-agent",
 		name: "Voice Agent",
 		description:
-			"AI-powered voice agent with programmable telephony, speech-to-text transcription, and real-time communication",
-		requiredServices: ["fonoster", "whisper", "livekit", "redis"],
-		skills: ["fonoster-voice", "whisper-transcribe", "livekit-stream", "redis-cache"],
+			"AI voice agent with speech-to-text transcription and real-time voice and video rooms (add your own telephony provider)",
+		// Fonoster isn't required: its single-container image is a dead 0.3
+		// installer, and current Fonoster is its own multi-service bundle.
+		requiredServices: ["whisper", "livekit", "redis"],
+		skills: ["whisper-transcribe", "livekit-stream", "redis-cache"],
 		icon: "📞",
 		tags: ["voice", "telephony", "transcription", "speech", "phone"],
 	},

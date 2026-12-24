@@ -23,7 +23,7 @@ pub const DEFAULT_SOLANA_RPC: &str = "https://api.mainnet-beta.solana.com";
 const ACCEPT: &str = "application/vnd.opentimestamps.v1";
 const MAX_RESPONSE: u64 = 10_000;
 
-fn agent() -> ureq::Agent {
+pub(crate) fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(20))
         .user_agent(concat!("ots-anchor/", env!("CARGO_PKG_VERSION")))

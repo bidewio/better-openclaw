@@ -12,7 +12,8 @@ export const tempoDefinition: ServiceDefinition = {
 	imageTag: "latest@sha256:1ce31d6d7ffab62189685e8c47881d4a561c5d38bd0dbd66e40ca83cef07923d",
 	ports: [
 		{
-			host: 3210,
+			// 3210 is Convex's.
+			host: 3218,
 			container: 3200,
 			description: "Tempo HTTP API",
 			exposed: true,

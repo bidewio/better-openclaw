@@ -35,7 +35,9 @@ export const autheliaDefinition: ServiceDefinition = {
 		},
 		{
 			key: "AUTHELIA_DOMAIN",
-			defaultValue: "localhost",
+			// Authelia rejects cookie domains without a dot, and requires HTTPS for its
+			// own URL: replace with the domain the stack's apps live under.
+			defaultValue: "openclaw.local",
 			secret: false,
 			description: "Default protected domain for Authelia session cookies",
 			required: true,
@@ -71,12 +73,14 @@ export const autheliaDefinition: ServiceDefinition = {
 			required: true,
 		},
 	],
+	// The hash is read from the container's environment ($${...}: not Compose's),
+	// since its own $s would be expanded if Compose pasted it into the heredoc.
 	command: `/bin/sh -c "mkdir -p /config && cat >/config/users_database.yml <<EOF
 users:
   admin:
     disabled: false
     displayname: 'Admin'
-    password: '\${AUTHELIA_DEFAULT_USER_PASSWORD_HASH}'
+    password: '$\${AUTHELIA_DEFAULT_USER_PASSWORD_HASH}'
     email: 'admin@localhost'
     groups:
       - admins
@@ -87,20 +91,22 @@ server:
 log:
   level: 'info'
 theme: 'dark'
-jwt_secret: '\${AUTHELIA_JWT_SECRET}'
-default_redirection_url: 'http://localhost'
+identity_validation:
+  reset_password:
+    jwt_secret: '\${AUTHELIA_JWT_SECRET}'
 totp:
   issuer: 'better-openclaw'
 authentication_backend:
   file:
     path: '/config/users_database.yml'
 access_control:
-  default_policy: 'deny'
+  default_policy: 'one_factor'
 session:
   secret: '\${AUTHELIA_SESSION_SECRET}'
   cookies:
     - domain: '\${AUTHELIA_DOMAIN}'
-      authelia_url: 'http://localhost:9091'
+      authelia_url: 'https://auth.\${AUTHELIA_DOMAIN}'
+      default_redirection_url: 'https://\${AUTHELIA_DOMAIN}'
 storage:
   encryption_key: '\${AUTHELIA_STORAGE_ENCRYPTION_KEY}'
   local:
@@ -111,7 +117,8 @@ notifier:
 EOF
 authelia --config /config/configuration.yml"`,
 	healthcheck: {
-		test: "curl -sf http://localhost:9091/api/health || exit 1",
+		// The image has busybox wget, not curl.
+		test: "wget -q --spider http://127.0.0.1:9091/api/health || exit 1",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,

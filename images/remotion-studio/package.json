@@ -1,0 +1,12 @@
+{
+  "name": "openclaw-remotion-studio",
+  "private": true,
+  "version": "4.0.550",
+  "description": "Starter project for Remotion Studio in better-openclaw stacks",
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.550"
+  }
+}

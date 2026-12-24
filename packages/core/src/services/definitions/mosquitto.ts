@@ -18,7 +18,8 @@ export const mosquittoDefinition: ServiceDefinition = {
 			exposed: true,
 		},
 		{
-			host: 9001,
+			// 9001 on the host is the storage console's (minio).
+			host: 9002,
 			container: 9001,
 			description: "MQTT over WebSockets",
 			exposed: true,

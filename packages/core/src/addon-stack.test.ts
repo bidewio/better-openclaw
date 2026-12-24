@@ -642,3 +642,43 @@ describe("AddonStackInputSchema", () => {
 		expect(result.platform).toBe("linux/amd64");
 	});
 });
+
+describe("addon env: references in secrets", () => {
+	const env = (services: string[]) => {
+		const r = generateAddonStack({ instanceId: "refs", services, generateSecrets: true } as never);
+		expect(r.metadata.skippedServices).toEqual([]);
+		return {
+			file: r.envFile,
+			get: (k: string) => r.envFile.match(new RegExp(`^${k}=(.*)$`, "m"))?.[1],
+		};
+	};
+
+	it("puts the real password into connection URLs instead of a random string", () => {
+		const e = env(["chatwoot", "airflow"]);
+		expect(e.get("DATABASE_URL")).toBe(
+			`postgresql://postgres:${e.get("CHATWOOT_DB_PASSWORD")}@chatwoot-postgres:5432/chatwoot`,
+		);
+		expect(e.get("AIRFLOW__DATABASE__SQL_ALCHEMY_CONN")).toContain(
+			`airflow:${e.get("AIRFLOW_DB_PASSWORD")}@`,
+		);
+	});
+
+	it("generates a secret nothing defines once, shared by the services naming it", () => {
+		const e = env(["chatwoot", "chatwoot-worker"]);
+		const shared = e.get("CHATWOOT_SECRET_KEY_BASE");
+		expect(shared).toMatch(/^\w{32,}$/);
+		expect(e.get("SECRET_KEY_BASE")).toBe(shared);
+	});
+
+	it("leaves names clawexa's cloud-init provides as references", () => {
+		const e = env(["chatwoot"]);
+		expect(e.get("REDIS_URL")).toBe("redis://:${REDIS_PASSWORD}@redis:6379");
+		expect(e.file).not.toMatch(/^REDIS_PASSWORD=/m);
+	});
+
+	it("writes a database password shared by an app and its migration job once", () => {
+		const e = env(["saleor"]);
+		expect(e.file.match(/^SALEOR_DB_PASSWORD=/gm)).toHaveLength(1);
+		expect(e.get("DATABASE_URL")).toContain(`saleor:${e.get("SALEOR_DB_PASSWORD")}@`);
+	});
+});

@@ -13,12 +13,14 @@ import { generateCaddyfile } from "./generators/caddy.js";
 import { generateClaudeMd } from "./generators/claude-md.js";
 import { generateCloneScripts } from "./generators/clone-repos.js";
 import { generateCloudInit } from "./generators/cloud-init.js";
+import { type ServiceConfig, withServiceConfig } from "./generators/config-mounts.js";
 import { generateEnvFiles } from "./generators/env.js";
 import { applyEnvQuirksToDotenv } from "./generators/env-quirks.js";
 import { generateExternalSkillsInstaller } from "./generators/external-skills.js";
 import { generateGsdScripts } from "./generators/get-shit-done.js";
 import { generateGrafanaConfig, generateGrafanaDashboard } from "./generators/grafana.js";
 import { generateHealthCheck } from "./generators/health-check.js";
+import { generateMysqlInit } from "./generators/mysql-init.js";
 import { generateN8nWorkflows } from "./generators/n8n-workflows.js";
 import { generateNativeInstallScripts } from "./generators/native-services.js";
 import { generateNemoClaw } from "./generators/nemoclaw.js";
@@ -31,8 +33,8 @@ import { generateScripts } from "./generators/scripts.js";
 import {
 	generateSearxngSettings,
 	SEARXNG_SETTINGS_PATH,
+	searxngServiceConfig,
 	withSearxngSecret,
-	withSearxngSettings,
 } from "./generators/searxng.js";
 import { generateSkillFiles } from "./generators/skills.js";
 import { generateStackManifest } from "./generators/stack-manifest.js";
@@ -44,6 +46,7 @@ import { resolve } from "./resolver.js";
 import { getServiceById } from "./services/registry.js";
 import { generateKubernetesTarget } from "./targets/kubernetes/index.js";
 import { generateSandboxTarget } from "./targets/sandbox/index.js";
+import { generateTerraformTarget } from "./targets/terraform.js";
 import { generateVpsTarget } from "./targets/vps.js";
 import type {
 	GeneratedFiles,
@@ -137,6 +140,11 @@ export function generate(
 		estimatedMemoryMB: resolved.estimatedMemoryMB,
 	});
 
+	if (input.deployTarget === "terraform" && input.vpsProvider === "ssh") {
+		throw new StackConfigError(
+			"Terraform creates the server, so it takes hetzner, digitalocean or linode; for an existing machine use --deploy vps --vps-provider ssh.",
+		);
+	}
 	if (input.deployTarget === "kubernetes") {
 		// The chart runs every service in the cluster: nothing may be left to the host.
 		if (input.openclawInstallMethod === "direct") {
@@ -238,9 +246,34 @@ export function generate(
 		composeResult.files["docker-compose.yml"] ?? "",
 		input.primaryFramework,
 	);
-	const hasSearxng = resolved.services.some((s) => s.definition.id === "searxng");
+	const hasService = (id: string) => resolved.services.some((s) => s.definition.id === id);
+	const hasSearxng = hasService("searxng");
+	// Generated config the services read (the files themselves are written below).
+	const serviceConfig: Record<string, ServiceConfig> = {
+		...(hasSearxng ? { searxng: searxngServiceConfig } : {}),
+		...(hasService("prometheus")
+			? {
+					prometheus: {
+						mounts: [
+							{ source: "prometheus/prometheus.yml", target: "/etc/prometheus/prometheus.yml" },
+						],
+					},
+				}
+			: {}),
+		...(hasService("grafana")
+			? {
+					grafana: {
+						mounts: [
+							{ source: "config/grafana/grafana.ini", target: "/etc/grafana/grafana.ini" },
+							{ source: "config/grafana/provisioning", target: "/etc/grafana/provisioning" },
+							{ source: "config/grafana/dashboards", target: "/var/lib/grafana/dashboards" },
+						],
+					},
+				}
+			: {}),
+	};
 	for (const [filename, content] of Object.entries(composeResult.files)) {
-		let out = hasSearxng ? withSearxngSettings(content) : content;
+		let out = withServiceConfig(content, serviceConfig);
 		// Traefik labels for agent containers outside the registry (non-OpenClaw gateways, companions).
 		if (filename === "docker-compose.yml" && input.proxy === "traefik" && input.domain) {
 			out = withAgentTraefikLabels(out, agents, input.domain);
@@ -253,6 +286,7 @@ export function generate(
 
 	// Environment files (when bare-metal with native services, host vars use host.docker.internal)
 	const envFiles = generateEnvFiles(resolved, {
+		projectName: input.projectName,
 		generateSecrets: input.generateSecrets,
 		domain: input.domain,
 		openclawVersion: input.openclawVersion,
@@ -374,6 +408,10 @@ export function generate(
 	}
 
 	// PostgreSQL init script (creates per-service databases and users)
+	for (const engine of ["mysql", "mariadb"] as const) {
+		const init = generateMysqlInit(resolved, engine);
+		if (init) files[`${engine}/init-databases.sh`] = init;
+	}
 	const postgresInit = generatePostgresInit(resolved);
 	if (postgresInit) {
 		files["postgres/init-databases.sh"] = postgresInit;
@@ -469,7 +507,11 @@ export function generate(
 	}
 
 	// Cloud-init deploy target (also the user data for "vps" provisioning)
-	if (input.deployTarget === "cloud-init" || input.deployTarget === "vps") {
+	if (
+		input.deployTarget === "cloud-init" ||
+		input.deployTarget === "vps" ||
+		input.deployTarget === "terraform"
+	) {
 		const mainCompose = composeResult.files["docker-compose.yml"] ?? "";
 		files["cloud-init.yml"] = generateCloudInit({
 			composeYaml: mainCompose,
@@ -494,8 +536,13 @@ export function generate(
 		}
 	}
 
-	// Kubernetes: a Helm chart translated from the compose files and generated config
-	if (input.deployTarget === "kubernetes") {
+	// Kubernetes: a Helm chart translated from the compose files and generated config.
+	// Terraform's cluster module installs it too, when every service can run in a cluster.
+	const chartForTerraform =
+		input.deployTarget === "terraform" &&
+		input.openclawInstallMethod !== "direct" &&
+		input.deploymentType !== "bare-metal";
+	if (input.deployTarget === "kubernetes" || chartForTerraform) {
 		const k8s = generateKubernetesTarget(
 			{ ...files, ...composeForKubernetes },
 			{
@@ -506,6 +553,15 @@ export function generate(
 			},
 		);
 		Object.assign(files, k8s.files);
+	}
+
+	// Terraform / OpenTofu: a server booted with cloud-init.yml, and a cluster running the chart
+	if (input.deployTarget === "terraform") {
+		const ir = buildStackIR(resolved, input);
+		Object.assign(
+			files,
+			generateTerraformTarget(ir, { provider: input.vpsProvider, withCluster: chartForTerraform }),
+		);
 	}
 
 	// NemoClaw deploy target (NVIDIA hardened sandbox)

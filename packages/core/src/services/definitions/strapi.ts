@@ -8,8 +8,13 @@ export const strapiDefinition: ServiceDefinition = {
 	category: "knowledge",
 	icon: "📰",
 
-	image: "naskio/strapi",
-	imageTag: "5.30.1",
+	// Third-party Strapi images scaffold a project at first start, which failed
+	// (naskio/strapi: missing react; vshadbolt/strapi: EBUSY on /srv/app).
+	// images/strapi builds the project and admin panel into the image instead.
+	// 5.67.0: with 5.57.0, npm pulled a newer @strapi/admin than the design
+	// system Strapi bundles, and the admin build failed.
+	image: "ghcr.io/bidewio/strapi",
+	imageTag: "5.67.0",
 	ports: [
 		{
 			host: 1337,
@@ -21,8 +26,13 @@ export const strapiDefinition: ServiceDefinition = {
 	volumes: [
 		{
 			name: "strapi-data",
-			containerPath: "/srv/app",
-			description: "Strapi application data, sqlite DB, uploads, and generated assets",
+			containerPath: "/opt/app/.tmp",
+			description: "The SQLite database",
+		},
+		{
+			name: "strapi-uploads",
+			containerPath: "/opt/app/public/uploads",
+			description: "Uploaded media",
 		},
 	],
 	environment: [
@@ -56,7 +66,7 @@ export const strapiDefinition: ServiceDefinition = {
 		},
 		{
 			key: "DATABASE_FILENAME",
-			defaultValue: "/srv/app/data/data.db",
+			defaultValue: ".tmp/data.db",
 			secret: false,
 			description: "Path to the Strapi sqlite database file",
 			required: true,
@@ -96,13 +106,21 @@ export const strapiDefinition: ServiceDefinition = {
 			description: "JWT secret used by Strapi auth flows",
 			required: true,
 		},
+		{
+			key: "ENCRYPTION_KEY",
+			defaultValue: "",
+			secret: true,
+			description: "Key Strapi 5 encrypts stored secrets with (admin config)",
+			required: true,
+		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:1337/admin || exit 1",
+		// /_health answers 204 once Strapi is serving.
+		test: "node -e \"fetch('http://127.0.0.1:1337/_health').then(r=>process.exit(r.status<400?0:1),()=>process.exit(1))\"",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,
-		startPeriod: "40s",
+		startPeriod: "60s",
 	},
 	dependsOn: [],
 	restartPolicy: "unless-stopped",
@@ -119,6 +137,7 @@ export const strapiDefinition: ServiceDefinition = {
 	recommends: [],
 	conflictsWith: [],
 
-	minMemoryMB: 512,
+	// Building the admin panel needs well over the 1 GB a 512 minimum allowed.
+	minMemoryMB: 1024,
 	gpuRequired: false,
 };

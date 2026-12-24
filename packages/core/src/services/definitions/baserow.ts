@@ -63,8 +63,8 @@ export const baserowDefinition: ServiceDefinition = {
 		},
 		{
 			key: "REDIS_URL",
-			defaultValue: "redis://redis:6379/0",
-			secret: false,
+			defaultValue: "redis://:${REDIS_PASSWORD}@redis:6379/0",
+			secret: true,
 			description: "Redis connection URL",
 			required: true,
 		},

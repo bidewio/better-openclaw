@@ -51,8 +51,8 @@ importers:
         specifier: workspace:*
         version: link:../db
       '@hono/node-server':
-        specifier: ^1.19.11
-        version: 1.19.11(hono@4.13.23)
+        specifier: ^2.1.11
+        version: 2.1.13(hono@4.13.23)
       '@hono/zod-openapi':
         specifier: ^1.2.4
         version: 1.2.4(hono@4.13.23)(zod@4.3.6)
@@ -118,8 +118,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@hono/node-server':
-        specifier: ^1.19.11
-        version: 1.19.11(hono@4.13.23)
+        specifier: ^2.1.11
+        version: 2.1.13(hono@4.13.23)
       dockerode:
         specifier: ^4.0.4
         version: 4.0.10
@@ -1474,17 +1474,17 @@ packages:
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
 
-  '@hono/node-server@1.19.11':
-    resolution: {integrity: sha512-dr8/3zEaB+p0D2n/IUrlPF1HZm586qgJNXK1a9fhg/PzdtkK7Ksd5l312tJX2yBuALqDYBlG20QEbayqPyxn+g==}
-    engines: {node: '>=18.14.1'}
-    peerDependencies:
-      hono: ^4
-
   '@hono/node-server@1.19.9':
     resolution: {integrity: sha512-vHL6w3ecZsky+8P5MD+eFfaGTyCeOHUIFYMGpQGbrBTSmNNoxv0if69rEZ5giu36weC5saFuznL411gRX7bJDw==}
     engines: {node: '>=18.14.1'}
     peerDependencies:
       hono: ^4
+
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      hono: ^4 || ^5.0.0-0
 
   '@hono/zod-openapi@1.2.4':
     resolution: {integrity: sha512-cZu71bpODTbtIDoUsIIYPrs58wJ565Tbg6FE+JshU0irBAd6KxrP+k62Amm/mjA7tTOQ3+ingODHKGFOnv+Ibw==}
@@ -7207,14 +7207,14 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/node-server@1.19.11(hono@4.13.23)':
-    dependencies:
-      hono: 4.13.23
-
   '@hono/node-server@1.19.9(hono@4.11.4)':
     dependencies:
       hono: 4.11.4
     optional: true
+
+  '@hono/node-server@2.1.13(hono@4.13.23)':
+    dependencies:
+      hono: 4.13.23
 
   '@hono/zod-openapi@1.2.4(hono@4.13.23)(zod@4.3.6)':
     dependencies:
@@ -7380,7 +7380,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(zod@4.3.6)':
     dependencies:
-      '@hono/node-server': 1.19.11(hono@4.13.23)
+      '@hono/node-server': 2.1.13(hono@4.13.23)
       ajv: 8.18.0
       ajv-formats: 3.0.1(ajv@8.18.0)
       content-type: 1.0.5

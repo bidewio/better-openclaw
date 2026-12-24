@@ -28,7 +28,7 @@ jobs:
         ports:
           - 8200:8200
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@v6
@@ -106,7 +106,7 @@ jobs:
       DISABLE_ANALYTICS: "true"
       BOC_ACTOR: enterprise-e2e@github-actions
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@v6

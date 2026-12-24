@@ -40,7 +40,7 @@ jobs:
       BOC_ACTOR: agent-environments@github-actions
       CLI: node ${{ github.workspace }}/packages/cli/dist/index.mjs
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

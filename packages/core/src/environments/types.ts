@@ -23,17 +23,34 @@ export const EnvStepSchema = z.discriminatedUnion("kind", [
 		service: z.string(),
 		/** Argument vector, run with `docker compose exec -T`. */
 		command: z.array(z.string()).min(1),
+		/** File under env/ fed to the command's standard input (an email, a fixture). */
+		stdin: z
+			.string()
+			.regex(/^[a-z0-9][a-z0-9._/-]*$/)
+			.optional(),
 	}),
 ]);
 export type EnvStep = z.infer<typeof EnvStepSchema>;
 
-/** A check passes when its SQL returns exactly `t` (PostgreSQL true). */
-export const EnvCheckSchema = z.object({
-	kind: z.literal("sql"),
-	service: z.string(),
-	/** A single SELECT returning one boolean. */
-	query: z.string().min(1),
-});
+/**
+ * How a task is scored. An `sql` check passes when its query returns exactly `t`
+ * (PostgreSQL true); an `exec` check passes when its command exits 0, which tests
+ * behaviour (can the app log in, does an insert work) rather than settings.
+ */
+export const EnvCheckSchema = z.discriminatedUnion("kind", [
+	z.object({
+		kind: z.literal("sql"),
+		service: z.string(),
+		/** A single SELECT returning one boolean. */
+		query: z.string().min(1),
+	}),
+	z.object({
+		kind: z.literal("exec"),
+		service: z.string(),
+		/** Argument vector, run with `docker compose exec -T`. */
+		command: z.array(z.string()).min(1),
+	}),
+]);
 export type EnvCheck = z.infer<typeof EnvCheckSchema>;
 
 export const EnvTaskSchema = z.object({

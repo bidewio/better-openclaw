@@ -44,6 +44,13 @@ export const authentikDefinition: ServiceDefinition = {
 			required: true,
 		},
 		{
+			key: "AUTHENTIK_REDIS__PASSWORD",
+			defaultValue: "${REDIS_PASSWORD}",
+			secret: true,
+			description: "Redis password (the redis service's)",
+			required: true,
+		},
+		{
 			key: "AUTHENTIK_POSTGRESQL__HOST",
 			defaultValue: "postgresql",
 			secret: false,

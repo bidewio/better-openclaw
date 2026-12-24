@@ -8,7 +8,7 @@ const USAGE: &str = "ots-anchor: OpenTimestamps proofs, anchored to Bitcoin and 
 
 Usage:
   ots-anchor stamp <file>... [--calendar <url>]... [--min <n>]
-  ots-anchor upgrade <file.ots>...
+  ots-anchor upgrade <file.ots>... [--calendar <url>]...
   ots-anchor verify <file.ots> [--file <path>] [--esplora <url>] [--solana-rpc <url>]
   ots-anchor info <file.ots>";
 
@@ -89,7 +89,7 @@ fn cmd_stamp(args: &[String]) -> Result<(), String> {
         let out = PathBuf::from(format!("{f}.ots"));
         std::fs::write(&out, proof.to_bytes()).map_err(|e| format!("{}: {e}", out.display()))?;
         println!(
-            "{}: submitted to {} calendar(s); run `ots-anchor upgrade` in a few hours",
+            "{}: submitted to {} calendar(s); run `ots-anchor upgrade` later (minutes on a Solana calendar, hours on Bitcoin ones)",
             out.display(),
             calendars.len()
         );
@@ -98,11 +98,20 @@ fn cmd_stamp(args: &[String]) -> Result<(), String> {
 }
 
 fn cmd_upgrade(args: &[String]) -> Result<(), String> {
-    let (files, _) = split(args)?;
+    let (files, flags) = split(args)?;
+    // The public calendars, plus any the user trusts by name (a self-hosted
+    // ots-calendar). Pending attestations naming other URLs are left alone.
+    let mut allowed: Vec<&str> = DEFAULT_CALENDARS.to_vec();
+    allowed.extend(
+        flags
+            .iter()
+            .filter(|(n, _)| n == "calendar")
+            .map(|(_, v)| v.as_str()),
+    );
     for f in files {
         let path = PathBuf::from(&f);
         let mut proof = read_ots(&path)?;
-        let n = client::upgrade(&mut proof, &DEFAULT_CALENDARS).map_err(|e| format!("{f}: {e}"))?;
+        let n = client::upgrade(&mut proof, &allowed).map_err(|e| format!("{f}: {e}"))?;
         if n > 0 {
             std::fs::write(&path, proof.to_bytes()).map_err(|e| format!("{f}: {e}"))?;
             println!("{f}: upgraded {n} pending attestation(s)");

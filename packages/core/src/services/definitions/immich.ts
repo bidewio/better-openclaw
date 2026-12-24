@@ -65,6 +65,13 @@ export const immichDefinition: ServiceDefinition = {
 			description: "Redis hostname",
 			required: true,
 		},
+		{
+			key: "REDIS_PASSWORD",
+			defaultValue: "${REDIS_PASSWORD}",
+			secret: true,
+			description: "Redis password (the redis service's)",
+			required: true,
+		},
 	],
 	healthcheck: {
 		test: "curl --fail http://localhost:2283/api/server-info/ping || exit 1",

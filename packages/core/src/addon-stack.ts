@@ -758,7 +758,11 @@ function generateAddonServices(rawInput: AddonStackInput): AddonStackResult {
 	// DB passwords first
 	if (dbReqs.length > 0) {
 		envLines.push("# ── Per-Service Database Passwords ──────────────────────────────────────");
+		const written = new Set<string>();
 		for (const req of dbReqs) {
+			// A migration job shares its app's database and password: one line.
+			if (written.has(req.passwordEnvVar)) continue;
+			written.add(req.passwordEnvVar);
 			const secretValue = input.generateSecrets ? generateHexSecret(24) : "";
 			envValues.set(req.passwordEnvVar, secretValue);
 			if (secretValue) generatedSecretKeys.push(req.passwordEnvVar);
@@ -794,10 +798,17 @@ function generateAddonServices(rawInput: AddonStackInput): AddonStackResult {
 			if (userValue !== undefined) {
 				actualValue = userValue;
 			} else if (envVar.secret) {
-				// Resolve references like ${N8N_DB_PASSWORD}
-				if (envVar.defaultValue.startsWith("${") && envVar.defaultValue.endsWith("}")) {
-					const refKey = envVar.defaultValue.slice(2, -1);
-					actualValue = envValues.get(refKey) || envVar.defaultValue;
+				// A default that references other variables (${N8N_DB_PASSWORD}, or a URL
+				// built around one) is kept and resolved once every value is known,
+				// below. One naming itself (X=${X}) has no template: it's generated.
+				const selfRef = envVar.defaultValue === `\${${envVar.key}}`;
+				const single = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(envVar.defaultValue)?.[1];
+				if (single && !selfRef && envValues.has(single)) {
+					// A plain alias of a value already known resolves now, before the env
+					// quirks run (they copy values between keys).
+					actualValue = envValues.get(single) ?? envVar.defaultValue;
+				} else if (envVar.defaultValue.includes("${") && !selfRef) {
+					actualValue = envVar.defaultValue;
 				} else if (input.generateSecrets) {
 					actualValue = generateSecretValue(envVar.generate);
 					generatedSecretKeys.push(envVar.key);
@@ -845,6 +856,43 @@ function generateAddonServices(rawInput: AddonStackInput): AddonStackResult {
 			if (refValue !== undefined) envValues.set(envVar.key, refValue);
 		}
 	}
+	// Secret templates take the values they name. Names clawexa's cloud-init
+	// provides stay references; a secret-looking name nothing defines is
+	// generated once and shared, so every service naming it agrees (left alone,
+	// Compose would substitute an empty string).
+	const SECRET_NAME = /(PASSWORD|PASS|SECRET|KEY|KEYS|KEY_BASE|SALT|TOKEN)(_V\d+)?$/;
+	const sharedSecrets: string[] = [];
+	const resolveRefs = (value: string, depth = 0): string =>
+		depth > 4
+			? value
+			: value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (ref, key: string) => {
+					if (managedKeys.has(key)) return ref;
+					let v = envValues.get(key);
+					if (v === undefined && SECRET_NAME.test(key)) {
+						v = input.generateSecrets ? generateSecretValue() : "";
+						envValues.set(key, v);
+						sharedSecrets.push(key);
+						if (v) generatedSecretKeys.push(key);
+					}
+					return v === undefined || v === ref ? ref : resolveRefs(v, depth + 1);
+				});
+	for (const svc of deployableServices) {
+		const def = svc.definition;
+		for (const envVar of [...def.environment, ...def.openclawEnvVars]) {
+			if (!envVar.secret || input.credentials[def.id]?.[envVar.key] !== undefined) continue;
+			const current = envValues.get(envVar.key);
+			if (current?.includes("${")) envValues.set(envVar.key, resolveRefs(current));
+		}
+	}
+	if (sharedSecrets.length > 0) {
+		envLines.push("# ── Shared secrets (referenced by the services above) ──────────────────");
+		for (const key of sharedSecrets) {
+			seenKeys.add(key);
+			envLines.push(`${key}=${dotenvValue(envValues.get(key) ?? "")}`);
+		}
+		envLines.push("");
+	}
+
 	for (const group of envVarGroups) {
 		for (const v of group.vars) {
 			const final = envValues.get(v.key);
@@ -867,7 +915,8 @@ function generateAddonServices(rawInput: AddonStackInput): AddonStackResult {
 			quirkedKeys.add(key);
 			const fixedValue = envValues.get(key);
 			if (fixedValue !== undefined) {
-				finalEnvLines.push(`${key}=${fixedValue}`);
+				// Quoted when Compose would otherwise eat a literal `$` (a password hash).
+				finalEnvLines.push(`${key}=${dotenvValue(fixedValue)}`);
 			} else {
 				finalEnvLines.push(line);
 			}

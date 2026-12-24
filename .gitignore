@@ -122,3 +122,6 @@ packages/promo-video/dist/
 
 # Rust build output
 target/
+
+# Container images built with npm pin their dependencies with a lockfile.
+!images/**/package-lock.json

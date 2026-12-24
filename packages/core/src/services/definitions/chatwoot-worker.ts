@@ -38,7 +38,7 @@ const chatwootSharedEnv = [
 	},
 	{
 		key: "DATABASE_URL",
-		defaultValue: "postgresql://chatwoot:${CHATWOOT_DB_PASSWORD}@postgresql:5432/chatwoot",
+		defaultValue: "postgresql://postgres:${CHATWOOT_DB_PASSWORD}@chatwoot-postgres:5432/chatwoot",
 		secret: true,
 		description: "PostgreSQL connection URL",
 		required: true,
@@ -73,7 +73,7 @@ export const chatwootWorkerDefinition: ServiceDefinition = {
 		retries: 5,
 		startPeriod: "45s",
 	},
-	dependsOn: ["postgresql", "redis"],
+	dependsOn: ["chatwoot-postgres", "redis", "chatwoot-prepare"],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
 
@@ -84,7 +84,7 @@ export const chatwootWorkerDefinition: ServiceDefinition = {
 	tags: ["support", "chat", "crm", "inbox", "customer-success", "worker"],
 	maturity: "stable",
 
-	requires: ["postgresql", "redis"],
+	requires: ["chatwoot-postgres", "redis", "chatwoot-prepare"],
 	recommends: [],
 	conflictsWith: [],
 

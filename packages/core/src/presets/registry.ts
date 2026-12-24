@@ -270,9 +270,8 @@ const presets: Preset[] = [
 	{
 		id: "voice-center",
 		name: "Voice Center",
-		description:
-			"AI voice agent stack with programmable telephony, transcription, and real-time comms",
-		services: ["fonoster", "livekit", "whisper", "redis", "caddy"],
+		description: "AI voice agent stack with real-time voice and video rooms and transcription",
+		services: ["livekit", "whisper", "redis", "caddy"],
 		skillPacks: ["voice-agent"],
 		estimatedMemoryMB: 3072,
 	},

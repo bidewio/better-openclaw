@@ -1,103 +1,115 @@
 ---
 name: minio-storage
-description: "Upload, download, and manage files in S3-compatible object storage via the MinIO server at {{MINIO_HOST}}:{{MINIO_PORT}}."
+description: "Upload, download, and manage files in the stack's S3-compatible object storage at {{MINIO_HOST}}:{{MINIO_PORT}}."
 metadata:
   openclaw:
     emoji: "📦"
 ---
 
-# MinIO Storage Skill
+# Object Storage Skill
 
-MinIO S3-compatible object storage is available at `http://{{MINIO_HOST}}:{{MINIO_PORT}}` within the Docker network. The console UI is at `http://{{MINIO_HOST}}:{{MINIO_CONSOLE_PORT}}`.
+S3-compatible object storage is available at `http://{{MINIO_HOST}}:{{MINIO_PORT}}` within the Docker network, with a web console at `http://{{MINIO_HOST}}:{{MINIO_CONSOLE_PORT}}`. The server is RustFS, which speaks the S3 API, so any S3 client or SDK works. Use the AWS CLI or curl below; MinIO's `mc` client is no longer distributed.
 
-## mc CLI Setup
+## AWS CLI Setup
 
-Configure the MinIO client to connect to the local instance:
+Install it once if `aws` isn't on the PATH (`pip install awscli`), then point it at the stack:
 
 ```bash
-mc alias set openclaw http://{{MINIO_HOST}}:{{MINIO_PORT}} $MINIO_ACCESS_KEY $MINIO_SECRET_KEY
+export AWS_ACCESS_KEY_ID="$MINIO_ACCESS_KEY"
+export AWS_SECRET_ACCESS_KEY="$MINIO_SECRET_KEY"
+export AWS_DEFAULT_REGION=us-east-1
+S3="aws --endpoint-url http://{{MINIO_HOST}}:{{MINIO_PORT}}"
 ```
 
 ## Bucket Operations
 
 ```bash
 # Create a new bucket
-mc mb openclaw/my-bucket
+$S3 s3 mb s3://my-bucket
 
 # List all buckets
-mc ls openclaw
+$S3 s3 ls
 
 # List contents of a bucket
-mc ls openclaw/my-bucket
+$S3 s3 ls s3://my-bucket --recursive
 
 # Remove an empty bucket
-mc rb openclaw/my-bucket
+$S3 s3 rb s3://my-bucket
 ```
 
 ## Uploading Files
 
 ```bash
 # Upload a single file
-mc cp /data/output/report.pdf openclaw/my-bucket/reports/report.pdf
+$S3 s3 cp /data/output/report.pdf s3://my-bucket/reports/report.pdf
 
 # Upload a directory recursively
-mc cp --recursive /data/output/images/ openclaw/my-bucket/images/
+$S3 s3 cp --recursive /data/output/images/ s3://my-bucket/images/
 
-# Upload with metadata
-mc cp --attr "Content-Type=application/pdf;x-amz-meta-source=openclaw" \
-  /data/output/report.pdf openclaw/my-bucket/reports/report.pdf
+# Upload with a content type and metadata
+$S3 s3 cp /data/output/report.pdf s3://my-bucket/reports/report.pdf \
+  --content-type application/pdf --metadata source=openclaw
 ```
 
 ## Downloading Files
 
 ```bash
 # Download a single file
-mc cp openclaw/my-bucket/reports/report.pdf /data/input/report.pdf
+$S3 s3 cp s3://my-bucket/reports/report.pdf /data/input/report.pdf
 
 # Download a directory recursively
-mc cp --recursive openclaw/my-bucket/images/ /data/input/images/
+$S3 s3 cp --recursive s3://my-bucket/images/ /data/input/images/
 
 # Stream file content to stdout
-mc cat openclaw/my-bucket/data/config.json
+$S3 s3 cp s3://my-bucket/data/config.json -
+
+# Keep a local directory in sync with a bucket prefix
+$S3 s3 sync /data/output/site/ s3://my-bucket/site/
 ```
 
-## Using curl with S3 API
+## Using curl with the S3 API
 
-For direct HTTP access without the mc CLI:
+Without the AWS CLI, curl (7.75+) signs requests itself. RustFS also requires an `x-amz-content-sha256` header, which curl only adds by itself from 8.2, so the examples send it. S3 rejects plain `--user` basic auth; `--aws-sigv4` is what makes it work:
 
 ```bash
-# Upload a file via PUT
-curl -X PUT "http://{{MINIO_HOST}}:{{MINIO_PORT}}/my-bucket/myfile.txt" \
-  --user "$MINIO_ACCESS_KEY:$MINIO_SECRET_KEY" \
-  -H "Content-Type: text/plain" \
-  --data-binary @/data/output/myfile.txt
+SIGN=(--aws-sigv4 "aws:amz:us-east-1:s3" --user "$MINIO_ACCESS_KEY:$MINIO_SECRET_KEY" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD")
 
-# Download a file via GET
-curl "http://{{MINIO_HOST}}:{{MINIO_PORT}}/my-bucket/myfile.txt" \
-  --user "$MINIO_ACCESS_KEY:$MINIO_SECRET_KEY" \
-  -o /data/input/myfile.txt
+# Create a bucket
+curl -fsS -X PUT "${SIGN[@]}" "http://{{MINIO_HOST}}:{{MINIO_PORT}}/my-bucket"
+
+# Upload a file
+curl -fsS -X PUT "${SIGN[@]}" -H "Content-Type: text/plain" \
+  --data-binary @/data/output/myfile.txt \
+  "http://{{MINIO_HOST}}:{{MINIO_PORT}}/my-bucket/myfile.txt"
+
+# Download a file
+curl -fsS "${SIGN[@]}" -o /data/input/myfile.txt \
+  "http://{{MINIO_HOST}}:{{MINIO_PORT}}/my-bucket/myfile.txt"
 ```
 
 ## Presigned URLs
 
-Generate temporary shareable URLs:
+Share a file without sharing keys or making the bucket public:
 
 ```bash
-# Generate a presigned URL valid for 7 days
-mc share download --expire 168h openclaw/my-bucket/reports/report.pdf
-
-# Generate a presigned upload URL
-mc share upload --expire 24h openclaw/my-bucket/uploads/
+# A download link valid for 7 days (the maximum)
+$S3 s3 presign s3://my-bucket/reports/report.pdf --expires-in 604800
 ```
+
+A presigned URL names the host it was signed for. Links signed for `{{MINIO_HOST}}` only work inside the Docker network; to share outside, sign against the public address (`--endpoint-url https://...`).
 
 ## Bucket Policy
 
 ```bash
-# Set a bucket to public read
-mc anonymous set download openclaw/my-bucket
+# Public read for one bucket
+$S3 s3api put-bucket-policy --bucket my-bucket --policy '{
+  "Version": "2012-10-17",
+  "Statement": [{"Effect": "Allow", "Principal": "*", "Action": ["s3:GetObject"],
+                 "Resource": ["arn:aws:s3:::my-bucket/*"]}]
+}'
 
-# Remove public access
-mc anonymous set none openclaw/my-bucket
+# Remove it again
+$S3 s3api delete-bucket-policy --bucket my-bucket
 ```
 
 ## Bucket Naming Conventions
@@ -110,10 +122,9 @@ mc anonymous set none openclaw/my-bucket
 
 ## Tips for AI Agents
 
-- Always run `mc alias set` before any `mc` commands to ensure the client is configured.
-- Use presigned URLs when sharing files with external services or users instead of making buckets public.
-- Set appropriate `Content-Type` headers on upload so files are served correctly when downloaded.
-- Use `mc mirror` for syncing directories bidirectionally between local storage and MinIO.
-- For large files (>100MB), `mc` automatically uses multipart upload.
-- Check MinIO health at `http://{{MINIO_HOST}}:{{MINIO_PORT}}/minio/health/live`.
-- Store `$MINIO_ACCESS_KEY` and `$MINIO_SECRET_KEY` in the `.env` file, never hard-code them.
+- Export the `AWS_*` variables above before any `aws` command; the CLI reads them for every call.
+- Prefer presigned URLs over public buckets when sharing files.
+- Set `--content-type` on upload so files are served correctly when downloaded.
+- The CLI switches to multipart upload for large files on its own.
+- Check storage health at `http://{{MINIO_HOST}}:{{MINIO_PORT}}/health`.
+- Read keys from `$MINIO_ACCESS_KEY` and `$MINIO_SECRET_KEY`; never hard-code them.

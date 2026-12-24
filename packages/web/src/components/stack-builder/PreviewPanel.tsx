@@ -14,12 +14,14 @@ import {
 	FileCode2,
 	HardDrive,
 	Lock,
+	Rocket,
 	ShieldCheck,
 	Variable,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CommandOutput } from "./CommandOutput";
+import { DeployTargets } from "./DeployTargets";
 
 // ── Sub-tab label map ───────────────────────────────────────────────────────
 
@@ -62,7 +64,7 @@ export function PreviewPanel({
 	projectName,
 	selectedServiceIds,
 }: PreviewPanelProps) {
-	const [activeTab, setActiveTab] = useState<"compose" | "env">("compose");
+	const [activeTab, setActiveTab] = useState<"compose" | "env" | "deploy">("compose");
 	const [activeComposeFile, setActiveComposeFile] = useState<string>("docker-compose.yml");
 	const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 	const [revealedSecrets, setRevealedSecrets] = useState<Set<string>>(new Set());
@@ -265,6 +267,19 @@ export function PreviewPanel({
 					<Variable className="h-3.5 w-3.5" />
 					Environment Variables
 				</button>
+				<button
+					type="button"
+					onClick={() => setActiveTab("deploy")}
+					className={cn(
+						"flex items-center gap-1.5 px-4 py-2 text-xs font-medium transition-colors",
+						activeTab === "deploy"
+							? "border-b-2 border-primary bg-primary/20 text-primary"
+							: "bg-surface text-muted-foreground hover:text-foreground",
+					)}
+				>
+					<Rocket className="h-3.5 w-3.5" />
+					Deploy
+				</button>
 			</div>
 
 			{/* ── Tab Content ────────────────────────────────────────────────────── */}
@@ -421,8 +436,10 @@ export function PreviewPanel({
 				</div>
 			)}
 
-			{/* CLI Command */}
-			<CommandOutput command={cliCommand} />
+			{activeTab === "deploy" && <DeployTargets />}
+
+			{/* CLI Command (the Deploy tab shows its own, with the target's flags) */}
+			{activeTab !== "deploy" && <CommandOutput command={cliCommand} />}
 		</div>
 	);
 }

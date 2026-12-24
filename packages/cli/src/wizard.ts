@@ -499,6 +499,11 @@ export async function runWizard(
 							},
 						]),
 				{
+					value: "terraform" as const,
+					label: "Terraform / OpenTofu",
+					hint: "a server on Hetzner, DigitalOcean or Linode, or a DigitalOcean Kubernetes cluster",
+				},
+				{
 					value: "nemoclaw" as const,
 					label: "NemoClaw",
 					hint: "NVIDIA hardened sandbox (Landlock + seccomp + network isolation)",
@@ -838,6 +843,11 @@ export async function runWizard(
 			: []),
 		...(deployTarget === "sandbox"
 			? ["less sandbox/README.md  # then: python sandbox/<provider>_launch.py"]
+			: []),
+		...(deployTarget === "terraform"
+			? [
+					"less terraform/README.md  # then: cd terraform/server/<provider> && tofu init && tofu apply",
+				]
 			: []),
 		...(deployTarget === "nemoclaw"
 			? [

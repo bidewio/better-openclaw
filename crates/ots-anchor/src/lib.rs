@@ -21,6 +21,12 @@ pub mod timestamp;
 #[cfg(feature = "client")]
 pub mod client;
 
+#[cfg(feature = "solana")]
+pub mod solana;
+
+#[cfg(feature = "calendar")]
+pub mod calendar;
+
 pub use attestation::Attestation;
 pub use file::DetachedTimestampFile;
 pub use op::Op;

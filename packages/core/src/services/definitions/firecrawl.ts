@@ -57,7 +57,7 @@ export const firecrawlDefinition: ServiceDefinition = {
 		},
 		{
 			key: "POSTGRES_USER",
-			defaultValue: "firecrawl",
+			defaultValue: "postgres",
 			secret: false,
 			description: "PostgreSQL user for Firecrawl",
 			required: true,
@@ -71,14 +71,14 @@ export const firecrawlDefinition: ServiceDefinition = {
 		},
 		{
 			key: "POSTGRES_DB",
-			defaultValue: "firecrawl",
+			defaultValue: "postgres",
 			secret: false,
 			description: "PostgreSQL database name for Firecrawl",
 			required: true,
 		},
 		{
 			key: "POSTGRES_HOST",
-			defaultValue: "postgresql",
+			defaultValue: "firecrawl-postgres",
 			secret: false,
 			description: "PostgreSQL host for Firecrawl",
 			required: true,
@@ -126,7 +126,7 @@ export const firecrawlDefinition: ServiceDefinition = {
 		retries: 5,
 		startPeriod: "45s",
 	},
-	dependsOn: ["postgresql", "redis", "rabbitmq", "firecrawl-playwright"],
+	dependsOn: ["firecrawl-postgres", "redis", "rabbitmq", "firecrawl-playwright"],
 	restartPolicy: "unless-stopped",
 	networks: ["openclaw-network"],
 
@@ -137,7 +137,7 @@ export const firecrawlDefinition: ServiceDefinition = {
 	tags: ["crawl", "scrape", "browser", "rag", "research", "web-ingestion"],
 	maturity: "beta",
 
-	requires: ["postgresql", "redis", "rabbitmq", "firecrawl-playwright"],
+	requires: ["firecrawl-postgres", "redis", "rabbitmq", "firecrawl-playwright"],
 	recommends: ["meilisearch", "qdrant", "open-webui"],
 	conflictsWith: [],
 

@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Runs the built CLI (turbo builds before testing): the bug was in how Commander split the options
+// Runs the built CLI: `pnpm test` builds first; test:unit and test:watch don't, so
+// they exclude this file. It is a command-line test because the bug was in how Commander split the options
 // between "sign"/"anchor" and their subcommands, which calling run* can't show.
 const tmp = mkdtempSync(join(tmpdir(), "boc-subcmd-"));
 const bin = join(tmp, "bin");

@@ -89,7 +89,9 @@ export const directusDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "curl -sf http://localhost:8055/server/health || exit 1",
+		// Alpine without curl, so busybox wget. /server/ping is always on;
+		// /server/health can be turned off with HEALTHCHECK_ENABLED.
+		test: "wget -q -O /dev/null http://127.0.0.1:8055/server/ping || exit 1",
 		interval: "30s",
 		timeout: "10s",
 		retries: 5,

@@ -85,6 +85,9 @@ jobs:
       - name: Keep the generated OpenClaw config
         run: cp stack/openclaw/config/openclaw.json /tmp/openclaw.generated.json
 
+      - name: Ports in use before boot
+        run: sudo ss -ltnp || true
+
       - name: Boot
         working-directory: stack
         run: docker compose up -d --wait --wait-timeout 900
@@ -129,6 +132,11 @@ jobs:
         if: failure()
         working-directory: stack
         run: |
+          echo "::group::listening ports, and who holds 80/443"
+          sudo ss -ltnp || true
+          sudo ss -tanp '( sport = :443 or sport = :80 )' || true
+          docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}' || true
+          echo "::endgroup::"
           docker compose ps -a
           docker compose logs --no-color --tail 80
           echo "::group::openclaw.json: generated vs on disk"

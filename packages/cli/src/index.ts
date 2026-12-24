@@ -997,6 +997,9 @@ program
 
 const signCmd = program
 	.command("sign")
+	// Options after a subcommand are the subcommand's: without this, "sign" takes
+	// the --dir in "sign verify --dir x" and verify reads the current directory.
+	.enablePositionalOptions()
 	.description("Sign new ledger entries with cosign (keyless via Sigstore, or --key)")
 	.option("--dir <path>", "Project directory", ".")
 	.option("--key <key>", "cosign key file or KMS URI (default: keyless)")
@@ -1064,6 +1067,9 @@ for (const [name, desc] of [
 // ─── anchor ─────────────────────────────────────────────────────────────────
 const anchorCmd = program
 	.command("anchor")
+	// Options after a subcommand are the subcommand's: without this, "anchor" takes
+	// the --dir in "anchor verify --dir x" and verify reads the current directory.
+	.enablePositionalOptions()
 	.description(
 		"Timestamp the newest ledger entry: on Bitcoin with OpenTimestamps (default; free, final in hours) or on Solana with --solana (final in seconds, costs a transaction fee)",
 	)

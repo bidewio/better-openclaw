@@ -29,7 +29,7 @@
     "@hono/node-server": "^2.1.11",
     "dockerode": "^4.0.4",
     "hono": "^4.12.25",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/dockerode": "^4.0.1",

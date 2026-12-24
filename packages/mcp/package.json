@@ -45,12 +45,12 @@
     "@better-openclaw/core": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@sentry/node": "^10.47.0",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^25.8.0",
-    "tsdown": "^0.22.0",
-    "tsx": "^4.22.1",
+    "tsdown": "^0.23.11",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^4.1.6"
   },

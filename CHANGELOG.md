@@ -6,6 +6,7 @@ published together with the same version. The web changelog
 
 ## Unreleased
 
+- Fix: on a first start, services could try PostgreSQL while it was still initializing ("connection refused", `postgres-setup` exit 1). Its health check now goes over TCP, which only the finished server answers. Same for TimescaleDB and the Chatwoot, Firecrawl and Omnara databases.
 - Fix: `sign verify`, `anchor verify` and `anchor list` ignored `--dir` and read the current directory, and `sign verify` reported `--key` as missing. If you verified another folder with `--dir`, run it again.
 - Fix: `anchor --solana` could fail with "Blockhash not found": the preflight check now reads the same confirmed state as the blockhash.
 - Fix: Directus never became healthy (its image has no curl). Langflow 1.13 wouldn't start without an admin password; stacks now generate `LANGFLOW_SUPERUSER_PASSWORD` (user `admin`).

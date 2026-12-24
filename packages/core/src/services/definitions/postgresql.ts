@@ -49,7 +49,7 @@ export const postgresqlDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "pg_isready -U openclaw",
+		test: "pg_isready -h 127.0.0.1 -U openclaw",
 		interval: "10s",
 		timeout: "5s",
 		retries: 3,

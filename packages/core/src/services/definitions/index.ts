@@ -3,6 +3,7 @@ export { agentBrowserDefinition } from "./agent-browser.js";
 export { agentrunDefinition } from "./agentrun.js";
 export { aioSandboxDefinition } from "./aio-sandbox.js";
 export { airflowDefinition } from "./airflow.js";
+export { aldersonDefinition } from "./alderson.js";
 export { anythingLlmDefinition } from "./anything-llm.js";
 export { appflowyDefinition } from "./appflowy.js";
 export { apptensionSaasDefinition } from "./apptension-saas.js";
@@ -231,6 +232,7 @@ import { agentBrowserDefinition } from "./agent-browser.js";
 import { agentrunDefinition } from "./agentrun.js";
 import { aioSandboxDefinition } from "./aio-sandbox.js";
 import { airflowDefinition } from "./airflow.js";
+import { aldersonDefinition } from "./alderson.js";
 import { anythingLlmDefinition } from "./anything-llm.js";
 import { appflowyDefinition } from "./appflowy.js";
 import { apptensionSaasDefinition } from "./apptension-saas.js";
@@ -490,6 +492,7 @@ export const allServiceDefinitions: ServiceDefinition[] = [
 	docsgptDefinition,
 	paperlessNgxDefinition,
 	nocodbDefinition,
+	aldersonDefinition,
 	appflowyDefinition,
 	directusDefinition,
 	stirlingPdfDefinition,

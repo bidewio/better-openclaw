@@ -17,6 +17,7 @@ const metricsEndpoints: Record<string, { path: string; port: number }> = {
 	qdrant: { path: "/metrics", port: 6333 },
 	"uptime-kuma": { path: "/metrics", port: 3001 },
 	ollama: { path: "/metrics", port: 11434 },
+	alderson: { path: "/metrics", port: 8080 },
 };
 
 /**

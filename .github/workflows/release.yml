@@ -56,19 +56,6 @@ jobs:
             echo "exists=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Create and push tag
-        if: steps.check-version.outputs.exists == 'false'
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          git config --local user.email "bachir@bidew.io"
-          git config --local user.name "bidew.io"
-          if ! git rev-parse "v$VERSION" >/dev/null 2>&1; then
-            git tag -a "v$VERSION" -m "Release v$VERSION"
-            git push --tags
-          else
-            echo "Tag v$VERSION already exists, skipping"
-          fi
-
       - uses: pnpm/action-setup@v6
         if: steps.check-version.outputs.exists == 'false'
 
@@ -78,6 +65,12 @@ jobs:
           node-version: 22
           cache: pnpm
           registry-url: "https://registry.npmjs.org"
+
+      - name: Check the npm token
+        if: steps.check-version.outputs.exists == 'false'
+        run: npm whoami --registry https://registry.npmjs.org
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Install Dependencies
         if: steps.check-version.outputs.exists == 'false'
@@ -100,18 +93,6 @@ jobs:
         if: steps.check-version.outputs.exists == 'false'
         run: pnpm test
 
-      - name: Create GitHub Release
-        if: steps.check-version.outputs.exists == 'false'
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release create "v$VERSION" --generate-notes
-          else
-            echo "Release v$VERSION already exists, skipping"
-          fi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Publish Core to NPM
         if: steps.check-version.outputs.exists == 'false'
         run: pnpm publish --filter @better-openclaw/core --no-git-checks --access public
@@ -129,6 +110,31 @@ jobs:
         run: pnpm publish --filter create-better-openclaw --no-git-checks --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # After npm: a failed publish must not leave a tag and a release behind (1.1.0
+      # did). Both skip what exists, so a re-run finishes a partial release.
+      - name: Create and push tag
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          git config --local user.email "bachir@bidew.io"
+          git config --local user.name "bidew.io"
+          if ! git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            git tag -a "v$VERSION" -m "Release v$VERSION"
+            git push --tags
+          else
+            echo "Tag v$VERSION already exists, skipping"
+          fi
+
+      - name: Create GitHub Release
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --generate-notes
+          else
+            echo "Release v$VERSION already exists, skipping"
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Release Summary
         if: steps.check-version.outputs.exists == 'false'

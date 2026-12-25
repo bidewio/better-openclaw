@@ -22,6 +22,58 @@ interface Release {
 
 const RELEASES: Release[] = [
 	{
+		version: "v1.7.0",
+		date: "December 2026",
+		title: "Canvas Builder, Kubernetes and Terraform",
+		changes: [
+			{
+				type: "feature",
+				description:
+					"The builder at /new has a canvas: drag services in, draw connections between them, and see what the stack needs as you go.",
+			},
+			{
+				type: "feature",
+				description:
+					"A Deploy tab turns your stack into Docker Compose files, a Kubernetes Helm chart or Terraform modules for Hetzner, DigitalOcean and Linode, and lets you download them.",
+			},
+			{
+				type: "feature",
+				description:
+					"Agent test environments (data-analyst, oncall-database, support-inbox) come with data, tasks and checks, so you can see whether an agent did the job.",
+			},
+			{
+				type: "feature",
+				description:
+					"New services: a self-hosted OpenTimestamps calendar anchored to Solana, Mailpit for agents that send and read mail, NATS, and Alderson (experimental), which scores traffic and agent activity for signs of attack.",
+			},
+			{
+				type: "improvement",
+				description:
+					"All 25 presets are booted in CI every night. Langfuse, RAGFlow, Chatwoot, Saleor, Strapi, Firecrawl and Authelia were rebuilt to start on the first try.",
+			},
+			{
+				type: "improvement",
+				description:
+					"Redis requires a password by default. MinIO, whose images were withdrawn, is replaced by RustFS on the same ports.",
+			},
+			{
+				type: "fix",
+				description:
+					"sign verify and anchor verify check the folder you name with --dir. They used to check the current one.",
+			},
+			{
+				type: "fix",
+				description:
+					"Generated connection URLs and shared secrets are real values. Some were random or empty before.",
+			},
+			{
+				type: "fix",
+				description:
+					"Upgrading an existing stack? Read the 1.2.0 upgrade notes in CHANGELOG.md on GitHub first: Chatwoot, Firecrawl and MinIO data needs to be moved by hand.",
+			},
+		],
+	},
+	{
 		version: "v1.6.0",
 		date: "December 2026",
 		title: "Verifiable Stacks and Autonomous Agents",

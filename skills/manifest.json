@@ -1712,6 +1712,14 @@
       ]
     },
     {
+      "id": "alderson-score",
+      "path": "alderson-score/SKILL.md",
+      "emoji": "🛰️",
+      "services": [
+        "alderson"
+      ]
+    },
+    {
       "id": "computesdk",
       "path": "computesdk/SKILL.md",
       "emoji": "☁️",

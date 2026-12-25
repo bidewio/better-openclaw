@@ -6,6 +6,7 @@ published together with the same version. The web changelog
 
 ## Unreleased
 
+- New service: Alderson (experimental) scores web requests, cloud audit logs, host events and agent tool calls for signs of attack, on the CPU and inside the stack. It reports only; it does not block traffic. Comes with an `alderson-score` skill and Prometheus metrics.
 - Fix: on a first start, services could try PostgreSQL while it was still initializing ("connection refused", `postgres-setup` exit 1). Its health check now goes over TCP, which only the finished server answers. Same for TimescaleDB and the Chatwoot, Firecrawl and Omnara databases.
 - Fix: `sign verify`, `anchor verify` and `anchor list` ignored `--dir` and read the current directory, and `sign verify` reported `--key` as missing. If you verified another folder with `--dir`, run it again.
 - Fix: `anchor --solana` could fail with "Blockhash not found": the preflight check now reads the same confirmed state as the blockhash.

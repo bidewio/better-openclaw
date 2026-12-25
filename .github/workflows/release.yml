@@ -48,7 +48,8 @@ jobs:
         id: check-version
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          if npm view create-better-openclaw@$VERSION version 2>/dev/null; then
+          if npm view create-better-openclaw@$VERSION version 2>/dev/null \
+            && npm view @better-openclaw/core@$VERSION version 2>/dev/null; then
             echo "Version $VERSION already exists on NPM"
             echo "exists=true" >> $GITHUB_OUTPUT
           else
@@ -95,7 +96,9 @@ jobs:
 
       - name: Publish Core to NPM
         if: steps.check-version.outputs.exists == 'false'
-        run: pnpm publish --filter @better-openclaw/core --no-git-checks --access public
+        run: |
+          npm view @better-openclaw/core@${{ steps.version.outputs.version }} version 2>/dev/null \
+            || pnpm publish --filter @better-openclaw/core --no-git-checks --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -107,7 +110,9 @@ jobs:
 
       - name: Publish CLI to NPM
         if: steps.check-version.outputs.exists == 'false'
-        run: pnpm publish --filter create-better-openclaw --no-git-checks --access public
+        run: |
+          npm view create-better-openclaw@${{ steps.version.outputs.version }} version 2>/dev/null \
+            || pnpm publish --filter create-better-openclaw --no-git-checks --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 

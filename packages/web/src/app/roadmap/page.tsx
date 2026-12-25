@@ -145,6 +145,18 @@ const ROADMAP: { quarter: string; items: RoadmapItem[] }[] = [
 					"Managed hosting through clawexa add-on stacks",
 				],
 			},
+			{
+				title: "Build Visually, Deploy Anywhere",
+				description:
+					"Draw a stack on a canvas and take it to Docker Compose, Kubernetes or a cloud server, with every preset booted in CI each night.",
+				status: "completed",
+				features: [
+					"Canvas builder with drawn connections",
+					"Kubernetes Helm chart and Terraform modules",
+					"Agent test environments with tasks and checks",
+					"OpenTimestamps calendar anchored to Solana",
+				],
+			},
 		],
 	},
 	{

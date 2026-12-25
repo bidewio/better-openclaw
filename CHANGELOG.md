@@ -6,6 +6,29 @@ published together with the same version. The web changelog
 
 ## Unreleased
 
+## 1.2.0 (2026-12-25)
+
+1.1.0 was tagged but never reached npm, so npm goes from 1.0.31 to 1.2.0 with the changes of both.
+
+### Before you upgrade an existing stack
+
+Back up your volumes first: databases aren't moved for you.
+
+- **Redis needs its password.** It starts with `--requirepass`, and services in the stack get URLs that carry `REDIS_PASSWORD`. Your own clients need it too. In add-on stacks, the host's Redis must use the same password.
+- **Chatwoot has its own database** (`chatwoot-postgres`, with pgvector). Data in the shared PostgreSQL is not moved: dump and restore it.
+- **Firecrawl has its own database** (`firecrawl-postgres`) too.
+- **MinIO is now RustFS**, which can't read MinIO's files. See the `minio` entry below for the steps.
+- **ClickHouse goes from 24.12 to 26.3**, and Langfuse to v4 with a separate worker.
+- **Host ports moved**: ClickHouse native 9000 to 9009, Mosquitto WebSockets 9001 to 9002, Tempo to 3218.
+- The new MySQL and MariaDB setup scripts only run on an empty volume.
+
+### Changes
+
+- All 25 presets boot in CI, nightly.
+- New images where upstream has none that work: Claude Code, Remotion Studio, Strapi, Firecrawl's queue database.
+- Langfuse v4 (web and worker), RAGFlow 1.1 with the new `nats` service, Authelia 4.39's config format, and one-shot setup jobs for Saleor and Chatwoot.
+- A literal `$` in a generated value, such as Authelia's password hash, is escaped, so Compose no longer eats it.
+- Add-on stacks: connection URLs and shared secrets in the generated env resolve to real values.
 - New service: Alderson (experimental) scores web requests, cloud audit logs, host events and agent tool calls for signs of attack, on the CPU and inside the stack. It reports only; it does not block traffic. Comes with an `alderson-score` skill and Prometheus metrics.
 - Fix: on a first start, services could try PostgreSQL while it was still initializing ("connection refused", `postgres-setup` exit 1). Its health check now goes over TCP, which only the finished server answers. Same for TimescaleDB and the Chatwoot, Firecrawl and Omnara databases.
 - Fix: `sign verify`, `anchor verify` and `anchor list` ignored `--dir` and read the current directory, and `sign verify` reported `--key` as missing. If you verified another folder with `--dir`, run it again.

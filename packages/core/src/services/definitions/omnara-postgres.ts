@@ -49,7 +49,7 @@ export const omnaraPostgresDefinition: ServiceDefinition = {
 	],
 	command: "postgres -c max_connections=250",
 	healthcheck: {
-		test: "pg_isready -U omnara -d omnara",
+		test: "pg_isready -h 127.0.0.1 -U omnara -d omnara",
 		interval: "10s",
 		timeout: "5s",
 		retries: 10,

@@ -41,7 +41,7 @@ export const firecrawlPostgresDefinition: ServiceDefinition = {
 		},
 	],
 	healthcheck: {
-		test: "pg_isready -U postgres -d postgres",
+		test: "pg_isready -h 127.0.0.1 -U postgres -d postgres",
 		interval: "10s",
 		timeout: "5s",
 		retries: 10,

@@ -34,7 +34,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "^1.5.5",
+    "@better-auth/drizzle-adapter": "^1.7.32",
     "@better-auth/infra": "^0.1.12",
     "@better-auth/passkey": "^1.5.5",
     "@better-openclaw/core": "workspace:*",

@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.5.5",
-    "@better-auth/infra": "^0.1.12",
+    "@better-auth/infra": "^0.4.36",
     "@better-auth/passkey": "^1.5.5",
     "@better-openclaw/core": "workspace:*",
     "@better-openclaw/db": "workspace:*",

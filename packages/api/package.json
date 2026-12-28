@@ -59,7 +59,7 @@
     "dotenv": "^17.4.2",
     "tsdown": "^0.23.11",
     "tsx": "^4.23.16",
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "vitest": "^4.1.6"
   }
 }

@@ -99,6 +99,8 @@ export interface DeployResult {
 	projectId?: string;
 	/** PaaS-assigned compose/service ID */
 	composeId?: string;
+	/** What was rented or reused, and its price, for providers with `plan()`. */
+	plan?: DeployPlan;
 	/** Where to reach the stack, for providers that give each port an address. */
 	urls?: DeployUrl[];
 	/** true: the stack is still starting (`wait: false`). */

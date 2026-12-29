@@ -6,7 +6,7 @@ published together with the same version. The web changelog
 
 ## Unreleased
 
-- Deploy to Agent37: `deploy --provider agent37` (key in `AGENT37_API_KEY`) or the builder's Deploy to Server window runs the whole stack on one hosted VM. It shows the VM's estimated monthly price and creates nothing until you accept it. Ports get private links valid for 24 hours; `--public-port` opens the ones you name. Deploying the same project again updates its VM.
+- Deploy to Agent37: `deploy --provider agent37` (key in `AGENT37_API_KEY`) or the builder's Deploy to Server window runs the whole stack on one hosted VM. It shows the VM's estimated monthly price and creates nothing until you accept it (`--yes` accepts it up front; with `--json` the price is in the result). Ports get private links valid for 24 hours; `--public-port` opens the ones you name. Deploying the same project again updates its VM.
 - `deploy --json` exits with 1 when the deployment fails.
 - `--deploy sandbox --sandbox-provider agent37` prints the current address for running commands.
 

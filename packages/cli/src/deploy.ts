@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import type { DeployPlan, DeployUrl, PaasDeployInput } from "@better-openclaw/core";
+import type { DeployPlan, DeployUrl, PaasDeployInput, parseLockfile } from "@better-openclaw/core";
 import pc from "picocolors";
 
 /** Options accepted by the non-interactive deploy flow. */
@@ -38,9 +38,8 @@ export interface DeployOptions {
  * then pushes them to the target PaaS via its REST API.
  */
 export async function runDeploy(options: DeployOptions): Promise<void> {
-	const { getDeployer, getAvailableDeployers, localMountSources, OperationsLogger } = await import(
-		"@better-openclaw/core"
-	);
+	const { getDeployer, getAvailableDeployers, localMountSources, OperationsLogger, parseLockfile } =
+		await import("@better-openclaw/core");
 	const { FileSink } = await import("@better-openclaw/core/logger/sinks/file-sink");
 
 	const dir = resolve(options.dir);
@@ -151,7 +150,7 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 	// Providers that rent a machine: show the price and ask before creating one.
 	if (deployer.plan) {
 		try {
-			input.projectFiles = generatedProjectFiles(dir);
+			input.projectFiles = generatedProjectFiles(dir, parseLockfile);
 			input.size = options.size;
 			input.publicPorts = options.publicPorts;
 			input.acceptCost = await acceptPlan(deployer.name, await deployer.plan(input), options);
@@ -334,16 +333,16 @@ async function acceptPlan(
  * The files `generate` wrote, from stack.lock.json: a project folder can also
  * hold agent data, backups and anything else that must not be uploaded.
  */
-export function generatedProjectFiles(dir: string): Record<string, string> {
+function generatedProjectFiles(dir: string, parse: typeof parseLockfile): Record<string, string> {
 	const lockPath = join(dir, "stack.lock.json");
 	if (!existsSync(lockPath)) {
 		throw new Error(
 			`No stack.lock.json in "${dir}". Generate the stack again with this version, then deploy.`,
 		);
 	}
-	const lock = JSON.parse(readFileSync(lockPath, "utf-8")) as { files?: Record<string, string> };
+	const lock = parse(readFileSync(lockPath, "utf-8"));
 	const files: Record<string, string> = {};
-	for (const path of ["stack.lock.json", ...Object.keys(lock.files ?? {})]) {
+	for (const path of ["stack.lock.json", ...Object.keys(lock.files)]) {
 		// .env.example repeats the secrets and nothing on the server reads it.
 		if (path === ".env" || path === ".env.example") continue;
 		const full = join(dir, path);

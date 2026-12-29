@@ -40,10 +40,16 @@ export function StackModals() {
 		setSavedStackId,
 	} = useStackBuilder();
 
-	const generateFiles = useCallback(
-		async () => (await generateStackComplete(generationInput)).files,
-		[generationInput],
-	);
+	const generateFiles = useCallback(async () => {
+		// A hosted VM is Linux with Docker, whatever the download dialog is set to.
+		const { files } = await generateStackComplete({
+			...generationInput,
+			deployTarget: "local",
+			deploymentType: "docker",
+			platform: "linux/amd64",
+		});
+		return files;
+	}, [generationInput]);
 
 	return (
 		<>

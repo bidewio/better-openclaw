@@ -111,7 +111,8 @@ function parseEnv(content: string): Record<string, string> {
 export function publishedPorts(input: DeployInput): number[] {
 	const env = parseEnv(input.envContent);
 	const files = { "docker-compose.yml": input.composeYaml, ...input.projectFiles };
-	const selected = (env.COMPOSE_FILE ?? "docker-compose.yml").split(":");
+	// Generated on Windows, the separator is ";".
+	const selected = (env.COMPOSE_FILE ?? "docker-compose.yml").split(/[:;]/).filter(Boolean);
 	const ports = new Set<number>();
 	for (const name of selected) {
 		const doc = parse(files[name as keyof typeof files] ?? "") as {
@@ -127,17 +128,21 @@ export function publishedPorts(input: DeployInput): number[] {
 	return [...ports].sort((a, b) => a - b);
 }
 
+function interpolate(text: string, env: Record<string, string>): string {
+	return text.replace(
+		/\$\{([A-Za-z0-9_]+)(?::?-([^}]*))?\}/g,
+		(_m, key: string, fallback?: string) => env[key] || fallback || "",
+	);
+}
+
 function hostPort(port: unknown, env: Record<string, string>): number | undefined {
 	let published: string | undefined;
 	if (port && typeof port === "object") {
 		const p = port as { published?: unknown; protocol?: string; host_ip?: string };
 		if (p.protocol === "udp" || p.host_ip === "127.0.0.1") return undefined;
-		published = String(p.published ?? "");
+		published = interpolate(String(p.published ?? ""), env);
 	} else {
-		const text = String(port).replace(
-			/\$\{([A-Za-z0-9_]+)(?::?-([^}]*))?\}/g,
-			(_m, key: string, fallback?: string) => env[key] || fallback || "",
-		);
+		const text = interpolate(String(port), env);
 		if (text.endsWith("/udp") || text.startsWith("127.0.0.1:")) return undefined;
 		const parts = text.replace(/\/tcp$/, "").split(":");
 		published = parts.length > 1 ? parts[parts.length - 2] : undefined;
@@ -220,7 +225,26 @@ export function uploadCommands(files: Record<string, string>, cd: string): strin
  * has: databases were created with the old passwords. COMPOSE_* picks the files
  * and profiles of this version of the stack, so those are always new.
  */
-const MERGE_ENV = `if [ -f .env ]; then awk -F= 'NR==FNR { if ($0 ~ /^[A-Za-z_][A-Za-z0-9_]*=/ && $1 !~ /^COMPOSE_/) old[$1] = $0; next } ($0 ~ /^[A-Za-z_][A-Za-z0-9_]*=/) && ($1 in old) { print old[$1]; next } { print }' .env .env.new > .env.merged && chmod 600 .env.merged && mv .env.merged .env && rm .env.new; else mv .env.new .env; fi`;
+const MERGE_ENV = `if [ -s .env ]; then (umask 077; awk -F= 'NR==FNR { if ($0 ~ /^[A-Za-z_][A-Za-z0-9_]*=/ && $1 !~ /^COMPOSE_/) old[$1] = $0; next } ($0 ~ /^[A-Za-z_][A-Za-z0-9_]*=/) && ($1 in old) { print old[$1]; next } { print }' .env .env.new > .env.merged) && mv .env.merged .env && rm .env.new; else mv .env.new .env; fi`;
+
+function checkPublicPorts(input: DeployInput, ports: number[]): void {
+	for (const port of input.publicPorts ?? []) {
+		if (!ports.includes(port)) {
+			throw new Error(
+				`Port ${port} can't be public: the stack publishes ${ports.join(", ") || "no ports"}`,
+			);
+		}
+	}
+}
+
+function isBareMetal(input: DeployInput): boolean {
+	try {
+		const manifest = JSON.parse(input.projectFiles?.["stack-manifest.json"] ?? "{}");
+		return manifest.deploymentType === "bare-metal";
+	} catch {
+		return false;
+	}
+}
 
 // ─── Deployer ───────────────────────────────────────────────────────────────
 
@@ -279,16 +303,15 @@ export class Agent37Deployer implements PaasDeployer {
 
 		try {
 			check.status = "running";
-			const files = { "docker-compose.yml": input.composeYaml, ...input.projectFiles };
-			const ports = publishedPorts(input);
-			for (const port of input.publicPorts ?? []) {
-				if (!ports.includes(port)) {
-					throw new Error(
-						`Port ${port} can't be public: the stack publishes ${ports.join(", ") || "no ports"}`,
-					);
-				}
+			if (isBareMetal(input)) {
+				throw new Error(
+					"This is a bare-metal stack: some services install on the host, which Agent37 doesn't run. Generate it with --deployment-type docker.",
+				);
 			}
+			const files = { "docker-compose.yml": input.composeYaml, ...input.projectFiles };
+			checkPublicPorts(input, publishedPorts(input));
 			const plan = await this.plan(input);
+			result.plan = plan;
 			if (plan.createsMachine && !input.acceptCost) {
 				throw new Error(
 					`This creates a paid Agent37 VM (about $${plan.monthlyUsd}/month). Accept the cost to continue.`,
@@ -307,16 +330,21 @@ export class Agent37Deployer implements PaasDeployer {
 			machine.detail = `${plan.createsMachine ? "created" : "reused"} ${id}: ${cpu} vCPU, ${memoryGB} GB memory, ${diskGB} GB disk`;
 
 			upload.status = "running";
-			await this.upload(input, id, slug, files);
+			const envContent = await this.upload(input, id, slug, files);
+			// What Compose will read: a redeploy can keep other port numbers.
+			const ports = publishedPorts({ ...input, envContent });
+			checkPublicPorts(input, ports);
 			upload.status = "done";
 
 			start.status = "running";
-			await this.start(input.target, id, slug);
+			// Per run: an earlier deploy may still be starting and must not answer for this one.
+			const run = crypto.randomUUID();
+			await this.start(input.target, id, slug, run);
 			if (input.wait === false) {
 				result.starting = true;
 				start.detail = "images are downloading; the stack comes up in a few minutes";
 			} else {
-				await this.waitStarted(input.target, id, slug);
+				await this.waitStarted(input.target, id, slug, run);
 			}
 			start.status = "done";
 
@@ -349,13 +377,12 @@ export class Agent37Deployer implements PaasDeployer {
 	// ── Machines ────────────────────────────────────────────────────────────
 
 	private async find(input: DeployInput): Promise<Instance | undefined> {
-		const slug = agent37ProjectSlug(input.projectName);
 		const { data } = await this.request<{ data: Instance[] }>(input.target, "/instances");
 		// Newest first. Only machines this tool made for this project.
 		return data.find(
 			(i) =>
 				i.metadata?.managed_by === "better-openclaw" &&
-				i.metadata?.project === slug &&
+				i.metadata?.project === input.projectName &&
 				!["failed", "deleting", "deleted"].includes(i.status),
 		);
 	}
@@ -373,7 +400,8 @@ export class Agent37Deployer implements PaasDeployer {
 					type: "vm",
 					name: slug,
 					resources: { cpu: size.cpu, memory: size.memoryGB, disk: size.diskGB },
-					metadata: { managed_by: "better-openclaw", project: slug },
+					// The full name: two long names can share a slug.
+					metadata: { managed_by: "better-openclaw", project: input.projectName },
 				},
 			}),
 		);
@@ -402,22 +430,25 @@ export class Agent37Deployer implements PaasDeployer {
 		id: string,
 		slug: string,
 		files: Record<string, string>,
-	) {
+	): Promise<string> {
 		const { ".env": _env, ...rest } = files as Record<string, string>;
 		const envName = input.keepRemoteEnv ? ".env.new" : ".env";
 		const cd = `mkdir -p "$HOME/stacks/${slug}" && cd "$HOME/stacks/${slug}"`;
-		const commands = uploadCommands({ ...rest, [envName]: input.envContent }, cd);
+		const env = input.envContent.replace(/^COMPOSE_FILE=.*$/m, (line) => line.replaceAll(";", ":"));
+		const commands = uploadCommands({ ...rest, [envName]: env }, cd);
 		if (input.keepRemoteEnv) commands.push(`${cd} && ${MERGE_ENV}`);
 		for (const command of commands) await this.run(input.target, id, command);
+		if (!input.keepRemoteEnv) return env;
+		return (await this.run(input.target, id, `${cd} && cat .env`)).stdout;
 	}
 
-	private async start(target: DeployTarget, id: string, slug: string) {
-		const state = `"$HOME/stacks/.${slug}`;
-		// dockerd may still be starting on a new machine. Then forget the last result.
+	private async start(target: DeployTarget, id: string, slug: string, run: string) {
+		const state = `"$HOME/stacks/.${slug}-${run}`;
+		// dockerd may still be starting on a new machine. Then clear earlier runs' logs.
 		await this.run(
 			target,
 			id,
-			`i=0; until docker info >/dev/null 2>&1; do i=$((i+1)); [ $i -ge 60 ] && { echo "Docker is not running" >&2; exit 1; }; sleep 2; done; rm -f ${state}.exit"`,
+			`i=0; until docker info >/dev/null 2>&1; do i=$((i+1)); [ $i -ge 60 ] && { echo "Docker is not running" >&2; exit 1; }; sleep 2; done; rm -f "$HOME/stacks/.${slug}"-*`,
 		);
 		// In the background: image pulls outlast the 15 minutes a command may take.
 		await this.exec(target, id, {
@@ -426,8 +457,8 @@ export class Agent37Deployer implements PaasDeployer {
 		});
 	}
 
-	private async waitStarted(target: DeployTarget, id: string, slug: string) {
-		const state = `"$HOME/stacks/.${slug}`;
+	private async waitStarted(target: DeployTarget, id: string, slug: string, run: string) {
+		const state = `"$HOME/stacks/.${slug}-${run}`;
 		const command = `if [ -f ${state}.exit" ]; then cat ${state}.exit"; tail -n 15 ${state}.log" >&2; fi`;
 		for (let waited = 0; waited < START_TIMEOUT_MS; waited += 10_000) {
 			await this.sleep(10_000);

@@ -2,7 +2,7 @@
   <h1 align="center">better-openclaw</h1>
   <p align="center">
     <strong>Build your AI agent superstack in seconds.</strong><br/>
-    216 services. 15 agent frameworks. 51 skill packs. 25 presets. One command.
+    226 services. 15 agent frameworks. 51 skill packs. 25 presets. One command.
   </p>
 </p>
 
@@ -72,7 +72,7 @@ npx create-better-openclaw --preset minimal --yes --json
 
 ```bash
 npx create-better-openclaw generate [dir]       # Generate a stack (default command)
-npx create-better-openclaw services list        # List all 202 available services
+npx create-better-openclaw services list        # List all 226 available services
 npx create-better-openclaw presets list         # List all preset stacks
 npx create-better-openclaw presets info <id>    # Show preset details
 npx create-better-openclaw validate <dir>      # Validate an existing stack
@@ -227,7 +227,7 @@ A config-only rollback is refused when a service that stores data would run a di
 
 ## Service Catalog
 
-216 services across 37 categories, ready to compose. The table below is a selection;
+226 services across 37 categories, ready to compose. The table below is a selection;
 run `npx create-better-openclaw services list` for the full catalog:
 
 | Category | Services |

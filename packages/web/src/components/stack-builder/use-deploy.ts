@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	type DeployPlan,
 	type DeployResult,
@@ -83,6 +83,8 @@ export function useDeploy({
 
 	/** Hosted providers: the price to accept, and the files it was made for. */
 	const [plan, setPlan] = useState<DeployPlan | null>(null);
+	/** Counts price requests and modal openings: only the latest answer counts. */
+	const planRequest = useRef(0);
 	const [projectFiles, setProjectFiles] = useState<Record<string, string> | null>(null);
 
 	const provider: DeployProviderInfo =
@@ -106,7 +108,10 @@ export function useDeploy({
 
 	// Reset phase when modal opens
 	useEffect(() => {
+		planRequest.current++;
 		if (open) {
+			setPlan(null);
+			setProjectFiles(null);
 			setPhase("configure");
 			setTestError(null);
 			setDeployResult(null);
@@ -124,6 +129,7 @@ export function useDeploy({
 	const handleTestConnection = useCallback(async () => {
 		if ((!hosted && !instanceUrl.trim()) || !apiKey.trim()) return;
 
+		const request = ++planRequest.current;
 		setTestError(null);
 		setPhase("testing");
 
@@ -136,6 +142,7 @@ export function useDeploy({
 					projectName,
 					...splitFiles(files),
 				});
+				if (request !== planRequest.current) return;
 				setProjectFiles(files);
 				setPlan(nextPlan);
 				setPhase("select-server");
@@ -176,6 +183,7 @@ export function useDeploy({
 			// Show server selection if servers are available, otherwise deploy directly
 			setPhase("select-server");
 		} catch (err) {
+			if (request !== planRequest.current) return;
 			setTestError(err instanceof Error ? err.message : "Connection test failed");
 			setPhase("configure");
 		}

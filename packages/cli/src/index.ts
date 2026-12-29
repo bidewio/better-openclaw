@@ -743,6 +743,16 @@ const deployCmd = new Command("deploy")
 				own.apiKey ?? (own.provider === "agent37" ? process.env.AGENT37_API_KEY : undefined);
 			if (own.provider && instanceUrl && apiKey) {
 				await runDeploy({ ...common, provider: own.provider, instanceUrl, apiKey });
+			} else if (root.json || !process.stdin.isTTY) {
+				const missing = [
+					!own.provider && "--provider",
+					!instanceUrl && "--url",
+					!apiKey && "--api-key",
+				].filter(Boolean);
+				const error = `Missing ${missing.join(", ")}. Without a terminal, deploy can't ask for them.`;
+				if (root.json) console.log(JSON.stringify({ error }));
+				else console.error(pc.red(error));
+				process.exit(1);
 			} else {
 				await runDeployInteractive(common);
 			}

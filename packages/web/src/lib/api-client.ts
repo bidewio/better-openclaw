@@ -69,12 +69,16 @@ export interface ValidateResponse {
 const API_TIMEOUT_MS = 30_000;
 const MAX_RETRIES = 1;
 
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+async function apiFetch<T>(
+	path: string,
+	options?: RequestInit,
+	{ timeoutMs = API_TIMEOUT_MS, retries = MAX_RETRIES } = {},
+): Promise<T> {
 	let lastError: Error | undefined;
 
-	for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+	for (let attempt = 0; attempt <= retries; attempt++) {
 		const controller = new AbortController();
-		const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+		const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
 		try {
 			const res = await fetch(`${API_BASE}${path}`, {
@@ -95,7 +99,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 			lastError = err instanceof Error ? err : new Error(String(err));
 			// Only retry on network errors (not HTTP errors or aborts)
 			const isNetworkError = lastError.name === "TypeError" || lastError.name === "AbortError";
-			if (!isNetworkError || attempt >= MAX_RETRIES) throw lastError;
+			if (!isNetworkError || attempt >= retries) throw lastError;
 		} finally {
 			clearTimeout(timeout);
 		}
@@ -286,10 +290,12 @@ export async function deployStack(config: {
 	acceptCost?: boolean;
 	keepRemoteEnv?: boolean;
 }): Promise<DeployResult> {
-	return apiFetch<DeployResult>("/deploy", {
-		method: "POST",
-		body: JSON.stringify(config),
-	});
+	return apiFetch<DeployResult>(
+		"/deploy",
+		{ method: "POST", body: JSON.stringify(config) },
+		// Creating a VM takes minutes, and a repeated request could rent a second one.
+		{ timeoutMs: 15 * 60_000, retries: 0 },
+	);
 }
 
 /** Generate stack and return as ZIP blob. */

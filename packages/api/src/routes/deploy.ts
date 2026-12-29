@@ -235,6 +235,13 @@ const machineFields = {
 
 const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
+const planSchema = z.object({
+	createsMachine: z.boolean(),
+	machineId: z.string().optional(),
+	size: z.object({ cpu: z.number(), memoryGB: z.number(), diskGB: z.number() }),
+	monthlyUsd: z.number(),
+});
+
 const planPost = createRoute({
 	method: "post",
 	path: "/plan",
@@ -263,12 +270,7 @@ const planPost = createRoute({
 			description: "The plan",
 			content: {
 				"application/json": {
-					schema: z.object({
-						createsMachine: z.boolean(),
-						machineId: z.string().optional(),
-						size: z.object({ cpu: z.number(), memoryGB: z.number(), diskGB: z.number() }),
-						monthlyUsd: z.number(),
-					}),
+					schema: planSchema,
 				},
 			},
 		},
@@ -367,6 +369,7 @@ const deployPost = createRoute({
 								}),
 							)
 							.optional(),
+						plan: planSchema.optional(),
 						starting: z.boolean().optional().describe("true: images are still downloading"),
 						steps: z.array(
 							z.object({

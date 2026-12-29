@@ -63,8 +63,9 @@ jobs:
 
       - name: Delete the VM
         if: always() && env.AGENT37_API_KEY != ''
+        shell: bash # with pipefail: a failed listing must not look like a clean-up
         run: |
-          curl -fsS -H "Authorization: Bearer $AGENT37_API_KEY" "$API/instances" \
+          curl -fsS --retry 5 --retry-all-errors -H "Authorization: Bearer $AGENT37_API_KEY" "$API/instances" \
             | jq -r --arg p "$PROJECT" '.data[] | select(.metadata.managed_by == "better-openclaw" and .metadata.project == $p) | .id' \
             | while read -r id; do
                 curl -fsS --retry 5 --retry-all-errors -X DELETE -H "Authorization: Bearer $AGENT37_API_KEY" "$API/instances/$id"

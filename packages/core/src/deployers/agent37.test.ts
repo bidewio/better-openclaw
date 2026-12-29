@@ -149,7 +149,7 @@ describe("Agent37Deployer", () => {
 		expect(create?.body).toMatchObject({
 			template: "agent37-ubuntu",
 			type: "vm",
-			metadata: { managed_by: "better-openclaw", project: "my-stack" },
+			metadata: { managed_by: "better-openclaw", project: "My Stack" },
 		});
 		const dir = fake.project("my-stack");
 		for (const [path, content] of Object.entries(input().projectFiles ?? {})) {
@@ -174,6 +174,42 @@ describe("Agent37Deployer", () => {
 		const again = await deployer.deploy(input({ acceptCost: false }));
 		expect(again.success).toBe(true);
 		expect(fake.instances).toHaveLength(1);
+	});
+
+	it("gives two projects with the same first 40 letters their own machines", async () => {
+		const name = "a".repeat(40);
+		await deployer.deploy(input({ projectName: `${name}-one` }));
+		expect((await deployer.plan(input({ projectName: `${name}-two` }))).createsMachine).toBe(true);
+	});
+
+	it("refuses a bare-metal stack before renting anything", async () => {
+		const projectFiles = { "stack-manifest.json": '{"deploymentType":"bare-metal"}' };
+		expect((await deployer.deploy(input({ projectFiles }))).error).toContain("bare-metal");
+		expect(fake.instances).toHaveLength(0);
+	});
+
+	it("fixes a COMPOSE_FILE written on Windows", async () => {
+		const projectFiles = { "tools.yml": "services:\n  t:\n    ports: ['91:1']\n" };
+		const envContent = "COMPOSE_FILE=docker-compose.yml;tools.yml\nPASS=a;b\n";
+		const result = await deployer.deploy(input({ projectFiles, envContent }));
+		expect(result.urls?.map((u) => u.port)).toContain(91);
+		expect(readFileSync(join(fake.project("my-stack"), ".env"), "utf8")).toBe(
+			"COMPOSE_FILE=docker-compose.yml:tools.yml\nPASS=a;b\n",
+		);
+	});
+
+	it("links the ports the machine keeps, not the ones just generated", async () => {
+		await deployer.deploy(input());
+		const result = await deployer.deploy(
+			input({ keepRemoteEnv: true, envContent: "WEB_PORT=9090\n" }),
+		);
+		expect(result.urls?.map((u) => u.port)).toEqual([8088]);
+	});
+
+	it("does not lose the new .env when the machine's is empty", async () => {
+		await deployer.deploy(input({ envContent: "" }));
+		await deployer.deploy(input({ keepRemoteEnv: true, envContent: "NEW_KEY=n\n" }));
+		expect(readFileSync(join(fake.project("my-stack"), ".env"), "utf8")).toBe("NEW_KEY=n\n");
 	});
 
 	it("leaves machines it did not create alone", async () => {
@@ -288,10 +324,11 @@ describe("agent37 helpers", () => {
 
 	it("reads host ports from every selected compose file", () => {
 		const envContent = "COMPOSE_FILE=docker-compose.yml:docker-compose.tools.yml\nA=81\n";
-		const tools = 'services:\n  t:\n    ports: ["0.0.0.0:${A}:80", {published: 82, target: 1}]\n';
+		const tools =
+			'services:\n  t:\n    ports: ["0.0.0.0:${A}:80", {published: 82, target: 1}, {published: "${B:-83}", target: 1}]\n';
 		expect(
 			publishedPorts(input({ envContent, projectFiles: { "docker-compose.tools.yml": tools } })),
-		).toEqual([81, 82, 8080]);
+		).toEqual([81, 82, 83, 8080]);
 	});
 
 	it("keeps every command under Linux's limit for one argument", () => {

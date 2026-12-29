@@ -1,11 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+	type DeployPlan,
 	type DeployResult,
 	deployStack,
+	fetchDeployPlan,
 	fetchDeployServers,
 	type PaasServer,
 	testDeployConnection,
 } from "@/lib/api-client";
+
+export interface DeployProviderInfo {
+	id: string;
+	name: string;
+	description: string;
+	hosted?: boolean;
+	placeholder: string;
+	docsUrl: string;
+	keyInstructions: string;
+}
 
 export const PROVIDERS = [
 	{
@@ -24,7 +36,18 @@ export const PROVIDERS = [
 		docsUrl: "https://coolify.io/docs/api-reference/authorization",
 		keyInstructions: "Keys & Tokens > API tokens > Create (permission: *)",
 	},
-] as const;
+	{
+		id: "agent37",
+		name: "Agent37",
+		description: "Hosted VM for the whole stack; paid",
+		/** Hosted: one address, and deploying rents a machine. */
+		hosted: true,
+		placeholder: "",
+		docsUrl: "https://www.agent37.com/dashboard/cloud/api-keys",
+		keyInstructions:
+			"Agent37 dashboard > Cloud > API keys. The workspace needs one top-up for VMs.",
+	},
+] as const satisfies readonly DeployProviderInfo[];
 
 export type ProviderId = (typeof PROVIDERS)[number]["id"];
 export type DeployPhase = "configure" | "testing" | "select-server" | "deploying" | "result";
@@ -36,9 +59,17 @@ interface UseDeployProps {
 	projectName: string;
 	composeYaml: string;
 	envContent: string;
+	/** Generates every file of the stack; hosted providers run the full project. */
+	generateFiles: () => Promise<Record<string, string>>;
 }
 
-export function useDeploy({ open, projectName, composeYaml, envContent }: UseDeployProps) {
+export function useDeploy({
+	open,
+	projectName,
+	composeYaml,
+	envContent,
+	generateFiles,
+}: UseDeployProps) {
 	const [selectedProvider, setSelectedProvider] = useState<string>("dokploy");
 	const [instanceUrl, setInstanceUrl] = useState("");
 	const [apiKey, setApiKey] = useState("");
@@ -50,7 +81,16 @@ export function useDeploy({ open, projectName, composeYaml, envContent }: UseDep
 	const [selectedServerId, setSelectedServerId] = useState<string>("");
 	const [loadingServers, setLoadingServers] = useState(false);
 
-	const provider = PROVIDERS.find((p) => p.id === selectedProvider) ?? PROVIDERS[0];
+	/** Hosted providers: the price to accept, and the files it was made for. */
+	const [plan, setPlan] = useState<DeployPlan | null>(null);
+	/** Counts price requests and modal openings: only the latest answer counts. */
+	const planRequest = useRef(0);
+	const [projectFiles, setProjectFiles] = useState<Record<string, string> | null>(null);
+
+	const provider: DeployProviderInfo =
+		PROVIDERS.find((p) => p.id === selectedProvider) ?? PROVIDERS[0];
+
+	const hosted = provider.hosted === true;
 
 	// Load saved instance URL from localStorage (API key is NOT persisted for security)
 	useEffect(() => {
@@ -68,7 +108,10 @@ export function useDeploy({ open, projectName, composeYaml, envContent }: UseDep
 
 	// Reset phase when modal opens
 	useEffect(() => {
+		planRequest.current++;
 		if (open) {
+			setPlan(null);
+			setProjectFiles(null);
 			setPhase("configure");
 			setTestError(null);
 			setDeployResult(null);
@@ -84,12 +127,28 @@ export function useDeploy({ open, projectName, composeYaml, envContent }: UseDep
 	}, [selectedProvider, instanceUrl]);
 
 	const handleTestConnection = useCallback(async () => {
-		if (!instanceUrl.trim() || !apiKey.trim()) return;
+		if ((!hosted && !instanceUrl.trim()) || !apiKey.trim()) return;
 
+		const request = ++planRequest.current;
 		setTestError(null);
 		setPhase("testing");
 
 		try {
+			if (hosted) {
+				const files = await generateFiles();
+				const nextPlan = await fetchDeployPlan({
+					provider: selectedProvider,
+					apiKey: apiKey.trim(),
+					projectName,
+					...splitFiles(files),
+				});
+				if (request !== planRequest.current) return;
+				setProjectFiles(files);
+				setPlan(nextPlan);
+				setPhase("select-server");
+				return;
+			}
+
 			const testResult = await testDeployConnection({
 				provider: selectedProvider,
 				instanceUrl: instanceUrl.trim(),
@@ -124,23 +183,37 @@ export function useDeploy({ open, projectName, composeYaml, envContent }: UseDep
 			// Show server selection if servers are available, otherwise deploy directly
 			setPhase("select-server");
 		} catch (err) {
+			if (request !== planRequest.current) return;
 			setTestError(err instanceof Error ? err.message : "Connection test failed");
 			setPhase("configure");
 		}
-	}, [selectedProvider, instanceUrl, apiKey, saveCredentials]);
+	}, [selectedProvider, instanceUrl, apiKey, saveCredentials, hosted, generateFiles, projectName]);
 
 	const handleDeploy = useCallback(async () => {
 		setPhase("deploying");
 		try {
-			const result = await deployStack({
-				provider: selectedProvider,
-				instanceUrl: instanceUrl.trim(),
-				apiKey: apiKey.trim(),
-				projectName,
-				composeYaml,
-				envContent,
-				serverId: selectedServerId || undefined,
-			});
+			const result = await deployStack(
+				hosted && projectFiles
+					? {
+							provider: selectedProvider,
+							apiKey: apiKey.trim(),
+							projectName,
+							...splitFiles(projectFiles),
+							// The Deploy button shows the price of a new machine.
+							acceptCost: plan?.createsMachine === true,
+							// The builder makes new secrets each time; databases keep the old ones.
+							keepRemoteEnv: true,
+						}
+					: {
+							provider: selectedProvider,
+							instanceUrl: instanceUrl.trim(),
+							apiKey: apiKey.trim(),
+							projectName,
+							composeYaml,
+							envContent,
+							serverId: selectedServerId || undefined,
+						},
+			);
 
 			setDeployResult(result);
 			setPhase("result");
@@ -156,6 +229,9 @@ export function useDeploy({ open, projectName, composeYaml, envContent }: UseDep
 		composeYaml,
 		envContent,
 		selectedServerId,
+		hosted,
+		projectFiles,
+		plan,
 	]);
 
 	return {
@@ -176,7 +252,14 @@ export function useDeploy({ open, projectName, composeYaml, envContent }: UseDep
 		setSelectedServerId,
 		loadingServers,
 		provider,
+		plan,
 		handleTestConnection,
 		handleDeploy,
 	};
+}
+
+function splitFiles(files: Record<string, string>) {
+	// .env goes on its own; .env.example repeats its secrets.
+	const { ".env": envContent = "", ".env.example": _example, ...projectFiles } = files;
+	return { composeYaml: files["docker-compose.yml"] ?? "", envContent, projectFiles };
 }

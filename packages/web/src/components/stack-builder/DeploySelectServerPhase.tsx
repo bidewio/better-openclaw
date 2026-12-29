@@ -1,10 +1,12 @@
 import { CheckCircle, Loader2, Monitor } from "lucide-react";
-import type { PaasServer } from "@/lib/api-client";
+import type { DeployPlan, PaasServer } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import type { PROVIDERS } from "./use-deploy";
+import type { DeployProviderInfo } from "./use-deploy";
 
 interface DeploySelectServerPhaseProps {
-	provider: (typeof PROVIDERS)[number];
+	provider: DeployProviderInfo;
+	/** Set for hosted providers: what will be rented, and its price. */
+	plan: DeployPlan | null;
 	loadingServers: boolean;
 	servers: PaasServer[];
 	selectedServerId: string;
@@ -13,6 +15,7 @@ interface DeploySelectServerPhaseProps {
 
 export function DeploySelectServerPhase({
 	provider,
+	plan,
 	loadingServers,
 	servers,
 	selectedServerId,
@@ -25,7 +28,9 @@ export function DeploySelectServerPhase({
 				Connected to {provider.name}
 			</div>
 
-			{loadingServers ? (
+			{provider.hosted && plan ? (
+				<PlanSummary plan={plan} name={provider.name} />
+			) : loadingServers ? (
 				<div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
 					<Loader2 className="h-4 w-4 animate-spin" />
 					Fetching servers...
@@ -65,6 +70,27 @@ export function DeploySelectServerPhase({
 					No remote servers found. Your stack will be deployed to the {provider.name} host server.
 				</div>
 			)}
+		</div>
+	);
+}
+
+function PlanSummary({ plan, name }: { plan: DeployPlan; name: string }) {
+	const { cpu, memoryGB, diskGB } = plan.size;
+	return (
+		<div className="rounded-lg border border-border bg-surface/30 px-4 py-3">
+			<p className="text-sm font-semibold text-foreground">
+				{plan.createsMachine
+					? `New VM: about $${plan.monthlyUsd.toFixed(2)} a month`
+					: "This project already has a VM"}
+			</p>
+			<p className="mt-1 text-sm text-muted-foreground">
+				{cpu} vCPU, {memoryGB} GB memory, {diskGB} GB disk
+			</p>
+			<p className="mt-2 text-xs text-muted-foreground">
+				{plan.createsMachine
+					? `${name} bills your workspace while the VM runs, until you delete it there. This is an estimate from its published rates.`
+					: "Deploying updates the stack on it. Existing passwords and data stay."}
+			</p>
 		</div>
 	);
 }

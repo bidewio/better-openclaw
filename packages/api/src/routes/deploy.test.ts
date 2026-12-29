@@ -362,3 +362,63 @@ describe("POST /api/v1/deploy — logger propagation", () => {
 		expect(typeof input?.logger?.info).toBe("function");
 	});
 });
+
+describe("Agent37 — a hosted provider with a fixed address", () => {
+	const post = (path: string, body: unknown) =>
+		app.request(`/api/v1/deploy${path}`, {
+			method: "POST",
+			headers: jsonHeaders,
+			body: JSON.stringify(body),
+		});
+	const stack = { projectName: "t", composeYaml: "services: {}", envContent: "" };
+
+	it("needs no instanceUrl and ignores one that is passed", async () => {
+		const deployer = getDeployer("agent37");
+		if (!deployer) throw new Error("agent37 is not registered");
+		const test = vi.spyOn(deployer, "testConnection").mockResolvedValue({ ok: true });
+		for (const instanceUrl of [undefined, "https://evil.example"]) {
+			const res = await post("/test", { provider: "agent37", apiKey: "k", instanceUrl });
+			expect(res.status).toBe(200);
+			expect(test).toHaveBeenLastCalledWith({
+				instanceUrl: "https://api.agent37.com",
+				apiKey: "k",
+			});
+		}
+	});
+
+	it("still requires an instanceUrl for the others", async () => {
+		const res = await post("/test", { provider: "coolify", apiKey: "k" });
+		expect(res.status).toBe(400);
+		expect((await res.json()).error.code).toBe("INVALID_URL");
+	});
+
+	it("gives the price without creating anything, and passes refusals on", async () => {
+		const deployer = getDeployer("agent37");
+		if (!deployer) throw new Error("agent37 is not registered");
+		const plan = {
+			createsMachine: true,
+			monthlyUsd: 23.6,
+			size: { cpu: 4, memoryGB: 8, diskGB: 20 },
+		};
+		const spy = vi.spyOn(deployer, "plan" as never) as ReturnType<typeof vi.spyOn>;
+		spy.mockResolvedValueOnce(plan as never);
+		const ok = await post("/plan", { provider: "agent37", apiKey: "k", ...stack });
+		expect(await ok.json()).toEqual(plan);
+		spy.mockRejectedValueOnce(new Error("Agent37 401: bad key") as never);
+		const bad = await post("/plan", { provider: "agent37", apiKey: "k", ...stack });
+		expect(bad.status).toBe(400);
+		expect((await bad.json()).error.message).toContain("bad key");
+		expect((await post("/plan", { provider: "coolify", apiKey: "k", ...stack })).status).toBe(400);
+	});
+
+	it("passes the cost decision through and doesn't hold the request open", async () => {
+		const deployer = getDeployer("agent37");
+		if (!deployer) throw new Error("agent37 is not registered");
+		const deploy = vi.spyOn(deployer, "deploy").mockResolvedValue({ success: true, steps: [] });
+		await post("", { provider: "agent37", apiKey: "k", ...stack });
+		expect(deploy.mock.lastCall?.[0]).toMatchObject({ wait: false });
+		expect(deploy.mock.lastCall?.[0].acceptCost).toBeUndefined();
+		await post("", { provider: "agent37", apiKey: "k", ...stack, acceptCost: true });
+		expect(deploy.mock.lastCall?.[0]).toMatchObject({ acceptCost: true });
+	});
+});

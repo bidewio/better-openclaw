@@ -2,7 +2,7 @@
   <h1 align="center">better-openclaw</h1>
   <p align="center">
     <strong>Build your AI agent superstack in seconds.</strong><br/>
-    216 services. 15 agent frameworks. 51 skill packs. 25 presets. One command.
+    226 services. 15 agent frameworks. 51 skill packs. 25 presets. One command.
   </p>
 </p>
 
@@ -72,14 +72,14 @@ npx create-better-openclaw --preset minimal --yes --json
 
 ```bash
 npx create-better-openclaw generate [dir]       # Generate a stack (default command)
-npx create-better-openclaw services list        # List all 202 available services
+npx create-better-openclaw services list        # List all 226 available services
 npx create-better-openclaw presets list         # List all preset stacks
 npx create-better-openclaw presets info <id>    # Show preset details
 npx create-better-openclaw validate <dir>      # Validate an existing stack
 npx create-better-openclaw init                 # Initialize in current directory
 npx create-better-openclaw add <service-id>    # Add a service to existing stack
 npx create-better-openclaw remove <service-id> # Remove a service from existing stack
-npx create-better-openclaw deploy               # Deploy stack to Dokploy or Coolify (interactive)
+npx create-better-openclaw deploy               # Deploy stack to Dokploy, Coolify or Agent37 (interactive)
 npx create-better-openclaw deploy --provider dokploy --url https://... --api-key ...  # Non-interactive
 npx create-better-openclaw completion <shell>  # Generate shell completions (bash/zsh/fish)
 ```
@@ -119,7 +119,7 @@ npx create-better-openclaw \
 - **Config migrations** -- forward-compatible configuration versioning
 - **Monitoring dashboards** -- Grafana + Prometheus pre-wired with service exporters
 - **Environment files** -- secure `.env` generation with random secrets
-- **One-click deploy** -- deploy generated stacks to self-hosted Dokploy or Coolify directly from the web UI or CLI
+- **One-click deploy** -- deploy generated stacks to self-hosted Dokploy or Coolify, or to an [Agent37](https://www.agent37.com/docs/agents-api/vm-instances) VM (paid; the price is shown first), from the web UI or CLI
 - **Centralized operations logging** -- structured NDJSON logs across all packages (CLI, API, MCP) with correlation IDs, step tracking, duration measurement, and automatic sensitive data redaction
 - **Bridge sidecar** -- REST API for live stack management (service status, logs, restart/stop/scale commands) with Convex heartbeat sync to Mission Control
 - **Validation engine** -- port conflicts, resource limits, and configuration checks
@@ -227,7 +227,7 @@ A config-only rollback is refused when a service that stores data would run a di
 
 ## Service Catalog
 
-216 services across 37 categories, ready to compose. The table below is a selection;
+226 services across 37 categories, ready to compose. The table below is a selection;
 run `npx create-better-openclaw services list` for the full catalog:
 
 | Category | Services |

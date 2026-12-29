@@ -698,35 +698,66 @@ program.addCommand(backupCmd);
 
 // ─── deploy command ─────────────────────────────────────────────────────────
 const deployCmd = new Command("deploy")
-	.description("Deploy a generated stack to Dokploy or Coolify")
+	.description("Deploy a generated stack to Dokploy, Coolify or Agent37")
 	.option("--dir <path>", "Project directory (default: current directory)", ".")
-	.option("--provider <name>", "PaaS provider: dokploy or coolify (omit for interactive selection)")
-	.option("--url <url>", "PaaS instance URL (e.g. https://dokploy.example.com)")
-	.option("--api-key <key>", "API key for the PaaS instance")
-	.action(async (options: { dir: string; provider?: string; url?: string; apiKey?: string }) => {
-		const parentJson = program.opts() as { json?: boolean };
-		const isNonInteractive = options.provider && options.url && options.apiKey;
-
-		if (isNonInteractive) {
-			const { runDeploy } = await import("./deploy.js");
-			const provider = options.provider;
-			const instanceUrl = options.url;
-			const apiKey = options.apiKey;
-			if (!provider || !instanceUrl || !apiKey) {
-				throw new Error("Missing deploy options: provider, url, and api-key are required");
+	.option(
+		"--provider <name>",
+		"Provider: dokploy, coolify or agent37 (omit for interactive selection)",
+	)
+	.option("--url <url>", "PaaS instance URL (e.g. https://dokploy.example.com); not for agent37")
+	.option("--api-key <key>", "API key (agent37: or set AGENT37_API_KEY)")
+	.option("--size <cpuxGB>", "agent37: VM size, 2x4, 4x8, 4x16 or 4x32 (default: from the stack)")
+	.option(
+		"--public-port <port...>",
+		"agent37: open these ports to anyone with the link (default: private links only)",
+	)
+	.option("-y, --yes", "agent37: accept the cost of a new VM without asking")
+	.action(
+		async (own: {
+			dir: string;
+			provider?: string;
+			url?: string;
+			apiKey?: string;
+			size?: string;
+			publicPort?: string[];
+			yes?: boolean;
+		}) => {
+			// The root command has --yes too, and takes it wherever it stands.
+			const root = program.opts() as { json?: boolean; yes?: boolean };
+			const { runDeploy, runDeployInteractive } = await import("./deploy.js");
+			const { getDeployer } = await import("@better-openclaw/core");
+			const publicPorts = own.publicPort?.map(Number);
+			if (publicPorts?.some((p) => !Number.isInteger(p) || p < 1 || p > 65535)) {
+				throw new Error("--public-port takes port numbers, e.g. --public-port 8080");
 			}
-			await runDeploy({
-				provider,
-				instanceUrl,
-				apiKey,
-				dir: options.dir,
-				json: parentJson.json,
-			});
-		} else {
-			const { runDeployInteractive } = await import("./deploy.js");
-			await runDeployInteractive({ dir: options.dir, json: parentJson.json });
-		}
-	});
+			const common = {
+				dir: own.dir,
+				json: root.json,
+				size: own.size,
+				publicPorts,
+				yes: own.yes ?? root.yes,
+			};
+			const instanceUrl =
+				own.url ?? (own.provider ? getDeployer(own.provider)?.fixedUrl : undefined);
+			const apiKey =
+				own.apiKey ?? (own.provider === "agent37" ? process.env.AGENT37_API_KEY : undefined);
+			if (own.provider && instanceUrl && apiKey) {
+				await runDeploy({ ...common, provider: own.provider, instanceUrl, apiKey });
+			} else if (root.json || !process.stdin.isTTY) {
+				const missing = [
+					!own.provider && "--provider",
+					!instanceUrl && "--url",
+					!apiKey && "--api-key",
+				].filter(Boolean);
+				const error = `Missing ${missing.join(", ")}. Without a terminal, deploy can't ask for them.`;
+				if (root.json) console.log(JSON.stringify({ error }));
+				else console.error(pc.red(error));
+				process.exit(1);
+			} else {
+				await runDeployInteractive(common);
+			}
+		},
+	);
 
 program.addCommand(deployCmd);
 

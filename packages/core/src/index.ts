@@ -18,9 +18,11 @@ export {
 // ─── PaaS Deployers ─────────────────────────────────────────────────────────
 export type {
 	DeployInput as PaasDeployInput,
+	DeployPlan,
 	DeployResult as PaasDeployResult,
 	DeployStep as PaasDeployStep,
 	DeployTarget as PaasDeployTarget,
+	DeployUrl,
 	PaasDeployer,
 	PaasServer,
 } from "./deployers/index.js";

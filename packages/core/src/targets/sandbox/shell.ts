@@ -67,7 +67,7 @@ ID=$(curl --fail-with-body -sS -X POST "$API/v1/instances" "\${AUTH[@]}" \\
   -d "$(jq -n --arg t "$TEMPLATE" '{template: $t}')" | jq -er '.id')
 echo "Instance $ID running ${agent.name}"
 echo "Agent URL: https://$ID.agent37.app"
-echo "Run commands: curl -X POST $API/v1/instances/$ID/exec -H 'Authorization: Bearer ...' -d '{\\"command\\": \\"...\\"}'"
+echo "Run commands: curl -X POST https://sandbox.agent37.app/v1/instances/$ID/exec -H 'X-Agent37-Key: ...' -H 'Content-Type: application/json' -d '{\\"command\\": \\"...\\"}'"
 echo "Delete (ends billing): curl -X DELETE $API/v1/instances/$ID -H 'Authorization: Bearer ...'"
 `,
 		};
@@ -75,7 +75,8 @@ echo "Delete (ends billing): curl -X DELETE $API/v1/instances/$ID -H 'Authorizat
 	run: () => "bash sandbox/agent37_launch.sh",
 	notes: [
 		"OpenClaw, Hermes, Claude Code and Codex use Agent37's managed harness templates; other frameworks register your image as a custom template.",
-		"Instances have no env field: configure provider keys in the harness config via exec, or use Agent37's managed model proxy.",
+		"This runs the agent alone. To run the whole stack on Agent37, use `create-better-openclaw deploy --provider agent37`.",
+		"Provider keys: add an `env` object to the create call, or use Agent37's managed model proxy.",
 	],
 };
 

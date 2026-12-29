@@ -1,11 +1,11 @@
 import { CheckCircle, ExternalLink, Loader2, X } from "lucide-react";
 import type { DeployResult, DeployStep } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import type { PROVIDERS } from "./use-deploy";
+import type { DeployProviderInfo } from "./use-deploy";
 
 interface DeployResultPhaseProps {
 	deployResult: DeployResult | null;
-	provider: (typeof PROVIDERS)[number];
+	provider: DeployProviderInfo;
 }
 
 export function DeployResultPhase({ deployResult, provider }: DeployResultPhaseProps) {
@@ -17,9 +17,13 @@ export function DeployResultPhase({ deployResult, provider }: DeployResultPhaseP
 				<div className="mb-4 flex items-start gap-3">
 					<CheckCircle className="mt-0.5 h-6 w-6 shrink-0 text-emerald-500" />
 					<div>
-						<p className="font-semibold text-emerald-500">Deployed successfully!</p>
+						<p className="font-semibold text-emerald-500">
+							{deployResult.starting ? "Your stack is starting" : "Deployed successfully!"}
+						</p>
 						<p className="mt-1 text-sm text-muted-foreground">
-							Your stack is being deployed on {provider.name}.
+							{deployResult.starting
+								? "It is downloading its images. The links below work in a few minutes."
+								: `Your stack is being deployed on ${provider.name}.`}
 						</p>
 					</div>
 				</div>
@@ -35,6 +39,28 @@ export function DeployResultPhase({ deployResult, provider }: DeployResultPhaseP
 					<StepRow key={step.step} step={step} />
 				))}
 			</div>
+
+			{/* Port links */}
+			{deployResult.urls && deployResult.urls.length > 0 && (
+				<div className="mt-4">
+					<p className="mb-2 text-sm font-medium text-foreground">
+						Links by port (private, valid for 24 hours)
+					</p>
+					<div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
+						{deployResult.urls.map((u) => (
+							<a
+								key={u.port}
+								href={u.url}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="rounded-lg border border-border bg-surface/50 px-2.5 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+							>
+								{u.port}
+							</a>
+						))}
+					</div>
+				</div>
+			)}
 
 			{/* Dashboard link */}
 			{deployResult.dashboardUrl && (

@@ -1,0 +1,72 @@
+name: Agent37 live test
+
+# Rents a real VM for a few minutes, so it only runs by hand. Needs the
+# AGENT37_API_KEY secret, from a workspace with at least one top-up.
+on:
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: Preset to deploy
+        default: minimal
+
+permissions:
+  contents: read
+
+concurrency: agent37-live
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AGENT37_API_KEY: ${{ secrets.AGENT37_API_KEY }}
+      API: https://api.agent37.com/v1
+      PROJECT: boc-live-${{ github.run_id }}
+      PRESET: ${{ inputs.preset }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: '[ -n "$AGENT37_API_KEY" ] || { echo "::error::Add the AGENT37_API_KEY secret first"; exit 1; }'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo build --filter=create-better-openclaw
+
+      - name: Deploy
+        run: |
+          node packages/cli/dist/index.mjs "$PROJECT" --yes --preset "$PRESET"
+          # Links hold access tokens: keep them out of the public log.
+          node packages/cli/dist/index.mjs deploy --provider agent37 --dir "$PROJECT" --yes --json > result.json || true
+          jq '{success, error, steps}' result.json
+          jq -e .success result.json >/dev/null
+
+      - name: The gateway answers through its private link
+        run: |
+          url=$(jq -r '.urls[] | select(.port == 18789) | .url' result.json)
+          echo "::add-mask::$url"
+          curl -fsSL -c jar -b jar -o /dev/null --retry 5 --retry-all-errors "$url"
+
+      - name: The stack comes back after the VM restarts
+        run: |
+          id=$(jq -r .projectId result.json)
+          curl -fsS -X POST -H "Authorization: Bearer $AGENT37_API_KEY" "$API/instances/$id/restart"
+          for i in $(seq 30); do
+            sleep 10
+            up=$(curl -sS -X POST -H "X-Agent37-Key: $AGENT37_API_KEY" -H "Content-Type: application/json" \
+              "https://sandbox.agent37.app/v1/instances/$id/exec" \
+              -d "{\"command\": \"cd \$HOME/stacks/$PROJECT && docker compose ps --status running -q openclaw-gateway\"}" | jq -r '.stdout // ""')
+            [ -n "$up" ] && exit 0
+          done
+          echo "::error::The gateway did not come back after a restart"; exit 1
+
+      - name: Delete the VM
+        if: always() && env.AGENT37_API_KEY != ''
+        shell: bash # with pipefail: a failed listing must not look like a clean-up
+        run: |
+          curl -fsS --retry 5 --retry-all-errors -H "Authorization: Bearer $AGENT37_API_KEY" "$API/instances" \
+            | jq -r --arg p "$PROJECT" '.data[] | select(.metadata.managed_by == "better-openclaw" and .metadata.project == $p) | .id' \
+            | while read -r id; do
+                curl -fsS --retry 5 --retry-all-errors -X DELETE -H "Authorization: Bearer $AGENT37_API_KEY" "$API/instances/$id"
+              done

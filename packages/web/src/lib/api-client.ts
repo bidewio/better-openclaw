@@ -69,12 +69,16 @@ export interface ValidateResponse {
 const API_TIMEOUT_MS = 30_000;
 const MAX_RETRIES = 1;
 
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+async function apiFetch<T>(
+	path: string,
+	options?: RequestInit,
+	{ timeoutMs = API_TIMEOUT_MS, retries = MAX_RETRIES } = {},
+): Promise<T> {
 	let lastError: Error | undefined;
 
-	for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+	for (let attempt = 0; attempt <= retries; attempt++) {
 		const controller = new AbortController();
-		const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+		const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
 		try {
 			const res = await fetch(`${API_BASE}${path}`, {
@@ -95,7 +99,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 			lastError = err instanceof Error ? err : new Error(String(err));
 			// Only retry on network errors (not HTTP errors or aborts)
 			const isNetworkError = lastError.name === "TypeError" || lastError.name === "AbortError";
-			if (!isNetworkError || attempt >= MAX_RETRIES) throw lastError;
+			if (!isNetworkError || attempt >= retries) throw lastError;
 		} finally {
 			clearTimeout(timeout);
 		}
@@ -201,6 +205,10 @@ export interface DeployResult {
 	dashboardUrl?: string;
 	projectId?: string;
 	composeId?: string;
+	/** Addresses of the stack's ports (Agent37). */
+	urls?: { port: number; url: string; public: boolean; expiresAt?: number }[];
+	/** The stack is still downloading and starting. */
+	starting?: boolean;
 	steps: DeployStep[];
 	error?: string;
 }
@@ -219,7 +227,7 @@ export async function fetchDeployProviders(): Promise<DeployProvider[]> {
 /** Test connection to a PaaS instance. */
 export async function testDeployConnection(config: {
 	provider: string;
-	instanceUrl: string;
+	instanceUrl?: string;
 	apiKey: string;
 }): Promise<{ ok: boolean; provider: string; error?: string }> {
 	return apiFetch("/deploy/test", {
@@ -248,21 +256,46 @@ export async function fetchDeployServers(config: {
 	return res.servers;
 }
 
+/** What a deploy would create, and its estimated price (mirrors core DeployPlan). */
+export interface DeployPlan {
+	createsMachine: boolean;
+	machineId?: string;
+	size: { cpu: number; memoryGB: number; diskGB: number };
+	monthlyUsd: number;
+}
+
+/** Price of a deploy to a provider that rents a machine. Creates nothing. */
+export async function fetchDeployPlan(config: {
+	provider: string;
+	apiKey: string;
+	projectName: string;
+	composeYaml: string;
+	envContent: string;
+	projectFiles: Record<string, string>;
+}): Promise<DeployPlan> {
+	return apiFetch<DeployPlan>("/deploy/plan", { method: "POST", body: JSON.stringify(config) });
+}
+
 /** Deploy a generated stack to a PaaS provider. */
 export async function deployStack(config: {
 	provider: string;
-	instanceUrl: string;
+	instanceUrl?: string;
 	apiKey: string;
 	projectName: string;
 	composeYaml: string;
 	envContent: string;
 	description?: string;
 	serverId?: string;
+	projectFiles?: Record<string, string>;
+	acceptCost?: boolean;
+	keepRemoteEnv?: boolean;
 }): Promise<DeployResult> {
-	return apiFetch<DeployResult>("/deploy", {
-		method: "POST",
-		body: JSON.stringify(config),
-	});
+	return apiFetch<DeployResult>(
+		"/deploy",
+		{ method: "POST", body: JSON.stringify(config) },
+		// Creating a VM takes minutes, and a repeated request could rent a second one.
+		{ timeoutMs: 15 * 60_000, retries: 0 },
+	);
 }
 
 /** Generate stack and return as ZIP blob. */

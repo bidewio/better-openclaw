@@ -1,8 +1,10 @@
 "use client";
 
+import { useCallback } from "react";
 import { SaveStackModal } from "@/components/save-stack-modal";
 import { DeployModal } from "@/components/stack-builder/DeployModal";
 import { SkillSelectorModal } from "@/components/stack-builder/SkillSelectorModal";
+import { generateStackComplete } from "@/lib/api-client";
 import { useStackBuilder } from "./StackBuilderProvider";
 
 export function StackModals() {
@@ -24,6 +26,7 @@ export function StackModals() {
 		projectName,
 		composeYaml,
 		envContent,
+		generationInput,
 		showSkillModal,
 		setShowSkillModal,
 		selectedIndividualSkills,
@@ -36,6 +39,17 @@ export function StackModals() {
 		selectedGsdRuntimes,
 		setSavedStackId,
 	} = useStackBuilder();
+
+	const generateFiles = useCallback(async () => {
+		// A hosted VM is Linux with Docker, whatever the download dialog is set to.
+		const { files } = await generateStackComplete({
+			...generationInput,
+			deployTarget: "local",
+			deploymentType: "docker",
+			platform: "linux/amd64",
+		});
+		return files;
+	}, [generationInput]);
 
 	return (
 		<>
@@ -199,13 +213,14 @@ export function StackModals() {
 					);
 				})()}
 
-			{/* Deploy to Server Modal (Dokploy / Coolify) */}
+			{/* Deploy to Server Modal (Dokploy / Coolify / Agent37) */}
 			<DeployModal
 				open={showDeployToServerModal}
 				onClose={() => setShowDeployToServerModal(false)}
 				projectName={projectName || "my-stack"}
 				composeYaml={composeYaml}
 				envContent={envContent}
+				generateFiles={generateFiles}
 			/>
 
 			{/* Skill Selector Modal */}

@@ -1,5 +1,5 @@
 /**
- * Common types for PaaS deployers (Dokploy, Coolify, etc.)
+ * Common types for PaaS deployers (Dokploy, Coolify, Agent37)
  *
  * This module defines the contract that all PaaS deployment providers must
  * implement. The deployer system is designed to be extensible — adding a new
@@ -43,6 +43,44 @@ export interface DeployInput {
 	serverId?: string;
 	/** Optional operations logger for persistent audit logging */
 	logger?: import("../logger/logger.js").OperationsLogger;
+
+	// ── Providers that rent a machine (`plan()` is defined) ─────────────────
+
+	/**
+	 * Every generated file, keyed by project path. These providers have a real
+	 * project folder, so the stack runs there as it does locally.
+	 */
+	projectFiles?: Record<string, string>;
+	/** Machine size, e.g. "4x16" (vCPU x GB of memory). Default: from the stack. */
+	size?: string;
+	/** The caller has seen `plan()` and agrees to pay for a new machine. */
+	acceptCost?: boolean;
+	/** Host ports to open to anyone with the link. Default: none. */
+	publicPorts?: number[];
+	/** Redeploying: keep the machine's values for variables it already has. */
+	keepRemoteEnv?: boolean;
+	/** false: return once the stack is starting instead of waiting until it's up. */
+	wait?: boolean;
+}
+
+/** What a deploy will create, and what it costs. */
+export interface DeployPlan {
+	/** true: a new paid machine. false: the project's machine exists already. */
+	createsMachine: boolean;
+	machineId?: string;
+	size: { cpu: number; memoryGB: number; diskGB: number };
+	/** Estimate from the provider's published rates. */
+	monthlyUsd: number;
+}
+
+/** An address of the deployed stack. */
+export interface DeployUrl {
+	port: number;
+	url: string;
+	/** true: anyone with the link can open it, without expiry. */
+	public: boolean;
+	/** Unix seconds; only for private links. */
+	expiresAt?: number;
 }
 
 /** Step-level status for deploy progress. */
@@ -61,6 +99,12 @@ export interface DeployResult {
 	projectId?: string;
 	/** PaaS-assigned compose/service ID */
 	composeId?: string;
+	/** What was rented or reused, and its price, for providers with `plan()`. */
+	plan?: DeployPlan;
+	/** Where to reach the stack, for providers that give each port an address. */
+	urls?: DeployUrl[];
+	/** true: the stack is still starting (`wait: false`). */
+	starting?: boolean;
 	/** Step-by-step progress */
 	steps: DeployStep[];
 	/** Error message if failed */
@@ -83,6 +127,10 @@ export interface PaasDeployer {
 	readonly name: string;
 	/** Identifier (e.g. "dokploy", "coolify") */
 	readonly id: string;
+	/** Set when the provider has one address, so users aren't asked for a URL. */
+	readonly fixedUrl?: string;
+	/** Defined when deploying rents a machine: call it and show the price first. */
+	plan?(input: DeployInput): Promise<DeployPlan>;
 	/** Test connection to the PaaS instance */
 	testConnection(target: DeployTarget): Promise<{ ok: boolean; error?: string }>;
 	/** Deploy a compose stack */

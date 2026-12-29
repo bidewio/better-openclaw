@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PROVIDERS } from "./use-deploy";
+import { type DeployProviderInfo, PROVIDERS } from "./use-deploy";
 
 interface DeployConfigurePhaseProps {
 	selectedProvider: string;
@@ -11,7 +11,7 @@ interface DeployConfigurePhaseProps {
 	setApiKey: (val: string) => void;
 	showApiKey: boolean;
 	setShowApiKey: (val: boolean) => void;
-	provider: (typeof PROVIDERS)[number];
+	provider: DeployProviderInfo;
 	testError: string | null;
 }
 
@@ -32,7 +32,7 @@ export function DeployConfigurePhase({
 			{/* Provider selector */}
 			<div className="mb-4">
 				<p className="mb-2 block text-sm font-medium text-foreground">Platform</p>
-				<div className="flex gap-2">
+				<div className="grid gap-2 sm:grid-cols-3">
 					{PROVIDERS.map((p) => (
 						<button
 							key={p.id}
@@ -52,20 +52,22 @@ export function DeployConfigurePhase({
 				</div>
 			</div>
 
-			{/* Instance URL */}
-			<div className="mb-3">
-				<label htmlFor="deploy-url" className="mb-1.5 block text-sm font-medium text-foreground">
-					Instance URL
-				</label>
-				<input
-					id="deploy-url"
-					type="url"
-					value={instanceUrl}
-					onChange={(e) => setInstanceUrl(e.target.value)}
-					placeholder={provider.placeholder}
-					className="w-full rounded-lg border border-border bg-surface/50 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow"
-				/>
-			</div>
+			{/* Hosted providers have one address */}
+			{!provider.hosted && (
+				<div className="mb-3">
+					<label htmlFor="deploy-url" className="mb-1.5 block text-sm font-medium text-foreground">
+						Instance URL
+					</label>
+					<input
+						id="deploy-url"
+						type="url"
+						value={instanceUrl}
+						onChange={(e) => setInstanceUrl(e.target.value)}
+						placeholder={provider.placeholder}
+						className="w-full rounded-lg border border-border bg-surface/50 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow"
+					/>
+				</div>
+			)}
 
 			{/* API Key */}
 			<div className="mb-3">
@@ -112,8 +114,9 @@ export function DeployConfigurePhase({
 
 			{/* Info */}
 			<div className="rounded-lg border border-border bg-surface/30 px-3 py-2 text-xs text-muted-foreground">
-				Your credentials are stored locally in your browser and sent through our API only as a
-				relay. We never store API keys server-side.
+				{provider.hosted
+					? "Your key is only sent through our API to Agent37; it isn't stored. You'll see the price before anything is created."
+					: "Your credentials are stored locally in your browser and sent through our API only as a relay. We never store API keys server-side."}
 			</div>
 		</>
 	);

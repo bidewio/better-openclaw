@@ -13,6 +13,7 @@ interface DeployModalProps {
 	projectName: string;
 	composeYaml: string;
 	envContent: string;
+	generateFiles: () => Promise<Record<string, string>>;
 }
 
 export function DeployModal({
@@ -21,12 +22,14 @@ export function DeployModal({
 	projectName,
 	composeYaml,
 	envContent,
+	generateFiles,
 }: DeployModalProps) {
-	const deployState = useDeploy({ open, projectName, composeYaml, envContent });
+	const deployState = useDeploy({ open, projectName, composeYaml, envContent, generateFiles });
 	const {
 		phase,
 		setPhase,
 		provider,
+		plan,
 		handleTestConnection,
 		handleDeploy,
 		selectedProvider,
@@ -97,6 +100,7 @@ export function DeployModal({
 					{phase === "select-server" && (
 						<DeploySelectServerPhase
 							provider={provider}
+							plan={plan}
 							loadingServers={loadingServers}
 							servers={servers}
 							selectedServerId={selectedServerId}
@@ -123,10 +127,10 @@ export function DeployModal({
 							<button
 								type="button"
 								onClick={handleTestConnection}
-								disabled={!instanceUrl.trim() || !apiKey.trim()}
+								disabled={(!provider.hosted && !instanceUrl.trim()) || !apiKey.trim()}
 								className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-sm"
 							>
-								Test Connection
+								{provider.hosted ? "See price" : "Test Connection"}
 							</button>
 						</>
 					)}
@@ -144,7 +148,7 @@ export function DeployModal({
 								onClick={handleDeploy}
 								className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-sm"
 							>
-								Deploy
+								{plan?.createsMachine && provider.hosted ? "Create VM and deploy" : "Deploy"}
 							</button>
 						</>
 					)}

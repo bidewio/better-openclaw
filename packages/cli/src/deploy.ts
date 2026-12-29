@@ -1,5 +1,5 @@
 /**
- * CLI deploy command — deploy a generated stack to Dokploy or Coolify.
+ * CLI deploy command — deploy a generated stack to Dokploy, Coolify or Agent37.
  *
  * Two entry-points:
  *   - `runDeploy(options)` — non-interactive mode (all flags provided on CLI)
@@ -10,8 +10,10 @@
  * the core deployer API.
  */
 
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import type { DeployPlan, DeployUrl, PaasDeployInput, parseLockfile } from "@better-openclaw/core";
 import pc from "picocolors";
 
 /** Options accepted by the non-interactive deploy flow. */
@@ -21,19 +23,23 @@ export interface DeployOptions {
 	apiKey: string;
 	dir: string;
 	json?: boolean;
+	/** Machine size, for providers that rent one (Agent37). */
+	size?: string;
+	/** Ports to open to anyone with the link. */
+	publicPorts?: number[];
+	/** Accept the cost of a new machine without being asked. */
+	yes?: boolean;
 }
 
 /**
- * Runs `better-openclaw deploy` — deploys a generated stack to Dokploy or Coolify.
+ * Runs `better-openclaw deploy` — deploys a generated stack to Dokploy, Coolify or Agent37.
  *
  * Reads docker-compose.yml and .env from the project directory,
  * then pushes them to the target PaaS via its REST API.
  */
 export async function runDeploy(options: DeployOptions): Promise<void> {
-	const { existsSync, readFileSync } = await import("node:fs");
-	const { getDeployer, getAvailableDeployers, localMountSources, OperationsLogger } = await import(
-		"@better-openclaw/core"
-	);
+	const { getDeployer, getAvailableDeployers, localMountSources, OperationsLogger, parseLockfile } =
+		await import("@better-openclaw/core");
 	const { FileSink } = await import("@better-openclaw/core/logger/sinks/file-sink");
 
 	const dir = resolve(options.dir);
@@ -88,7 +94,7 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 	if (!options.json) {
 		console.log("");
 		console.log(pc.cyan(`Deploying to ${deployer.name}...`));
-		console.log(pc.dim(`  Instance: ${options.instanceUrl}`));
+		if (!deployer.fixedUrl) console.log(pc.dim(`  Instance: ${options.instanceUrl}`));
 		console.log(pc.dim(`  Project:  ${projectName}`));
 		console.log("");
 		console.log(pc.dim("Testing connection..."));
@@ -108,7 +114,7 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 			);
 		} else {
 			console.error(pc.red(`Connection failed: ${testResult.error}`));
-			console.error(pc.dim("Check your instance URL and API key."));
+			if (!deployer.fixedUrl) console.error(pc.dim("Check your instance URL and API key."));
 		}
 		process.exit(1);
 	}
@@ -129,8 +135,7 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 		minLevel: "info",
 	});
 
-	// Deploy
-	const result = await deployer.deploy({
+	const input: PaasDeployInput = {
 		target: {
 			instanceUrl: options.instanceUrl,
 			apiKey: options.apiKey,
@@ -140,10 +145,33 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 		envContent,
 		files: mountedProjectFiles(dir, localMountSources(composeYaml), readFileSync, existsSync),
 		logger,
-	});
+	};
+
+	// Providers that rent a machine: show the price and ask before creating one.
+	if (deployer.plan) {
+		try {
+			input.projectFiles = generatedProjectFiles(dir, parseLockfile);
+			input.size = options.size;
+			input.publicPorts = options.publicPorts;
+			input.acceptCost = await acceptPlan(deployer.name, await deployer.plan(input), options);
+		} catch (err) {
+			const error = err instanceof Error ? err.message : String(err);
+			if (options.json) console.log(JSON.stringify({ error }));
+			else console.error(pc.red(error));
+			process.exit(1);
+		}
+		if (!options.json) {
+			console.log(pc.dim("Creating, uploading and starting. The first run downloads every image."));
+			console.log("");
+		}
+	}
+
+	// Deploy
+	const result = await deployer.deploy(input);
 
 	if (options.json) {
 		console.log(JSON.stringify(result));
+		if (!result.success) process.exitCode = 1;
 		return;
 	}
 
@@ -166,6 +194,7 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 		if (result.dashboardUrl) {
 			console.log(pc.dim(`  Dashboard: ${result.dashboardUrl}`));
 		}
+		printUrls(result.urls ?? []);
 	} else {
 		console.error(pc.red(`Deployment failed: ${result.error}`));
 	}
@@ -180,10 +209,9 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 /**
  * Interactive deploy — prompts for provider, URL, and API key using @clack/prompts.
  */
-export async function runDeployInteractive(options: {
-	dir: string;
-	json?: boolean;
-}): Promise<void> {
+export async function runDeployInteractive(
+	options: Omit<DeployOptions, "provider" | "instanceUrl" | "apiKey">,
+): Promise<void> {
 	const clack = await import("@clack/prompts");
 
 	clack.intro(pc.cyan("Deploy to PaaS"));
@@ -201,6 +229,11 @@ export async function runDeployInteractive(options: {
 				label: "Coolify",
 				hint: "Self-hosted PaaS alternative to Vercel",
 			},
+			{
+				value: "agent37",
+				label: "Agent37",
+				hint: "Hosted VM that runs the whole stack; paid, price shown first",
+			},
 		],
 	});
 
@@ -209,30 +242,11 @@ export async function runDeployInteractive(options: {
 		process.exit(0);
 	}
 
-	const instanceUrl = await clack.text({
-		message: `Enter your ${provider === "dokploy" ? "Dokploy" : "Coolify"} instance URL`,
-		placeholder:
-			provider === "dokploy" ? "https://dokploy.example.com" : "https://coolify.example.com",
-		validate: (value) => {
-			if (!value?.trim()) return "URL is required";
-			try {
-				new URL(value);
-			} catch {
-				return "Invalid URL";
-			}
-			return undefined;
-		},
-	});
+	const { getDeployer } = await import("@better-openclaw/core");
+	const fixedUrl = getDeployer(provider as string)?.fixedUrl;
+	const instanceUrl = fixedUrl ?? (await askInstanceUrl(clack, provider as string));
 
-	if (clack.isCancel(instanceUrl)) {
-		clack.cancel("Cancelled.");
-		process.exit(0);
-	}
-
-	const apiKeyHint =
-		provider === "dokploy"
-			? "Settings > Profile > API/CLI > Generate Token"
-			: "Keys & Tokens > API tokens > Create (permission: *)";
+	const apiKeyHint = API_KEY_HINTS[provider as string] ?? "";
 
 	const apiKey = await clack.password({
 		message: `Enter your API key (${apiKeyHint})`,
@@ -248,12 +262,108 @@ export async function runDeployInteractive(options: {
 	}
 
 	await runDeploy({
+		...options,
 		provider: provider as string,
-		instanceUrl: instanceUrl as string,
+		instanceUrl,
 		apiKey: apiKey as string,
-		dir: options.dir,
-		json: options.json,
 	});
+}
+
+const API_KEY_HINTS: Record<string, string> = {
+	dokploy: "Settings > Profile > API/CLI > Generate Token",
+	coolify: "Keys & Tokens > API tokens > Create (permission: *)",
+	agent37: "agent37.com dashboard > Cloud > API keys",
+};
+
+async function askInstanceUrl(
+	clack: typeof import("@clack/prompts"),
+	provider: string,
+): Promise<string> {
+	const url = await clack.text({
+		message: `Enter your ${provider === "dokploy" ? "Dokploy" : "Coolify"} instance URL`,
+		placeholder: `https://${provider}.example.com`,
+		validate: (value) => {
+			if (!value?.trim()) return "URL is required";
+			try {
+				new URL(value);
+			} catch {
+				return "Invalid URL";
+			}
+			return undefined;
+		},
+	});
+	if (clack.isCancel(url)) {
+		clack.cancel("Cancelled.");
+		process.exit(0);
+	}
+	return url;
+}
+
+/** True once a new machine's price is accepted; exits if it is declined. */
+async function acceptPlan(
+	provider: string,
+	plan: DeployPlan,
+	options: DeployOptions,
+): Promise<boolean> {
+	const { cpu, memoryGB, diskGB } = plan.size;
+	const machine = `${cpu} vCPU, ${memoryGB} GB memory, ${diskGB} GB disk`;
+	if (!plan.createsMachine) {
+		if (!options.json)
+			console.log(pc.dim(`Using this project's VM ${plan.machineId} (${machine}).`));
+		return false;
+	}
+	const price = `about $${plan.monthlyUsd.toFixed(2)}/month while running`;
+	if (!options.json) console.log(`New ${provider} VM: ${machine}, ${pc.bold(price)}.`);
+	if (options.yes) return true;
+	if (options.json || !process.stdin.isTTY) {
+		throw new Error(
+			`This creates a paid ${provider} VM (${machine}, ${price}). Add --yes to accept.`,
+		);
+	}
+	const clack = await import("@clack/prompts");
+	const ok = await clack.confirm({ message: "Create it?", initialValue: false });
+	if (ok !== true) {
+		clack.cancel("Nothing was created.");
+		process.exit(0);
+	}
+	return true;
+}
+
+/**
+ * The files `generate` wrote, from stack.lock.json: a project folder can also
+ * hold agent data, backups and anything else that must not be uploaded.
+ */
+function generatedProjectFiles(dir: string, parse: typeof parseLockfile): Record<string, string> {
+	const lockPath = join(dir, "stack.lock.json");
+	if (!existsSync(lockPath)) {
+		throw new Error(
+			`No stack.lock.json in "${dir}". Generate the stack again with this version, then deploy.`,
+		);
+	}
+	const lock = parse(readFileSync(lockPath, "utf-8"));
+	const files: Record<string, string> = {};
+	for (const path of ["stack.lock.json", ...Object.keys(lock.files)]) {
+		// .env.example repeats the secrets and nothing on the server reads it.
+		if (path === ".env" || path === ".env.example") continue;
+		const full = join(dir, path);
+		if (existsSync(full)) files[path] = readFileSync(full, "utf-8");
+	}
+	return files;
+}
+
+function printUrls(urls: DeployUrl[]): void {
+	const open = urls.filter((u) => u.public);
+	const links = urls.filter((u) => !u.public);
+	if (open.length > 0) {
+		console.log("");
+		console.log(pc.yellow("Public (anyone with the link):"));
+		for (const u of open) console.log(`  ${u.port}  ${u.url}`);
+	}
+	if (links.length > 0) {
+		console.log("");
+		console.log("Private links, valid for 24 hours (deploy again for new ones):");
+		for (const u of links) console.log(`  ${u.port}  ${u.url}`);
+	}
 }
 
 /** Project files the compose mounts (`./path`), so a PaaS deploy can inline them. */

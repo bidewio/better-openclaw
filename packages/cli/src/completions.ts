@@ -125,7 +125,7 @@ _create_better_openclaw() {
     'status:Show stack service status'
     'update:Pull latest images and restart'
     'backup:Manage stack backups'
-    'deploy:Deploy stack to Dokploy or Coolify'
+    'deploy:Deploy stack to Dokploy, Coolify or Agent37'
   )
 
   _arguments -C \\
@@ -168,9 +168,11 @@ _create_better_openclaw() {
           ;;
         deploy)
           _arguments \\
-            '--provider[PaaS provider]:provider:(dokploy coolify)' \\
+            '--provider[PaaS provider]:provider:(dokploy coolify agent37)' \\
             '--url[Instance URL]:url:' \\
             '--api-key[API key]:key:' \\
+            '--size[Agent37 VM size]:size:(2x4 4x8 4x16 4x32)' \\
+            '--public-port[Open a port to anyone with the link]:port:' \\
             '--dir[Project directory]:dir:_files -/'
           ;;
       esac
@@ -197,7 +199,7 @@ complete -c create-better-openclaw -n "__fish_use_subcommand" -a "remove" -d "Re
 complete -c create-better-openclaw -n "__fish_use_subcommand" -a "status" -d "Show stack status"
 complete -c create-better-openclaw -n "__fish_use_subcommand" -a "update" -d "Update stack images"
 complete -c create-better-openclaw -n "__fish_use_subcommand" -a "backup" -d "Manage backups"
-complete -c create-better-openclaw -n "__fish_use_subcommand" -a "deploy" -d "Deploy to Dokploy or Coolify"
+complete -c create-better-openclaw -n "__fish_use_subcommand" -a "deploy" -d "Deploy to Dokploy, Coolify or Agent37"
 
 # generate flags
 complete -c create-better-openclaw -n "__fish_seen_subcommand_from generate" -l yes -s y -d "Skip wizard"
@@ -221,7 +223,7 @@ complete -c create-better-openclaw -n "__fish_seen_subcommand_from services" -a 
 complete -c create-better-openclaw -n "__fish_seen_subcommand_from backup" -a "create restore list"
 
 # deploy flags
-complete -c create-better-openclaw -n "__fish_seen_subcommand_from deploy" -l provider -xa "dokploy coolify" -d "PaaS provider"
+complete -c create-better-openclaw -n "__fish_seen_subcommand_from deploy" -l provider -xa "dokploy coolify agent37" -d "PaaS provider"
 complete -c create-better-openclaw -n "__fish_seen_subcommand_from deploy" -l url -d "Instance URL"
 complete -c create-better-openclaw -n "__fish_seen_subcommand_from deploy" -l api-key -d "API key"
 `;

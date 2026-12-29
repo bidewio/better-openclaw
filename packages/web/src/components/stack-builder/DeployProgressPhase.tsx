@@ -1,9 +1,9 @@
 import { Loader2 } from "lucide-react";
-import type { DeployPhase, PROVIDERS } from "./use-deploy";
+import type { DeployPhase, DeployProviderInfo } from "./use-deploy";
 
 interface DeployProgressPhaseProps {
 	phase: DeployPhase;
-	provider: (typeof PROVIDERS)[number];
+	provider: DeployProviderInfo;
 }
 
 export function DeployProgressPhase({ phase, provider }: DeployProgressPhaseProps) {
@@ -22,7 +22,9 @@ export function DeployProgressPhase({ phase, provider }: DeployProgressPhaseProp
 				<Loader2 className="h-8 w-8 animate-spin text-primary" />
 				<p className="text-sm font-medium text-foreground">Deploying to {provider.name}...</p>
 				<p className="text-xs text-muted-foreground text-center">
-					Creating project, uploading compose file, setting env vars...
+					{provider.hosted
+						? "Creating the VM, uploading the stack, starting it. This can take a few minutes."
+						: "Creating project, uploading compose file, setting env vars..."}
 				</p>
 			</div>
 		);

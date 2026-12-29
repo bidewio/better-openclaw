@@ -6,6 +6,10 @@ published together with the same version. The web changelog
 
 ## Unreleased
 
+- Deploy to Agent37: `deploy --provider agent37` (key in `AGENT37_API_KEY`) or the builder's Deploy to Server window runs the whole stack on one hosted VM. It shows the VM's estimated monthly price and creates nothing until you accept it. Ports get private links valid for 24 hours; `--public-port` opens the ones you name. Deploying the same project again updates its VM.
+- `deploy --json` exits with 1 when the deployment fails.
+- `--deploy sandbox --sandbox-provider agent37` prints the current address for running commands.
+
 ## 1.2.0 (2026-12-25)
 
 1.1.0 was tagged but never reached npm, so npm goes from 1.0.31 to 1.2.0 with the changes of both.

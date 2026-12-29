@@ -79,7 +79,7 @@ npx create-better-openclaw validate <dir>      # Validate an existing stack
 npx create-better-openclaw init                 # Initialize in current directory
 npx create-better-openclaw add <service-id>    # Add a service to existing stack
 npx create-better-openclaw remove <service-id> # Remove a service from existing stack
-npx create-better-openclaw deploy               # Deploy stack to Dokploy or Coolify (interactive)
+npx create-better-openclaw deploy               # Deploy stack to Dokploy, Coolify or Agent37 (interactive)
 npx create-better-openclaw deploy --provider dokploy --url https://... --api-key ...  # Non-interactive
 npx create-better-openclaw completion <shell>  # Generate shell completions (bash/zsh/fish)
 ```
@@ -119,7 +119,7 @@ npx create-better-openclaw \
 - **Config migrations** -- forward-compatible configuration versioning
 - **Monitoring dashboards** -- Grafana + Prometheus pre-wired with service exporters
 - **Environment files** -- secure `.env` generation with random secrets
-- **One-click deploy** -- deploy generated stacks to self-hosted Dokploy or Coolify directly from the web UI or CLI
+- **One-click deploy** -- deploy generated stacks to self-hosted Dokploy or Coolify, or to an [Agent37](https://www.agent37.com/docs/agents-api/vm-instances) VM (paid; the price is shown first), from the web UI or CLI
 - **Centralized operations logging** -- structured NDJSON logs across all packages (CLI, API, MCP) with correlation IDs, step tracking, duration measurement, and automatic sensitive data redaction
 - **Bridge sidecar** -- REST API for live stack management (service status, logs, restart/stop/scale commands) with Convex heartbeat sync to Mission Control
 - **Validation engine** -- port conflicts, resource limits, and configuration checks

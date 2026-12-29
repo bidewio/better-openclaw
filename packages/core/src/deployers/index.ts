@@ -5,18 +5,22 @@
  * `deployerRegistry` below.
  */
 
+export { Agent37Deployer } from "./agent37.js";
 export { CoolifyDeployer } from "./coolify.js";
 export { DokployDeployer } from "./dokploy.js";
 export { localMountSources } from "./strip-host-ports.js";
 export type {
 	DeployInput,
+	DeployPlan,
 	DeployResult,
 	DeployStep,
 	DeployTarget,
+	DeployUrl,
 	PaasDeployer,
 	PaasServer,
 } from "./types.js";
 
+import { Agent37Deployer } from "./agent37.js";
 import { CoolifyDeployer } from "./coolify.js";
 import { DokployDeployer } from "./dokploy.js";
 import type { PaasDeployer } from "./types.js";
@@ -25,6 +29,7 @@ import type { PaasDeployer } from "./types.js";
 export const deployerRegistry: Record<string, PaasDeployer> = {
 	dokploy: new DokployDeployer(),
 	coolify: new CoolifyDeployer(),
+	agent37: new Agent37Deployer(),
 };
 
 /** Get a deployer by ID, or undefined if not found. */

@@ -5,14 +5,18 @@
  * Dokploy/Coolify instance to avoid CORS restrictions.  The CLI calls the
  * deployer directly and does not need this relay.
  *
+ * Agent37 rents a VM instead of using the user's own server, so it takes no
+ * instance URL, and /deploy/plan gives the price to show before deploying.
+ *
  * Endpoints:
+ *   POST /deploy/plan      — What a deploy would create, and its price
  *   POST /deploy/test      — Test connectivity to a PaaS instance
  *   POST /deploy           — Deploy a compose stack (relay to PaaS)
  *   GET  /deploy/providers — List available PaaS providers
  */
 
 import { isIP } from "node:net";
-import type { OperationsLogger } from "@better-openclaw/core";
+import type { OperationsLogger, PaasDeployer } from "@better-openclaw/core";
 import { getAvailableDeployers, getDeployer } from "@better-openclaw/core";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
@@ -133,6 +137,30 @@ function validateInstanceUrl(url: string): string | null {
 	return null; // valid
 }
 
+const instanceUrlSchema = z
+	.string()
+	.url()
+	.optional()
+	.describe("Base URL of the PaaS instance; not needed for agent37");
+
+/** The provider and the address to use, or the message for a 400. */
+function resolveTarget(
+	provider: string,
+	instanceUrl: string | undefined,
+): { deployer: PaasDeployer; url: string } | { code: string; message: string } {
+	const deployer = getDeployer(provider);
+	if (deployer?.fixedUrl) return { deployer, url: deployer.fixedUrl };
+	const invalid = instanceUrl ? validateInstanceUrl(instanceUrl) : "instanceUrl is required";
+	if (invalid) return { code: "INVALID_URL", message: invalid };
+	if (!deployer) {
+		return {
+			code: "INVALID_PROVIDER",
+			message: `Unknown provider "${provider}". Available: ${getAvailableDeployers().join(", ")}`,
+		};
+	}
+	return { deployer, url: instanceUrl as string };
+}
+
 // ── Test Connection ─────────────────────────────────────────────────────────
 
 const testConnectionPost = createRoute({
@@ -146,8 +174,8 @@ const testConnectionPost = createRoute({
 			content: {
 				"application/json": {
 					schema: z.object({
-						provider: z.string().describe('PaaS provider ID (e.g. "dokploy", "coolify")'),
-						instanceUrl: z.string().url().describe("Base URL of the PaaS instance"),
+						provider: z.string().describe('PaaS provider ID ("dokploy", "coolify" or "agent37")'),
+						instanceUrl: instanceUrlSchema,
 						apiKey: z.string().min(1).describe("API key or bearer token"),
 					}),
 				},
@@ -184,26 +212,89 @@ const testConnectionPost = createRoute({
 route.openapi(testConnectionPost, async (c: any) => {
 	const { provider, instanceUrl, apiKey } = c.req.valid("json");
 
-	const ssrfError = validateInstanceUrl(instanceUrl);
-	if (ssrfError) {
-		return c.json({ error: { code: "INVALID_URL" as const, message: ssrfError } }, 400);
-	}
+	const resolved = resolveTarget(provider, instanceUrl);
+	if ("code" in resolved) return c.json({ error: resolved }, 400);
+	const { deployer, url } = resolved;
 
-	const deployer = getDeployer(provider);
-	if (!deployer) {
-		return c.json(
-			{
-				error: {
-					code: "INVALID_PROVIDER" as const,
-					message: `Unknown provider "${provider}". Available: ${getAvailableDeployers().join(", ")}`,
+	const result = await deployer.testConnection({ instanceUrl: url, apiKey });
+	return c.json({ ok: result.ok, provider, error: result.error });
+});
+
+// ── Plan ────────────────────────────────────────────────────────────────────
+
+const machineFields = {
+	projectFiles: z
+		.record(z.string(), z.string())
+		.optional()
+		.describe("agent37: every generated file, keyed by path"),
+	size: z
+		.string()
+		.optional()
+		.describe('agent37: VM size, "2x4", "4x8", "4x16" or "4x32" (vCPU x GB)'),
+};
+
+const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+
+const planPost = createRoute({
+	method: "post",
+	path: "/plan",
+	tags: ["Deploy"],
+	summary: "What a deploy would create, and its price",
+	description: "For providers that rent a machine (agent37). Creates nothing.",
+	request: {
+		body: {
+			required: true,
+			content: {
+				"application/json": {
+					schema: z.object({
+						provider: z.string().describe('Provider ID ("agent37")'),
+						apiKey: z.string().min(1).describe("API key"),
+						projectName: z.string().min(1),
+						composeYaml: z.string().min(1),
+						envContent: z.string(),
+						...machineFields,
+					}),
 				},
 			},
-			400,
-		);
-	}
+		},
+	},
+	responses: {
+		200: {
+			description: "The plan",
+			content: {
+				"application/json": {
+					schema: z.object({
+						createsMachine: z.boolean(),
+						machineId: z.string().optional(),
+						size: z.object({ cpu: z.number(), memoryGB: z.number(), diskGB: z.number() }),
+						monthlyUsd: z.number(),
+					}),
+				},
+			},
+		},
+		400: {
+			description: "The provider has no plan, or refused the request",
+			content: { "application/json": { schema: errorSchema } },
+		},
+	},
+});
 
-	const result = await deployer.testConnection({ instanceUrl, apiKey });
-	return c.json({ ok: result.ok, provider, error: result.error });
+// biome-ignore lint/suspicious/noExplicitAny: Hono OpenAPI handler typing workaround
+route.openapi(planPost, async (c: any) => {
+	const { provider, apiKey, ...input } = c.req.valid("json");
+	const deployer = getDeployer(provider);
+	if (!deployer?.plan || !deployer.fixedUrl) {
+		const message = `"${provider}" does not rent machines, so it has no plan`;
+		return c.json({ error: { code: "NO_PLAN", message } }, 400);
+	}
+	try {
+		return c.json(
+			await deployer.plan({ ...input, target: { instanceUrl: deployer.fixedUrl, apiKey } }),
+		);
+	} catch (err) {
+		const message = err instanceof Error ? err.message : String(err);
+		return c.json({ error: { code: "PLAN_FAILED", message } }, 400);
+	}
 });
 
 // ── Deploy ──────────────────────────────────────────────────────────────────
@@ -214,7 +305,7 @@ const deployPost = createRoute({
 	tags: ["Deploy"],
 	summary: "Deploy a compose stack to a PaaS provider",
 	description:
-		"Proxies the deployment to a self-hosted PaaS (Dokploy or Coolify). " +
+		"Proxies the deployment to a self-hosted PaaS (Dokploy or Coolify) or a hosted VM (Agent37). " +
 		"The API server acts as a relay to avoid CORS issues between the web UI and the user's PaaS instance.",
 	request: {
 		body: {
@@ -222,8 +313,8 @@ const deployPost = createRoute({
 			content: {
 				"application/json": {
 					schema: z.object({
-						provider: z.string().describe('PaaS provider ID (e.g. "dokploy", "coolify")'),
-						instanceUrl: z.string().url().describe("Base URL of the PaaS instance"),
+						provider: z.string().describe('PaaS provider ID ("dokploy", "coolify" or "agent37")'),
+						instanceUrl: instanceUrlSchema,
 						apiKey: z.string().min(1).describe("API key or bearer token"),
 						projectName: z.string().min(1).describe("Project name"),
 						composeYaml: z.string().min(1).describe("Raw docker-compose.yml content"),
@@ -236,6 +327,21 @@ const deployPost = createRoute({
 							.describe(
 								"Project files the compose mounts (e.g. omnara/gateway.nginx.conf), keyed by path; inlined as compose configs",
 							),
+						...machineFields,
+						acceptCost: z
+							.boolean()
+							.optional()
+							.describe(
+								"agent37: the user has seen /deploy/plan and accepts the price of a new VM",
+							),
+						publicPorts: z
+							.array(z.number().int().min(1).max(65535))
+							.optional()
+							.describe("agent37: ports to open to anyone with the link (default: none)"),
+						keepRemoteEnv: z
+							.boolean()
+							.optional()
+							.describe("agent37: on a redeploy, keep the VM's values for variables it has"),
 					}),
 				},
 			},
@@ -251,6 +357,17 @@ const deployPost = createRoute({
 						dashboardUrl: z.string().optional(),
 						projectId: z.string().optional(),
 						composeId: z.string().optional(),
+						urls: z
+							.array(
+								z.object({
+									port: z.number(),
+									url: z.string(),
+									public: z.boolean(),
+									expiresAt: z.number().optional(),
+								}),
+							)
+							.optional(),
+						starting: z.boolean().optional().describe("true: images are still downloading"),
 						steps: z.array(
 							z.object({
 								step: z.string(),
@@ -288,30 +405,21 @@ route.openapi(deployPost, async (c: any) => {
 		description,
 		serverId,
 		files,
+		projectFiles,
+		size,
+		acceptCost,
+		publicPorts,
+		keepRemoteEnv,
 	} = c.req.valid("json");
 
-	const ssrfError = validateInstanceUrl(instanceUrl);
-	if (ssrfError) {
-		return c.json({ error: { code: "INVALID_URL" as const, message: ssrfError } }, 400);
-	}
-
-	const deployer = getDeployer(provider);
-	if (!deployer) {
-		return c.json(
-			{
-				error: {
-					code: "INVALID_PROVIDER" as const,
-					message: `Unknown provider "${provider}". Available: ${getAvailableDeployers().join(", ")}`,
-				},
-			},
-			400,
-		);
-	}
+	const resolved = resolveTarget(provider, instanceUrl);
+	if ("code" in resolved) return c.json({ error: resolved }, 400);
+	const { deployer, url } = resolved;
 
 	const logger = c.get("logger" as never) as OperationsLogger | undefined;
 
 	const result = await deployer.deploy({
-		target: { instanceUrl, apiKey },
+		target: { instanceUrl: url, apiKey },
 		projectName,
 		composeYaml,
 		envContent,
@@ -319,6 +427,13 @@ route.openapi(deployPost, async (c: any) => {
 		description,
 		serverId,
 		logger,
+		projectFiles,
+		size,
+		acceptCost,
+		publicPorts,
+		keepRemoteEnv,
+		// Pulling images outlasts an HTTP request.
+		wait: false,
 	});
 
 	return c.json(result);
@@ -376,8 +491,8 @@ const serversPost = createRoute({
 			content: {
 				"application/json": {
 					schema: z.object({
-						provider: z.string().describe('PaaS provider ID (e.g. "dokploy", "coolify")'),
-						instanceUrl: z.string().url().describe("Base URL of the PaaS instance"),
+						provider: z.string().describe('PaaS provider ID ("dokploy", "coolify" or "agent37")'),
+						instanceUrl: instanceUrlSchema,
 						apiKey: z.string().min(1).describe("API key or bearer token"),
 					}),
 				},
@@ -418,29 +533,15 @@ const serversPost = createRoute({
 route.openapi(serversPost, async (c: any) => {
 	const { provider, instanceUrl, apiKey } = c.req.valid("json");
 
-	const ssrfError = validateInstanceUrl(instanceUrl);
-	if (ssrfError) {
-		return c.json({ error: { code: "INVALID_URL" as const, message: ssrfError } }, 400);
-	}
-
-	const deployer = getDeployer(provider);
-	if (!deployer) {
-		return c.json(
-			{
-				error: {
-					code: "INVALID_PROVIDER" as const,
-					message: `Unknown provider "${provider}". Available: ${getAvailableDeployers().join(", ")}`,
-				},
-			},
-			400,
-		);
-	}
+	const resolved = resolveTarget(provider, instanceUrl);
+	if ("code" in resolved) return c.json({ error: resolved }, 400);
+	const { deployer, url } = resolved;
 
 	if (!deployer.listServers) {
 		return c.json({ servers: [] });
 	}
 
-	const servers = await deployer.listServers({ instanceUrl, apiKey });
+	const servers = await deployer.listServers({ instanceUrl: url, apiKey });
 	return c.json({ servers });
 });
 

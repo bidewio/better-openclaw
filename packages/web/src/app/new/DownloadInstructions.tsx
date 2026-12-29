@@ -86,7 +86,7 @@ export function DownloadInstructions({
 								onClick={onDeployToServer}
 								className="text-xs text-primary hover:underline focus-visible:outline-none"
 							>
-								Deploy to Dokploy / Coolify
+								Deploy to Dokploy / Coolify / Agent37
 							</button>
 							<span className="text-muted-foreground" aria-hidden="true">
 								·

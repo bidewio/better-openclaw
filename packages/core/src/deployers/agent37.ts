@@ -89,12 +89,12 @@ const HINTS: Record<string, string> = {
 
 /** Name of the project's folder and Compose project on the machine. */
 export function agent37ProjectSlug(name: string): string {
-	const slug = name
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.slice(0, 40)
-		.replace(/-+$/, "");
+	const words = (text: string) =>
+		text
+			.split(/[^a-z0-9]/)
+			.filter(Boolean)
+			.join("-");
+	const slug = words(words(name.toLowerCase()).slice(0, 40)); // again: the cut can end in "-"
 	return slug || "stack";
 }
 
